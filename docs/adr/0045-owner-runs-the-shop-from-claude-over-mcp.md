@@ -22,6 +22,8 @@ Because the access token is a staff session, everything that ends sessions ends 
 
 **Audit.** The actor stays the owner. A request made with an `mcp` session marks its audit entries `payload.channel = 'mcp'` (the guard puts the channel into a per-request context that `AuditService` reads), so the trail shows «через Claude» against the owner's name. The OAuth steps themselves are audited: `mcp.connected` (code issued), `mcp.refused` (wrong role or temporary password).
 
+**Personal data goes to Claude, by the owner's choice.** Tool answers are the panel's own: customer names, phones and addresses in orders, customers and the audit trail reach Anthropic's servers when the owner asks about them. That is an exception to ADR 0020/0025 (personal data stays in Uzbekistan) and to the spirit of ADR 0013. Sardor (2026-11-30) decided to ship it unmasked: the owner connects Claude himself, from his own account, and the switch `mcp.enabled` turns it off. If that changes, mask phones and addresses in `mcp-call.ts` before the answer leaves; Claude works by order number.
+
 **Owner only.** A manager cannot connect: the panel splits by role per route, and a connector that lists tools a manager can't call is noise. Managers can be added later by filtering the tool list by the owner-only guard.
 
 ## Considered Options
