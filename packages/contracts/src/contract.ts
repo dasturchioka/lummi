@@ -123,6 +123,7 @@ import {
   consumablesListSchema,
   consumableUpdateSchema,
 } from './consumables';
+import { adminMcpSchema, mcpConnectionParamsSchema } from './mcp';
 import {
   uzumErrorSchema,
   uzumSaleInputSchema,
@@ -2252,6 +2253,31 @@ const adminProfitability = c.router({
  * apply are raw xlsx bodies under `/admin/uzum/import/*` (not in the contract).
  */
 const uzumSaleId = z.object({ id: z.coerce.number().int().positive() });
+/** The owner's «Claude» page (ADR 0045): the connector address, the switch, live connections. */
+const adminMcp = c.router({
+  mcp: {
+    get: {
+      method: 'GET',
+      path: '/admin/mcp',
+      responses: { 200: adminMcpSchema, 401: adminErrorSchema, 403: adminErrorSchema },
+      summary: 'Owner only: the Claude connector address, whether it is on, and live connections',
+    },
+    disconnect: {
+      method: 'DELETE',
+      path: '/admin/mcp/connections/:id',
+      pathParams: mcpConnectionParamsSchema,
+      body: c.noBody(),
+      responses: {
+        200: adminMcpSchema,
+        401: adminErrorSchema,
+        403: adminErrorSchema,
+        404: adminErrorSchema,
+      },
+      summary: 'Owner only: end one Claude connection (its tokens and sessions); audited',
+    },
+  },
+});
+
 const adminUzum = c.router({
   uzum: {
     list: {
@@ -2318,6 +2344,7 @@ export const adminContract = c.router({
   ...adminWarehouse,
   ...adminConsumables,
   ...adminUzum,
+  ...adminMcp,
 });
 
 /** Userbot only (ADR 0031): internal network, `x-internal-secret` header; never the Mini App or admin. */

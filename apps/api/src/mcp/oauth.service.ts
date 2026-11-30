@@ -1,16 +1,22 @@
 import {
   and,
+  desc,
   eq,
+  gt,
+  inArray,
   isNull,
+  min,
   oauthClients,
   oauthCodes,
   oauthRefreshTokens,
   staff,
+  staffSessions,
   type Db,
   type DbOrTx,
   type OauthClientRow,
   type StaffRow,
 } from '@lummi/db';
+import type { McpConnectionDto } from '@lummi/contracts';
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -280,6 +286,90 @@ export class McpOAuth {
       .where(eq(oauthRefreshTokens.tokenHash, hashToken(token)));
     if (row) await this.revokeFamily(this.db, row.family);
     else await this.sessions.revoke(token);
+  }
+
+  /**
+   * Live connections for the owner's «Claude» page: a grant still holding a usable refresh token.
+   * `lastActiveAt` is when that token was issued, i.e. the last time Claude came back for one.
+   */
+  async connections(): Promise<McpConnectionDto[]> {
+    const live = await this.db
+      .select({
+        family: oauthRefreshTokens.family,
+        lastActiveAt: oauthRefreshTokens.createdAt,
+        staffId: staff.id,
+        staffName: staff.name,
+        client: oauthClients.name,
+      })
+      .from(oauthRefreshTokens)
+      .innerJoin(staff, eq(staff.id, oauthRefreshTokens.staffId))
+      .innerJoin(oauthClients, eq(oauthClients.id, oauthRefreshTokens.clientId))
+      .where(
+        and(
+          isNull(oauthRefreshTokens.usedAt),
+          isNull(oauthRefreshTokens.revokedAt),
+          gt(oauthRefreshTokens.expiresAt, this.now()),
+        ),
+      )
+      .orderBy(desc(oauthRefreshTokens.createdAt));
+    if (live.length === 0) return [];
+    const firsts = await this.db
+      .select({ family: oauthRefreshTokens.family, at: min(oauthRefreshTokens.createdAt) })
+      .from(oauthRefreshTokens)
+      .where(
+        inArray(
+          oauthRefreshTokens.family,
+          live.map((l) => l.family),
+        ),
+      )
+      .groupBy(oauthRefreshTokens.family);
+    const since = new Map(firsts.map((f) => [f.family, f.at]));
+    return live.map((l) => ({
+      id: l.family,
+      client: l.client,
+      staff: { id: l.staffId, name: l.staffName },
+      connectedAt: (since.get(l.family) ?? l.lastActiveAt).toISOString(),
+      lastActiveAt: l.lastActiveAt.toISOString(),
+    }));
+  }
+
+  /**
+   * The owner ends one connection: its refresh tokens, and the access sessions that member holds
+   * for that client (sessions don't carry the family; one grant per client is the normal case).
+   */
+  async disconnect(actor: StaffRow, family: string): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({
+          clientId: oauthRefreshTokens.clientId,
+          staffId: oauthRefreshTokens.staffId,
+          client: oauthClients.name,
+        })
+        .from(oauthRefreshTokens)
+        .innerJoin(oauthClients, eq(oauthClients.id, oauthRefreshTokens.clientId))
+        .where(and(eq(oauthRefreshTokens.family, family), isNull(oauthRefreshTokens.revokedAt)))
+        .limit(1);
+      if (!row) return false;
+      await this.revokeFamily(tx, family);
+      await tx
+        .update(staffSessions)
+        .set({ revokedAt: this.now() })
+        .where(
+          and(
+            eq(staffSessions.staffId, row.staffId),
+            eq(staffSessions.oauthClientId, row.clientId),
+            isNull(staffSessions.revokedAt),
+          ),
+        );
+      await this.audit.record(tx, {
+        actor: { type: 'staff', id: actor.id },
+        action: 'mcp.disconnected',
+        targetType: 'staff',
+        targetId: row.staffId,
+        payload: { client: row.client ?? row.clientId },
+      });
+      return true;
+    });
   }
 
   private async revokeFamily(tx: DbOrTx, family: string): Promise<void> {

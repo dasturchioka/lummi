@@ -40,6 +40,7 @@ export const adminMessages = defineMessages(
         profitability: 'Рентабельность',
         settings: 'Настройки',
         shopCard: 'Карта для оплаты',
+        mcp: 'Claude',
         staff: 'Сотрудники',
         audit: 'Журнал действий',
         profile: 'Профиль',
@@ -744,6 +745,7 @@ export const adminMessages = defineMessages(
           'staff.signed_in': 'Вход в панель',
           'mcp.connected': 'Подключён Claude',
           'mcp.refused': 'Отказ в подключении Claude',
+          'mcp.disconnected': 'Claude отключён',
           'staff.activated': 'Доступ сотрудника включён',
           'staff.deactivated': 'Доступ сотрудника отключён',
           'staff.owner_seeded': 'Создан владелец',
@@ -1755,6 +1757,39 @@ export const adminMessages = defineMessages(
         removeTitle: 'Убрать карту?',
         removeText:
           'Пока вы не укажете карту снова, оформить заказ будет нельзя: покупатели увидят «Оплата временно недоступна».',
+      },
+      mcp: {
+        title: 'Claude',
+        description:
+          'Подключите Claude (claude.ai или приложение) к магазину: по вашей просьбе в чате он смотрит заказы и отчёты, меняет каталог, промокоды и настройки — всё, что владелец делает в панели. Каждое действие попадает в журнал с пометкой «через Claude».',
+        notConfiguredTitle: 'Подключение не настроено на сервере',
+        notConfiguredText:
+          'Серверу нужен адрес панели (переменная PUBLIC_API_URL). Обратитесь к разработчику.',
+        connect: 'Как подключить',
+        address: 'Адрес коннектора',
+        step1:
+          'В Claude откройте «Настройки» → «Коннекторы» (Settings → Connectors) и нажмите «Добавить свой коннектор» (Add custom connector).',
+        step2:
+          'Название — любое, например LUMMI; в поле адреса вставьте адрес выше. Нажмите «Добавить», затем «Подключить» (Connect).',
+        step3: 'Откроется страница входа LUMMI: введите свой логин и пароль от панели.',
+        step4:
+          'Готово. В чате включите коннектор LUMMI и попросите, например: «Покажи заказы за сегодня».',
+        rules:
+          'Подключиться может только владелец, и не с временным паролем. Всё, что меняет деньги, заказы, рассылки или настройки, Claude делает только после вашего «да».',
+        access: 'Доступ',
+        allow: 'Разрешить Claude работать с магазином',
+        onHint: 'Подключённый Claude работает с магазином.',
+        offHint:
+          'Выключено: Claude получает отказ на каждый запрос. Подключения сохраняются и снова заработают, когда включите.',
+        connections: 'Подключения',
+        none: 'Пока Claude никто не подключил.',
+        unnamed: 'Приложение без названия',
+        connectedAt: 'Подключено {at}',
+        lastActiveAt: 'Последняя активность {at}',
+        disconnect: 'Отключить',
+        disconnectTitle: 'Отключить {client}?',
+        disconnectText:
+          '{name} потеряет доступ Claude к магазину сразу. Чтобы вернуть его, подключите коннектор заново и войдите.',
       },
       tariffs: {
         title: 'Тарифы доставки',
@@ -3603,6 +3638,7 @@ export const adminMessages = defineMessages(
         profitability: 'Rentabellik',
         settings: 'Sozlamalar',
         shopCard: 'Toʻlov kartasi',
+        mcp: 'Claude',
         staff: 'Xodimlar',
         audit: 'Harakatlar jurnali',
         profile: 'Profil',
@@ -4307,6 +4343,7 @@ export const adminMessages = defineMessages(
           'staff.signed_in': 'Panelga kirish',
           'mcp.connected': 'Claude ulandi',
           'mcp.refused': 'Claude ulanishi rad etildi',
+          'mcp.disconnected': 'Claude uzildi',
           'staff.activated': 'Xodim kirishi yoqildi',
           'staff.deactivated': 'Xodim kirishi oʻchirildi',
           'staff.owner_seeded': 'Egasi yaratildi',
@@ -5323,6 +5360,39 @@ export const adminMessages = defineMessages(
         removeTitle: 'Karta olib tashlansinmi?',
         removeText:
           'Kartani qayta kiritmaguningizcha buyurtma berib boʻlmaydi: xaridorlar «Toʻlov vaqtincha mavjud emas» deb koʻradi.',
+      },
+      mcp: {
+        title: 'Claude',
+        description:
+          'Claude’ni (claude.ai yoki ilova) doʻkonga ulang: chatda soʻrasangiz, u buyurtmalar va hisobotlarni koʻradi, katalog, promokodlar va sozlamalarni oʻzgartiradi — egasi panelda qiladigan hamma narsani. Har bir harakat jurnalga «Claude orqali» belgisi bilan yoziladi.',
+        notConfiguredTitle: 'Serverda ulanish sozlanmagan',
+        notConfiguredText:
+          'Serverga panel manzili kerak (PUBLIC_API_URL oʻzgaruvchisi). Dasturchiga murojaat qiling.',
+        connect: 'Qanday ulash',
+        address: 'Konnektor manzili',
+        step1:
+          'Claude’da «Sozlamalar» → «Konnektorlar» (Settings → Connectors) ni oching va «Oʻz konnektoringizni qoʻshish» (Add custom connector) ni bosing.',
+        step2:
+          'Nomi — istalgan, masalan LUMMI; manzil maydoniga yuqoridagi manzilni qoʻying. «Qoʻshish», soʻng «Ulash» (Connect) ni bosing.',
+        step3: 'LUMMI kirish sahifasi ochiladi: panel login va parolingizni kiriting.',
+        step4:
+          'Tayyor. Chatda LUMMI konnektorini yoqing va soʻrang, masalan: «Bugungi buyurtmalarni koʻrsat».',
+        rules:
+          'Faqat egasi ulay oladi, vaqtinchalik parol bilan emas. Pul, buyurtmalar, xabarnomalar yoki sozlamalarni oʻzgartiradigan ishni Claude faqat sizning «ha» javobingizdan keyin qiladi.',
+        access: 'Ruxsat',
+        allow: 'Claude’ga doʻkon bilan ishlashga ruxsat berish',
+        onHint: 'Ulangan Claude doʻkon bilan ishlaydi.',
+        offHint:
+          'Oʻchirilgan: Claude har bir soʻrovda rad javobini oladi. Ulanishlar saqlanadi va yoqilganda yana ishlaydi.',
+        connections: 'Ulanishlar',
+        none: 'Hali hech kim Claude’ni ulamagan.',
+        unnamed: 'Nomsiz ilova',
+        connectedAt: 'Ulangan: {at}',
+        lastActiveAt: 'Oxirgi faollik: {at}',
+        disconnect: 'Uzish',
+        disconnectTitle: '{client} uzilsinmi?',
+        disconnectText:
+          '{name} uchun Claude’ning doʻkonga kirishi darhol toʻxtaydi. Qaytarish uchun konnektorni qayta ulang va kiring.',
       },
       tariffs: {
         title: 'Yetkazish tariflari',

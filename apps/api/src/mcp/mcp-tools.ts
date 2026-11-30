@@ -41,6 +41,9 @@ const EXCLUDED = new Set([
   'logout',
   'changePassword',
   'telegramLink',
+  // the connector's own page: Claude doesn't manage its own connection
+  'mcp.get',
+  'mcp.disconnect',
 ]);
 
 /**

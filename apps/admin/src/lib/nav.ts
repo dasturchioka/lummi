@@ -1,6 +1,7 @@
 import type { StaffDto } from '@lummi/contracts';
 import {
   BanknoteArrowDown,
+  Bot,
   Calculator,
   Cake,
   ChartColumn,
@@ -90,6 +91,7 @@ export const NAV: NavGroup[] = [
       { key: 'profitability', icon: Calculator, href: '/profitability', roles: OWNER },
       { key: 'shopCard', icon: CreditCard, href: '/shop-card', roles: OWNER },
       { key: 'settings', icon: SlidersHorizontal, href: '/settings', roles: OWNER },
+      { key: 'mcp', icon: Bot, href: '/claude', roles: OWNER },
       { key: 'audit', icon: ScrollText, href: '/audit', roles: OWNER },
       { key: 'staff', icon: UserCog, href: '/staff', roles: OWNER },
     ],

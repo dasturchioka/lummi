@@ -9,7 +9,7 @@ describe('matchesSearch', () => {
     expect(matchesSearch('Absolu Aventus', 'oud')).toBe(false);
   });
   it('ignores diacritics and apostrophes', () => {
-    expect(matchesSearch("Oʻzbek Nur", "o'zbek")).toBe(true);
+    expect(matchesSearch('Oʻzbek Nur', "o'zbek")).toBe(true);
     expect(matchesSearch('Oʻzbek Nur', 'ozbek')).toBe(true);
     expect(matchesSearch('Café Noir', 'cafe')).toBe(true);
     expect(normalizeSearch('Ёлка')).toBe('елка');

@@ -40,3 +40,4 @@ export * from './home';
 export * from './not-delivered';
 export * from './warehouse';
 export * from './consumables';
+export * from './mcp';

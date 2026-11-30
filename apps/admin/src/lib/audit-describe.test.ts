@@ -142,6 +142,7 @@ const table: [string, Record<string, unknown>, Partial<AuditEntryDto>, string[],
   ],
   ['staff.signed_in', { method: 'telegram' }, {}, ['Через Telegram'], ['Telegram orqali']],
   ['mcp.connected', { client: 'Claude' }, {}, ['Приложение: Claude'], ['Ilova: Claude']],
+  ['mcp.disconnected', { client: 'Claude' }, {}, ['Приложение: Claude'], ['Ilova: Claude']],
   [
     'mcp.refused',
     { reason: 'not_owner', client: 'Claude' },

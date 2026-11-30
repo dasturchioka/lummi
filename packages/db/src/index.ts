@@ -22,6 +22,7 @@ export {
   notInArray,
   ne,
   not,
+  min,
   DrizzleQueryError,
   type SQL,
 } from 'drizzle-orm';

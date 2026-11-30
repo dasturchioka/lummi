@@ -360,4 +360,40 @@ describe('MCP over OAuth (ADR 0045)', () => {
     const live = await t.db.select().from(staffSessions).where(eq(staffSessions.channel, 'mcp'));
     expect(live.every((s) => s.revokedAt !== null)).toBe(true);
   });
+
+  it("the owner's Claude page lists live connections and ends one", async () => {
+    const owner = await t.ownerSession();
+    await member(owner, 'fayzali', 'owner');
+    const conn = await connect();
+
+    const page = await owner.client.admin.mcp.get();
+    expect(page.status).toBe(200);
+    if (page.status !== 200) return;
+    expect(page.body.url).toBe(`${PUBLIC}/mcp`);
+    expect(page.body.enabled).toBe(true);
+    expect(page.body.connections).toHaveLength(1);
+    const [c] = page.body.connections;
+    expect(c).toMatchObject({ client: 'Claude', staff: { name: 'fayzali' } });
+
+    const ended = await owner.client.admin.mcp.disconnect({ params: { id: c!.id } });
+    expect(ended.status).toBe(200);
+    if (ended.status === 200) expect(ended.body.connections).toHaveLength(0);
+    // the access token and the refresh token both stop working
+    const call = await fetch(url('/mcp'), {
+      method: 'POST',
+      headers: { authorization: `Bearer ${conn.access_token}` },
+    });
+    expect(call.status).toBe(401);
+    const again = await token({
+      grant_type: 'refresh_token',
+      client_id: conn.clientId,
+      refresh_token: conn.refresh_token ?? '',
+    });
+    expect(again.status).toBe(400);
+    const gone = await owner.client.admin.mcp.disconnect({ params: { id: c!.id } });
+    expect(gone.status).toBe(404);
+
+    const actions = (await t.db.select().from(auditLog)).map((r) => r.action);
+    expect(actions).toContain('mcp.disconnected');
+  });
 });

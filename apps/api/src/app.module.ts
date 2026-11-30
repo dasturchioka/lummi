@@ -131,6 +131,7 @@ export interface AppDeps {
 }
 
 import { ErrorTracker } from './ops/error-tracker.service';
+import { McpAdminController } from './mcp/mcp-admin.controller';
 import { McpController } from './mcp/mcp.controller';
 import { McpOAuthController } from './mcp/oauth.controller';
 import { McpOAuth } from './mcp/oauth.service';
@@ -197,6 +198,7 @@ export class AppModule {
         HomeController,
         McpOAuthController,
         McpController,
+        McpAdminController,
       ],
       providers: [
         { provide: ENV, useValue: deps.env },

@@ -407,6 +407,10 @@ const describers: Record<string, Describer> = {
     c.take('client');
     return [fill(c.t.audit.detail.mcpClient, { client: str(c.p.client) ?? '—' })];
   },
+  'mcp.disconnected': (c) => {
+    c.take('client');
+    return [fill(c.t.audit.detail.mcpClient, { client: str(c.p.client) ?? '—' })];
+  },
   'mcp.refused': (c) => {
     c.take('client', 'reason');
     const why = c.t.audit.detail.mcpRefused as Record<string, string>;
