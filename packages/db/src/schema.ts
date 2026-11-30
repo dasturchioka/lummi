@@ -222,7 +222,15 @@ export const staffTelegramLinks = pgTable(
   (t) => [index('staff_telegram_links_staff_idx').on(t.staffId)],
 );
 
-/** Admin panel sessions: the cookie holds a random token, only its SHA-256 is stored; revocable. */
+/** How a staff session was opened: the panel's cookie, or an MCP access token (ADR 0045). */
+export const STAFF_SESSION_CHANNELS = ['panel', 'mcp'] as const;
+export type StaffSessionChannel = (typeof STAFF_SESSION_CHANNELS)[number];
+
+/**
+ * Admin panel sessions: the cookie holds a random token, only its SHA-256 is stored; revocable.
+ * An MCP access token is a session too (`channel = 'mcp'`, ADR 0045), so whatever ends a
+ * member's sessions ends Claude's access with them.
+ */
 export const staffSessions = pgTable(
   'staff_sessions',
   {
@@ -231,11 +239,72 @@ export const staffSessions = pgTable(
       .notNull()
       .references(() => staff.id, { onDelete: 'cascade' }),
     tokenHash: text('token_hash').notNull().unique(),
+    channel: text('channel', { enum: STAFF_SESSION_CHANNELS }).notNull().default('panel'),
+    /** The OAuth client the access token was issued to; null for the panel. */
+    oauthClientId: text('oauth_client_id'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [index('staff_sessions_staff_idx').on(t.staffId)],
+);
+
+/**
+ * MCP clients registered through Dynamic Client Registration (ADR 0045). A public client has no
+ * secret (PKCE only); one that asks for `client_secret_post` / `_basic` gets one, stored hashed.
+ */
+export const oauthClients = pgTable('oauth_clients', {
+  id: text('id').primaryKey(),
+  name: text('name'),
+  redirectUris: jsonb('redirect_uris').$type<string[]>().notNull(),
+  tokenEndpointAuthMethod: text('token_endpoint_auth_method').notNull().default('none'),
+  secretHash: text('secret_hash'),
+  createdAt: createdAt(),
+});
+
+export type OauthClientRow = typeof oauthClients.$inferSelect;
+
+/** A one-time authorization code: its SHA-256, the PKCE challenge, 60 s (ADR 0045). */
+export const oauthCodes = pgTable('oauth_codes', {
+  codeHash: text('code_hash').primaryKey(),
+  clientId: text('client_id')
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: 'cascade' }),
+  staffId: bigint('staff_id', { mode: 'number' })
+    .notNull()
+    .references(() => staff.id, { onDelete: 'cascade' }),
+  redirectUri: text('redirect_uri').notNull(),
+  codeChallenge: text('code_challenge').notNull(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/**
+ * Refresh tokens, rotated on every use (ADR 0045). A family is one sign-in: a used token shown
+ * again revokes the whole family.
+ */
+export const oauthRefreshTokens = pgTable(
+  'oauth_refresh_tokens',
+  {
+    id: id(),
+    tokenHash: text('token_hash').notNull().unique(),
+    family: text('family').notNull(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClients.id, { onDelete: 'cascade' }),
+    staffId: bigint('staff_id', { mode: 'number' })
+      .notNull()
+      .references(() => staff.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('oauth_refresh_tokens_staff_idx').on(t.staffId),
+    index('oauth_refresh_tokens_family_idx').on(t.family),
+  ],
 );
 
 /** Admin-editable rule values; typed keys live in @lummi/contracts. Missing row = default. */

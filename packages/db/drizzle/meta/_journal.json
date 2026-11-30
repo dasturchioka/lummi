@@ -316,6 +316,13 @@
       "when": 1795849164652,
       "tag": "0044_multiple_sets",
       "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796058474795,
+      "tag": "0045_mcp_oauth",
+      "breakpoints": true
     }
   ]
 }

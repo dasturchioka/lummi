@@ -7,6 +7,7 @@ import { AppModule, type AppDeps } from './app.module';
 import { PinoLogger } from './logging/pino-logger';
 import { ErrorTracker } from './ops/error-tracker.service';
 import { SafeExceptionFilter } from './logging/safe-exception.filter';
+import { StaffChannelInterceptor } from './audit/request-channel';
 
 export type { AppDeps };
 
@@ -25,6 +26,8 @@ export async function createApp(deps: AppDeps): Promise<INestApplication> {
   // Receipt uploads (#28) have no parser here: their handler reads the bytes itself, after the
   // session guard and only up to the setting `receipts.maxUploadMb` (`receipts/read-body.ts`).
   // Query parameters (personal data) never reach the log, whatever the endpoint.
+  // what Claude does over MCP is marked in the audit trail (ADR 0045)
+  app.useGlobalInterceptors(new StaffChannelInterceptor());
   app.useGlobalFilters(new SafeExceptionFilter(app.getHttpAdapter(), app.get(ErrorTracker)));
   await app.init();
   return app;

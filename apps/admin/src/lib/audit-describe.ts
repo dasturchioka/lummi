@@ -402,6 +402,19 @@ const describers: Record<string, Describer> = {
     const how = c.t.audit.detail.signedIn as Record<string, string>;
     return [how[String(c.p.method)] ?? valueText(c, c.p.method)];
   },
+  // ADR 0045: the owner connected Claude, or was refused
+  'mcp.connected': (c) => {
+    c.take('client');
+    return [fill(c.t.audit.detail.mcpClient, { client: str(c.p.client) ?? '—' })];
+  },
+  'mcp.refused': (c) => {
+    c.take('client', 'reason');
+    const why = c.t.audit.detail.mcpRefused as Record<string, string>;
+    return [
+      why[String(c.p.reason)] ?? valueText(c, c.p.reason),
+      fill(c.t.audit.detail.mcpClient, { client: str(c.p.client) ?? '—' }),
+    ];
+  },
 
   'customer.created': () => [],
   'customer.photo_changed': photoOf,
@@ -1166,6 +1179,11 @@ export function describeAudit(t: AdminMessages, language: Language, e: AuditEntr
   const lines = (describers[e.action]?.(c) ?? []).filter(
     (l): l is string => typeof l === 'string' && l !== '',
   );
+  // a move the owner made through Claude (ADR 0045) says so first
+  if (e.payload.channel === 'mcp') {
+    used.add('channel');
+    lines.unshift(t.audit.detail.viaClaude);
+  }
   for (const [key, value] of Object.entries(e.payload)) {
     if (used.has(key)) continue;
     lines.push(fill(t.audit.detail.field, { label: label(t, key), value: valueText(c, value) }));

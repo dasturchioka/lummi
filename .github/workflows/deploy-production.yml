@@ -159,3 +159,5 @@ jobs:
         run: |
           curl -fsS --retry 5 --retry-delay 5 "https://api.${DOMAIN}/health"
           curl -fsS -o /dev/null "https://${DOMAIN}/"
+          # Claude's MCP sign-in (ADR 0045) answers on the admin host
+          curl -fsS -o /dev/null "https://admin.${DOMAIN}/.well-known/oauth-authorization-server"

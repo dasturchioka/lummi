@@ -69,6 +69,18 @@ export class AdminLoginService {
     input: { login: string; password: string },
     address: string,
   ): Promise<LoginResult> {
+    const checked = await this.checkPassword(input, address);
+    return checked.ok ? this.signIn(checked.staff, 'password') : checked;
+  }
+
+  /**
+   * The login and password check alone, with the same throttle, and no session: the MCP sign-in
+   * page (ADR 0045) issues its own token.
+   */
+  async checkPassword(
+    input: { login: string; password: string },
+    address: string,
+  ): Promise<{ ok: true; staff: StaffRow } | Exclude<LoginResult, { ok: true }>> {
     const login = normalizeLogin(input.login);
     const keys: ThrottleKey[] = [
       { scope: 'login', key: login },
@@ -84,10 +96,11 @@ export class AdminLoginService {
       return { ok: false, status: 401, code: 'invalid_credentials' };
     }
     await this.throttle.succeed(keys);
-    return this.signIn(member, 'password');
+    if (!member.active) return { ok: false, status: 403, code: 'no_access' };
+    return { ok: true, staff: member };
   }
 
-  private locked(retryAt: Date): LoginResult {
+  private locked(retryAt: Date): Exclude<LoginResult, { ok: true }> {
     return { ok: false, status: 429, code: 'locked', retryAt };
   }
 

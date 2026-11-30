@@ -27,6 +27,8 @@
     "@lummi/contracts": "*",
     "@lummi/db": "*",
     "@lummi/i18n": "*",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
     "@nestjs/common": "^11.2.9",
     "@nestjs/core": "^11.2.9",
     "@nestjs/platform-express": "^11.2.9",
@@ -43,10 +45,12 @@
     "rxjs": "^7.8.2",
     "sharp": "^0.35.5",
     "tsx": "^4.23.15",
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "zod-to-json-schema": "^3.25.2"
   },
   "devDependencies": {
     "@lummi/config": "*",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@testcontainers/postgresql": "^12.2.1",
     "@testcontainers/redis": "^12.2.1",
     "@types/express": "^5.0.0",

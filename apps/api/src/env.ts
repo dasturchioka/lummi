@@ -58,6 +58,16 @@ export const envSchema = z
       .optional(),
     /** The Mini App https URL behind the web_app button and the menu button (ADR 0023: a tunnel hostname locally). */
     MINIAPP_URL: z.string().url().optional(),
+    /**
+     * The public origin Claude reaches the MCP endpoint at (`https://admin.<DOMAIN>`, where Caddy
+     * routes `/mcp`, `/oauth/*` and the OAuth `/.well-known/*` to the API): the OAuth issuer and
+     * the MCP resource (ADR 0045). Unset, the MCP endpoint and its OAuth routes answer 404.
+     */
+    PUBLIC_API_URL: z
+      .string()
+      .url()
+      .transform((u) => u.replace(/\/+$/, ''))
+      .optional(),
     /** BullMQ queue of the outbox; API and worker must agree (tests use a unique one). */
     OUTBOX_QUEUE: z.string().min(1).default('outbox'),
     /** BullMQ queue of broadcast deliveries; API and worker must agree. */

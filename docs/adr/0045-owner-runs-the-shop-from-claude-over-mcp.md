@@ -1,0 +1,33 @@
+# The owner runs the shop from Claude over MCP: the admin contract as tools, behind our own OAuth sign-in
+
+Sardor (2026-11-30): the owner wants to manage LUMMI from his AI, fully — whatever he does in the panel, he should be able to ask Claude to do. He connects Claude.ai (web and app) as a custom connector.
+
+**Where it lives.** One remote MCP endpoint in the API process, `POST /mcp` on `admin.<DOMAIN>` (Streamable HTTP, stateless; `@modelcontextprotocol/server` v2 with `createMcpHandler`). No new container, no new port. Caddy sends `/mcp`, `/oauth/*` and the two OAuth `/.well-known/*` documents on the admin host to the API at its root (the panel's own API calls stay under `/api/*`); the shop and `api.` hosts answer 404 for them, so there is one issuer. The owner adds the connector as `https://admin.<DOMAIN>/mcp`. It is off unless `PUBLIC_API_URL` is set (the canonical `https://admin.<DOMAIN>`, the OAuth issuer and the MCP resource), and the owner can switch it off at once with the setting `mcp.enabled`.
+
+**The tools are the admin contract.** Every route of `adminContract` becomes one tool, named by its key path (`orders.cancel` → `orders_cancel`), described by its `summary`, with an input schema made from its path params, `query` and `body` zod schemas. A call is replayed as an HTTP request to the API's own admin route over loopback, carrying the caller's session as the panel cookie. So a tool call goes through exactly what a panel click goes through: `StaffGuard`, `OwnerGuard`, ts-rest validation, the service, its transaction and its audit entry. Nothing in the services knows about MCP, and a new admin route is a new tool with no extra work. The answer goes back as JSON text; a 4xx is a tool error with the API's `code`, so Claude can read and fix its call.
+
+Left out: signing in and out (`/admin/auth/*`), the own password change and the Telegram link (`/admin/me/password`, `/admin/me/telegram-link`). They are about the person, not the shop. Uploads and file downloads (photos, the catalog workbook, Excel exports, receipt files) are outside the contract and are not tools yet.
+
+**Destructive tools ask first.** GET routes are `readOnlyHint`. A route that deletes, moves money, cancels, rejects, returns, sends to customers, or changes staff, settings, the card or a tariff is `destructiveHint` and its schema requires `confirm: true`; its description tells Claude to ask the owner and set it only after a yes. Claude.ai asks for approval before such a tool by default.
+
+**Sign-in is our own OAuth 2.1 server.** The MCP SDK v2 has no authorization server, so the API is both the authorization server and the resource server:
+
+- `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728) and `GET /.well-known/oauth-authorization-server` (RFC 8414); a 401 from `/mcp` carries `WWW-Authenticate: Bearer resource_metadata=…`.
+- `POST /oauth/register`: Dynamic Client Registration (RFC 7591), public clients only (`token_endpoint_auth_method: none`), https or localhost redirect URIs. Stored in `oauth_clients`.
+- `GET /oauth/authorize` renders a small LUMMI page: the client's name, what it will be able to do, and the staff login and password form. `POST /oauth/authorize` checks them through `AdminLoginService.withPassword` (the same throttle and locks), and only an active **owner** whose password is not temporary gets a code. PKCE S256 is required; the `resource`, when sent, must be ours (RFC 8707).
+- `POST /oauth/token`: `authorization_code` (one use, 60 s, PKCE checked) and `refresh_token`. The access token **is a staff session** (`staff_sessions` with `channel = 'mcp'` and the client id), TTL `mcp.accessTokenTtlSeconds` (1 h). The refresh token (`oauth_refresh_tokens`, hashed, TTL `mcp.refreshTokenTtlDays`, 30 d) rotates on every use; presenting a used one revokes its whole family (theft).
+- `POST /oauth/revoke` (RFC 7009).
+
+Because the access token is a staff session, everything that ends sessions ends Claude's access too: deactivating the member, resetting their password, their own password change (other sessions end), and their role change takes effect on the next call. These also revoke their refresh tokens.
+
+**Audit.** The actor stays the owner. A request made with an `mcp` session marks its audit entries `payload.channel = 'mcp'` (the guard puts the channel into a per-request context that `AuditService` reads), so the trail shows «через Claude» against the owner's name. The OAuth steps themselves are audited: `mcp.connected` (code issued), `mcp.refused` (wrong role or temporary password).
+
+**Owner only.** A manager cannot connect: the panel splits by role per route, and a connector that lists tools a manager can't call is noise. Managers can be added later by filtering the tool list by the owner-only guard.
+
+## Considered Options
+
+- **A separate MCP service calling the API with an API key.** Rejected: a second identity besides staff sessions, its own audit actor, and one more container on a 4 GB box.
+- **Calling the services directly from the tools.** Rejected: 110 hand-written adapters that would drift from the controllers' guards, validation and response mapping. Loopback replays the real route.
+- **A static bearer token pasted into Claude.** Claude.ai custom connectors take OAuth, not a pasted header; a long-lived token in someone's chat settings is also worse than a revocable session.
+- **MCP SDK v1 with its `mcpAuthRouter`.** Rejected: v1 is maintenance-only since v2 (2026-07-27); v2 dropped the server-side authorization router, and what we need of it is small.
+- **Client ID Metadata Documents instead of DCR.** Not now: Claude.ai registers with DCR; CIMD can be added beside it.

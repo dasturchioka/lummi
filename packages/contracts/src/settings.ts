@@ -1358,6 +1358,33 @@ export const settingDefinitions = {
     unit: 'seconds',
     label: { ru: 'Срок сессии сотрудника', uz: 'Xodim seansi muddati' },
   },
+  'mcp.enabled': {
+    schema: z.boolean(),
+    default: true,
+    area: 'auth',
+    label: { ru: 'Доступ из Claude (MCP)', uz: 'Claude orqali kirish (MCP)' },
+    hint: {
+      ru: 'Выключено — Claude сразу теряет доступ к магазину; подключение и токены остаются',
+      uz: 'Oʻchirilsa, Claude doʻkonga kirishni darhol yoʻqotadi; ulanish va tokenlar saqlanadi',
+    },
+  },
+  'mcp.accessTokenTtlSeconds': {
+    schema: z.number().int().min(300).max(86_400),
+    default: 3_600,
+    area: 'auth',
+    unit: 'seconds',
+    label: { ru: 'Срок токена доступа Claude', uz: 'Claude kirish tokeni muddati' },
+  },
+  'mcp.refreshTokenTtlDays': {
+    schema: z.number().int().min(1).max(365),
+    default: 30,
+    area: 'auth',
+    unit: 'days',
+    label: {
+      ru: 'Сколько Claude остаётся подключённым без входа',
+      uz: 'Claude qayta kirmasdan qancha ulangan qoladi',
+    },
+  },
   // Staff sign-in by login and password (ADR 0038, #50)
   'auth.passwordMinLength': {
     schema: z.number().int().min(8).max(64),

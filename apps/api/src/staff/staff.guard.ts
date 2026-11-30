@@ -1,4 +1,4 @@
-import type { StaffRow } from '@lummi/db';
+import type { StaffRow, StaffSessionChannel } from '@lummi/db';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import {
   ForbiddenException,
@@ -13,7 +13,12 @@ import type { Request } from 'express';
 import { readCookie } from './cookie';
 import { STAFF_COOKIE, StaffSessionService } from './staff-session.service';
 
-export type StaffRequest = Request & { staff?: StaffRow; staffToken?: string };
+export type StaffRequest = Request & {
+  staff?: StaffRow;
+  staffToken?: string;
+  /** The panel cookie, or an MCP access token replayed by the MCP endpoint (ADR 0045). */
+  staffChannel?: StaffSessionChannel;
+};
 
 const DURING_PASSWORD_CHANGE = 'lummi:allowedDuringPasswordChange';
 
@@ -37,7 +42,8 @@ export class StaffGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const req = context.switchToHttp().getRequest<StaffRequest>();
     const token = readCookie(req.headers.cookie, STAFF_COOKIE);
-    const member = token ? await this.sessions.resolve(token) : null;
+    const session = token ? await this.sessions.resolveSession(token) : null;
+    const member = session?.staff;
     if (!member || !token) throw new UnauthorizedException({ code: 'unauthorized' });
     if (
       member.mustChangePassword &&
@@ -50,6 +56,7 @@ export class StaffGuard implements CanActivate {
     }
     req.staff = member;
     req.staffToken = token;
+    req.staffChannel = session.channel;
     return true;
   }
 }

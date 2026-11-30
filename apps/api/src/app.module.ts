@@ -131,6 +131,9 @@ export interface AppDeps {
 }
 
 import { ErrorTracker } from './ops/error-tracker.service';
+import { McpController } from './mcp/mcp.controller';
+import { McpOAuthController } from './mcp/oauth.controller';
+import { McpOAuth } from './mcp/oauth.service';
 import { BackupWatch } from './ops/backup-watch.service';
 import { OpsNotifier } from './ops/ops-notifier.service';
 import { OpsController } from './ops/ops.controller';
@@ -192,6 +195,8 @@ export class AppModule {
         ProfitabilityController,
         PurchasePlanController,
         HomeController,
+        McpOAuthController,
+        McpController,
       ],
       providers: [
         { provide: ENV, useValue: deps.env },
@@ -200,6 +205,7 @@ export class AppModule {
         { provide: BOT_INFO, useValue: deps.botInfo },
         AuditService,
         AuditQueryService,
+        McpOAuth,
         OutboxService,
         AlertService,
         BotService,

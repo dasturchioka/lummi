@@ -20,6 +20,8 @@ x-api-env: &api-env
   WEBHOOK_URL: https://api.${DOMAIN:?set DOMAIN}/telegram/webhook
   WEBHOOK_SECRET: ${WEBHOOK_SECRET:?set WEBHOOK_SECRET}
   MINIAPP_URL: https://${DOMAIN}/
+  # Claude's MCP endpoint and OAuth issuer live on the admin host (ADR 0045)
+  PUBLIC_API_URL: https://admin.${DOMAIN}
   BOT_LINK: ${BOT_LINK:?set BOT_LINK}
   TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:?set TYPESAFE_API_KEY}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
