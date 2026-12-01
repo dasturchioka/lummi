@@ -100,7 +100,9 @@ export const adminDiscoverySetSchema = z.object({
   vialMl: discoveryVialMlSchema,
   name: setNameSchema,
   /** Off sale and out of the shop (never the main set). */
-  hidden: z.boolean(),
+  hidden: z
+    .boolean()
+    .describe('Off sale and out of the shop; always false on the main set (key `discovery`)'),
   price: z.number().int().nonnegative(),
   onHand: z.number().int().nonnegative(),
   reserved: z.number().int().nonnegative(),
@@ -121,7 +123,12 @@ const setNameText = z.string().trim().min(1).max(60);
 export const discoverySetInputSchema = z.object({
   name: z.object({ ru: setNameText, uz: setNameText }),
   /** Takes it off sale; refused on the main set. */
-  hidden: z.boolean().default(false),
+  hidden: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Takes the set off sale. The main set (key `discovery`) cannot be hidden: 422 with fields ["hidden"]',
+    ),
   price: z.number().int().min(0).max(MAX_PRICE),
   /** Omitted keeps the link as it is; empty clears it. */
   uzumUrl: uzumUrlSchema.optional(),

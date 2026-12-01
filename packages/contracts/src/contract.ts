@@ -1371,7 +1371,7 @@ const adminSets = c.router({
         422: adminSetsErrorSchema,
       },
       summary:
-        "Owner only: a Discovery set's name, price (the main one's is the builder's too), whether it is on sale, and its five fragrances, in order (audited)",
+        "Owner only: a Discovery set's name, price (the main one's is the builder's too), whether it is on sale, and its five fragrances, in order (audited). The main set (key `discovery`) can never be hidden",
     },
     setOnHand: {
       method: 'PATCH',
