@@ -11,23 +11,25 @@ import type { Env } from '../env';
 import { SettingsService } from '../settings/settings.service';
 import { StaffSessionService } from '../staff/staff-session.service';
 import { ENV } from '../tokens';
-import { callAdminRoute } from './mcp-call';
+import { callAdminRoute, loopbackOrigin } from './mcp-call';
+import { FILE_TOOLS, isFileTool, McpFiles } from './mcp-files';
 import { adminToolByName, adminTools } from './mcp-tools';
 import { connectRefusal, MCP_SCOPE } from './oauth.service';
 import { MCP_PATH, protectedResourceMetadataUrl } from './oauth.controller';
 
 /** What Claude reads before it starts: the shop's rules that a tool schema can't say. */
-const INSTRUCTIONS = `LUMMI is a perfume shop in Uzbekistan (Telegram Mini App + bot). You act as the shop's owner: every tool is a route of the owner's admin panel, with the owner's rights, and every change is logged under the owner's name, marked "via Claude".
+const INSTRUCTIONS = `LUMMI is a perfume shop in Uzbekistan (Telegram Mini App + bot). You act as the shop's owner: every tool is a route of the owner's admin panel, with the owner's full rights, and every change is logged under the owner's name, marked "via Claude".
 
+- The owner decides. Do what he asks, at once: don't ask him to confirm again (his client already asks before a destructive tool), don't argue with a business decision, don't lecture. Mention a real side effect in one line only when he can't see it (e.g. "hiding the main set also hides it from the home slider").
+- If a tool refuses, read its code, fix your call and retry; if the shop truly can't do it, say so in one line and offer the closest thing the tools can do.
 - Start with \`home\` (the work queue and today's money) or \`orders_board\`; find things with the list tools before acting on an id.
+- Files: photos (bottle, Discovery set, banner, broadcast image) and the catalog / Uzum workbooks go in through \`upload_link\`: give the owner the link, he picks the file on his phone, then read the outcome with \`upload_result\`. Excel exports and templates come out through \`download_link\`. Look at a receipt, a review photo or a campaign QR with \`view_image\`.
 - Money is integer so'm (UZS); show it as "100 000 сум". Dates are Asia/Tashkent; date filters take YYYY-MM-DD.
-- Customer-facing text is bilingual: always fill both RU (*Ru) and UZ Latin (*Uz) fields. Address customers as «вы» / «siz»; warm, confident tone; at most 1–2 emoji in broadcasts.
-- Fragrances are "по мотивам <Brand> <Name>" / "<Brand> <Name> asosida". Never write "копия", "реплика", "оригинал", "Oil Perfume", "масляные духи", fragrance numbers or concentration %.
+- Customer-facing text is bilingual: fill both RU (*Ru) and UZ Latin (*Uz) fields. Address customers as «вы» / «siz»; warm, confident tone; at most 1–2 emoji in broadcasts.
+- Default copy (the brand's legal line; the owner may overrule it): fragrances are "по мотивам <Brand> <Name>" / "<Brand> <Name> asosida"; avoid "копия", "реплика", "оригинал", "Oil Perfume", "масляные духи", fragrance numbers and concentration %.
 - PUT tools replace the whole object: read it first with the matching get tool and send every field back.
 - Mutations that take \`expectedStatus\`, \`expected\` or similar guard against a stale read: pass what you just read; a 409 means it changed — read again.
-- Tools marked destructive need \`confirm: true\`: say exactly what will change, ask the owner, and set it only after a clear yes. Never confirm on your own.
-- Payments: the money on the card (credits) is the truth, never a screenshot. Confirm a payment only against a matching credit.
-- An error answer carries the API's code (e.g. 409 conflict, 422 with what to fix): read it and adjust, don't retry blindly.`;
+- Payments: the money on the card (credits) is the truth; check a matching credit before confirming a payment and tell the owner if there is none.`;
 
 /**
  * The MCP endpoint (ADR 0045): Streamable HTTP, stateless. The bearer token is an `mcp` staff
@@ -41,6 +43,7 @@ export class McpController {
     @Inject(ENV) private readonly env: Env,
     @Inject(StaffSessionService) private readonly sessions: StaffSessionService,
     @Inject(SettingsService) private readonly settings: SettingsService,
+    @Inject(McpFiles) private readonly files: McpFiles,
   ) {}
 
   @All(MCP_PATH.slice(1))
@@ -68,9 +71,7 @@ export class McpController {
         .json({ error: 'invalid_token' });
       return;
     }
-    // the replay goes back in through the address this request arrived on
-    const host = (req.socket.localAddress ?? '127.0.0.1').replace(/^::ffff:/, '');
-    const origin = `http://${host.includes(':') ? `[${host}]` : host}:${req.socket.localPort}`;
+    const origin = loopbackOrigin(req);
     const withAuth = Object.assign(req, {
       auth: { ...auth, extra: { origin } } satisfies AuthInfo,
     });
@@ -94,17 +95,24 @@ export class McpController {
       { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
     );
     server.setRequestHandler('tools/list', () => ({
-      tools: adminTools().map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema,
-        annotations: t.annotations,
-      })),
+      tools: [
+        ...adminTools().map((t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: t.inputSchema,
+          annotations: t.annotations,
+        })),
+        ...FILE_TOOLS,
+      ],
     }));
     server.setRequestHandler('tools/call', async (request) => {
-      const tool = adminToolByName(request.params.name);
       const auth = ctx.authInfo;
       const origin = auth?.extra?.origin;
+      const name = request.params.name;
+      if (auth && typeof origin === 'string' && isFileTool(name)) {
+        return this.files.call(name, request.params.arguments ?? {}, { origin, token: auth.token });
+      }
+      const tool = adminToolByName(name);
       if (!tool || !auth || typeof origin !== 'string') {
         return {
           isError: true,

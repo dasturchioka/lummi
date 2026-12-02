@@ -100,7 +100,7 @@ export type DiscoveryVialMl = (typeof DISCOVERY_VIAL_MLS)[number];
  * «Discovery set» (5 × 10 ml), and `discovery-5` (5 × 5 ml); the owner's new ones are `set-<n>`.
  */
 export const SET_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-/** The main set: never hidden; its price is the builder set's, and it alone has the heart, the share link, the reviews block and a promo gift. */
+/** The main set: its price is the builder set's (hidden or not), and it alone has the heart, the share link, the reviews block and a promo gift. */
 export const MAIN_SET_KEY = 'discovery';
 /** The 5 × 5 ml set the migration found (ADR 0042); `discovery_set:5` still buys it. */
 export const FIVE_ML_SET_KEY = 'discovery-5';

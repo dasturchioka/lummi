@@ -1385,6 +1385,16 @@ export const settingDefinitions = {
       uz: 'Claude qayta kirmasdan qancha ulangan qoladi',
     },
   },
+  'mcp.fileLinkTtlSeconds': {
+    schema: z.number().int().min(300).max(86_400),
+    default: 1_800,
+    area: 'auth',
+    unit: 'seconds',
+    label: {
+      ru: 'Срок ссылки Claude на загрузку и скачивание файла',
+      uz: 'Claude fayl yuklash va yuklab olish havolasi muddati',
+    },
+  },
   // Staff sign-in by login and password (ADR 0038, #50)
   'auth.passwordMinLength': {
     schema: z.number().int().min(8).max(64),

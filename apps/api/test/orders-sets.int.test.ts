@@ -370,7 +370,7 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
     expect(main.status === 200 && main.body.available).toBe(3);
   });
 
-  it('a hidden set leaves the shop: not listed, not found, not added; the main set never hides', async () => {
+  it('a hidden set leaves the shop: not listed, not found, not added; the main one too, the builder stays', async () => {
     const { owner, set } = await newSet(true);
     expect(set.hidden).toBe(true);
     const client = await signedUp(ali, '998901234567');
@@ -388,7 +388,12 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
         composition: main.body.composition.map((c) => c.id),
       },
     });
-    expect(res.status).toBe(422);
+    expect(res.status).toBe(200);
+    const after = await client.sets.list();
+    expect(after.status === 200 && after.body.map((s) => s.key)).not.toContain('discovery');
+    expect((await client.sets.discovery()).status).toBe(404);
+    const builder = await client.sets.builder();
+    expect(builder.status === 200 && builder.body.price).toBe(main.body.price);
   });
 
   it('is the owner’s to add: a manager is refused', async () => {

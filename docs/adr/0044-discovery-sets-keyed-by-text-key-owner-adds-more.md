@@ -6,7 +6,7 @@ Sardor (2026-11-28): the panel had exactly two sets, one per vial size (ADR 0042
 
 **The name.** `name_ru` / `name_uz`, the owner's, required. The migration gives the two first sets the names the shop used («Discovery set», «Discovery set 5 × 5 мл»). The name is the set's title in the Mini App, its cart and checkout line, the order line's snapshot (`order_lines.name_ru/uz`), the stock page, the Uzum form and import, and the audit's target (the API looks it up by key). The lead under the title stays the i18n text of its vial size.
 
-**The main set.** `MAIN_SET_KEY` (`discovery`) keeps what ADR 0042 gave the 5 × 10 ml set: its price is the builder set's, and it alone has the heart, the share link, the reviews block, the promo gift and the profitability page. It cannot be hidden (422). A new 5 × 10 ml set has none of those.
+**The main set.** `MAIN_SET_KEY` (`discovery`) keeps what ADR 0042 gave the 5 × 10 ml set: its price is the builder set's, and it alone has the heart, the share link, the reviews block, the promo gift and the profitability page. ~~It cannot be hidden (422).~~ Changed 2026-12-02 (Sardor, for the owner: no rule may stop him): the main set hides like any other; the builder keeps reading its price from the hidden row, and a hidden main set leaves the shop, the home slider and its deep link (404, like any hidden set). A new 5 × 10 ml set has none of those.
 
 **Hidden.** `hidden` takes a set off sale in the shop: `GET /sets` leaves it out, `GET /sets/discovery?key=` and the cart's add answer 404, and a cart line that holds it reads as sold out. Its boxes stay on hand and still count on the stock page, in set assemblies and on Uzum (a box may still sell there); its orders and history stay. A set is never deleted.
 

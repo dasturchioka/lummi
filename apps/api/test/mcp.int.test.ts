@@ -1,7 +1,8 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createHash, randomBytes } from 'node:crypto';
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { auditLog, eq, settings, staffSessions } from '@lummi/db';
+import { auditLog, discoverySet, eq, mcpFileLinks, settings, staffSessions } from '@lummi/db';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 const PUBLIC = 'https://admin.lummi.test';
@@ -224,21 +225,15 @@ describe('MCP over OAuth (ADR 0045)', () => {
     expect(names).not.toContain('change_password');
     const cancel = tools.find((x) => x.name === 'orders_cancel');
     expect(cancel?.annotations).toMatchObject({ destructiveHint: true, readOnlyHint: false });
-    expect(cancel?.inputSchema.required).toContain('confirm');
+    // no second yes on top of the client's own approval prompt (the owner, 2026-12-02)
+    expect(cancel?.inputSchema.required ?? []).not.toContain('confirm');
 
     const me = await client.callTool({ name: 'me', arguments: {} });
     expect(me.isError).toBeFalsy();
     expect(JSON.parse(text(me))).toMatchObject({ id: fayzali.id, role: 'owner' });
 
     const args = { key: 'mcp.refreshTokenTtlDays', body: { value: 14 } };
-    const unconfirmed = await client.callTool({ name: 'settings_update', arguments: args });
-    expect(unconfirmed.isError).toBe(true);
-    expect(text(unconfirmed)).toContain('confirm_required');
-
-    const done = await client.callTool({
-      name: 'settings_update',
-      arguments: { ...args, confirm: true },
-    });
+    const done = await client.callTool({ name: 'settings_update', arguments: args });
     expect(done.isError).toBeFalsy();
     const [row] = await t.db
       .select()
@@ -395,5 +390,114 @@ describe('MCP over OAuth (ADR 0045)', () => {
 
     const actions = (await t.db.select().from(auditLog)).map((r) => r.action);
     expect(actions).toContain('mcp.disconnected');
+  });
+});
+
+describe('files over MCP: one-time links (ADR 0045)', () => {
+  async function owned() {
+    const owner = await t.ownerSession();
+    await member(owner, 'fayzali', 'owner');
+    const tokens = await connect();
+    return { owner, client: await mcpClient(tokens.access_token as string) };
+  }
+  const json = (r: unknown) => JSON.parse(text(r)) as Record<string, unknown>;
+  const png = () =>
+    sharp({ create: { width: 900, height: 1200, channels: 3, background: '#c8beb4' } })
+      .png()
+      .toBuffer();
+
+  it("the owner uploads the main set's photo through Claude's link, audited via mcp", async () => {
+    const { client } = await owned();
+    const link = json(
+      await client.callTool({
+        name: 'upload_link',
+        arguments: { target: 'set_photo', key: 'discovery' },
+      }),
+    );
+    const page = String(link.url).replace(PUBLIC, t.baseUrl);
+    expect(String(link.url).startsWith(`${PUBLIC}/mcp/files/`)).toBe(true);
+
+    const waiting = json(
+      await client.callTool({ name: 'upload_result', arguments: { linkId: link.linkId } }),
+    );
+    expect(waiting.status).toBe('waiting');
+
+    const form = await fetch(page);
+    expect(form.status).toBe(200);
+    expect(form.headers.get('content-security-policy')).toContain("script-src 'nonce-");
+    expect(await form.text()).toContain('type="file"');
+
+    const sent = await fetch(page, {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: new Uint8Array(await png()),
+    });
+    expect(sent.status).toBe(200);
+    expect(await sent.json()).toEqual({ ok: true });
+
+    const done = json(
+      await client.callTool({ name: 'upload_result', arguments: { linkId: link.linkId } }),
+    );
+    expect(done.status).toBe('done');
+    const [set] = await t.db.select().from(discoverySet).where(eq(discoverySet.key, 'discovery'));
+    expect(set?.photoHash).toBeTruthy();
+    const entries = await t.db.select().from(auditLog);
+    const photoEntry = entries.find((e) => (e.payload as { channel?: string }).channel === 'mcp');
+    expect(photoEntry).toBeTruthy();
+    // the session the upload ran in lives only for it
+    const live = await t.db.select().from(staffSessions).where(eq(staffSessions.channel, 'mcp'));
+    expect(live.filter((x) => x.revokedAt === null)).toHaveLength(1);
+
+    // a file that is not an image comes back as a refusal the page shows
+    const bad = await fetch(page, {
+      method: 'POST',
+      headers: { 'content-type': 'image/png' },
+      body: new Uint8Array(Buffer.from('not an image')),
+    });
+    expect(bad.status).toBeGreaterThanOrEqual(400);
+    await client.close();
+  });
+
+  it('downloads a template through a link; an expired link or the switch off stops it', async () => {
+    const { client } = await owned();
+    const link = json(
+      await client.callTool({ name: 'download_link', arguments: { target: 'catalog_template' } }),
+    );
+    const page = String(link.url).replace(PUBLIC, t.baseUrl);
+    const file = await fetch(page);
+    expect(file.status).toBe(200);
+    expect(file.headers.get('content-disposition')).toContain('.xlsx');
+    expect((await file.arrayBuffer()).byteLength).toBeGreaterThan(100);
+
+    await t.db.insert(settings).values({ key: 'mcp.enabled', value: false });
+    expect((await fetch(page)).status).toBe(404);
+    await t.db.delete(settings).where(eq(settings.key, 'mcp.enabled'));
+    expect((await fetch(page)).status).toBe(200);
+
+    await t.db.update(mcpFileLinks).set({ expiresAt: new Date(0) });
+    expect((await fetch(page)).status).toBe(404);
+    expect((await fetch(`${t.baseUrl}/mcp/files/not-a-secret`)).status).toBe(404);
+    await client.close();
+  });
+
+  it('hides the main set when the owner asks', async () => {
+    await t.seedCatalog();
+    const { client } = await owned();
+    const got = json(await client.callTool({ name: 'sets_get', arguments: {} }));
+    const res = await client.callTool({
+      name: 'sets_update',
+      arguments: {
+        body: {
+          name: got.name,
+          hidden: true,
+          price: got.price,
+          composition: (got.composition as { id: number }[]).map((c) => c.id),
+        },
+      },
+    });
+    expect(res.isError ? text(res) : '').toBe('');
+    const [set] = await t.db.select().from(discoverySet).where(eq(discoverySet.key, 'discovery'));
+    expect(set?.hidden).toBe(true);
+    await client.close();
   });
 });

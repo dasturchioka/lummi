@@ -25,6 +25,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
@@ -305,6 +306,40 @@ export const oauthRefreshTokens = pgTable(
     index('oauth_refresh_tokens_staff_idx').on(t.staffId),
     index('oauth_refresh_tokens_family_idx').on(t.family),
   ],
+);
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+export const MCP_FILE_DIRECTIONS = ['upload', 'download'] as const;
+
+/**
+ * One-time file links Claude hands the owner (ADR 0045, 2026-12-02): a file the owner picks on his
+ * phone goes up to a photo or import route, an export comes down. The URL's secret is stored
+ * hashed; the link replays the route as its staff member, on the `mcp` channel, until it expires.
+ * An import keeps the uploaded workbook (`file`) so Claude can apply it after reading the dry run.
+ */
+export const mcpFileLinks = pgTable(
+  'mcp_file_links',
+  {
+    id: id(),
+    tokenHash: text('token_hash').notNull().unique(),
+    staffId: bigint('staff_id', { mode: 'number' })
+      .notNull()
+      .references(() => staff.id, { onDelete: 'cascade' }),
+    oauthClientId: text('oauth_client_id'),
+    direction: text('direction', { enum: MCP_FILE_DIRECTIONS }).notNull(),
+    target: text('target').notNull(),
+    /** Path params and query of the route the link stands for. */
+    params: jsonb('params').$type<Record<string, unknown>>().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }),
+    file: bytea('file'),
+    /** The route's last answer (HTTP status and JSON body) for `upload_result`. */
+    resultStatus: integer('result_status'),
+    result: jsonb('result'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('mcp_file_links_staff_idx').on(t.staffId)],
 );
 
 /** Admin-editable rule values; typed keys live in @lummi/contracts. Missing row = default. */
@@ -811,7 +846,7 @@ export const discoverySet = pgTable(
     nameUz: text('name_uz').notNull(),
     /** The order the shop and the panel list the sets in. */
     position: smallint('position').notNull().default(0),
-    /** Off sale and out of the shop; its orders and history stay. The main set is never hidden. */
+    /** Off sale and out of the shop; its orders and history stay. The main set too (2026-12-02). */
     hidden: boolean('hidden').notNull().default(false),
     /** Integer so'm. */
     price: integer('price').notNull(),

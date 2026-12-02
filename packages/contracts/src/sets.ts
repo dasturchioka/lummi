@@ -122,12 +122,12 @@ const setNameText = z.string().trim().min(1).max(60);
 /** The owner's edit of one Discovery set: its name, price (the main one's is the builder's too), whether it is on sale, and its five fragrances, in order. */
 export const discoverySetInputSchema = z.object({
   name: z.object({ ru: setNameText, uz: setNameText }),
-  /** Takes it off sale; refused on the main set. */
+  /** Takes it off sale; the main one too (the builder keeps its price). */
   hidden: z
     .boolean()
     .default(false)
     .describe(
-      'Takes the set off sale. The main set (key `discovery`) cannot be hidden: 422 with fields ["hidden"]',
+      'Takes the set off sale: gone from the shop, the home slider and the catalog. Any set, the main one (key `discovery`) too; the builder keeps selling at the main set\'s price',
     ),
   price: z.number().int().min(0).max(MAX_PRICE),
   /** Omitted keeps the link as it is; empty clears it. */

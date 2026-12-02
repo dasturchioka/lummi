@@ -9,7 +9,7 @@ const TEXT = {
   ru: {
     title: 'Подключение к LUMMI',
     asks: (client: string) => `${client} просит доступ к управлению магазином LUMMI.`,
-    can: 'Он сможет делать всё, что владелец делает в панели: заказы, оплаты, каталог, склад, промокоды, рассылки, настройки. Важные изменения он сначала согласует с вами. Каждое действие попадёт в журнал с пометкой «через Claude».',
+    can: 'Он сможет делать всё, что владелец делает в панели: заказы, оплаты, каталог, склад, промокоды, рассылки, настройки. Каждое действие попадёт в журнал с пометкой «через Claude».',
     login: 'Логин',
     password: 'Пароль',
     submit: 'Разрешить доступ',
@@ -28,7 +28,7 @@ const TEXT = {
   uz: {
     title: 'LUMMI ga ulanish',
     asks: (client: string) => `${client} LUMMI doʻkonini boshqarishga ruxsat soʻramoqda.`,
-    can: 'U egasi panelda qiladigan hamma ishni qila oladi: buyurtmalar, toʻlovlar, katalog, ombor, promokodlar, xabarnomalar, sozlamalar. Muhim oʻzgarishlarni avval siz bilan kelishadi. Har bir amal jurnalga «Claude orqali» belgisi bilan yoziladi.',
+    can: 'U egasi panelda qiladigan hamma ishni qila oladi: buyurtmalar, toʻlovlar, katalog, ombor, promokodlar, xabarnomalar, sozlamalar. Har bir amal jurnalga «Claude orqali» belgisi bilan yoziladi.',
     login: 'Login',
     password: 'Parol',
     submit: 'Ruxsat berish',
@@ -52,16 +52,16 @@ export function pageLang(acceptLanguage: string | undefined): PageLang {
   return acceptLanguage?.trim().toLowerCase().startsWith('uz') ? 'uz' : 'ru';
 }
 
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function shell(lang: PageLang, body: string): string {
+export function shell(lang: PageLang, body: string, title?: string): string {
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>${esc(TEXT[lang].title)}</title>
+<title>${esc(title ?? TEXT[lang].title)}</title>
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
@@ -79,6 +79,8 @@ function shell(lang: PageLang, body: string): string {
     background: #2A2A2A; color: #F5F2EC; font: 600 15px/1 Manrope, system-ui, sans-serif; cursor: pointer; }
   .error { background: #fbeaea; color: #8a2b2b; border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; }
   hr { border: 0; border-top: 1px solid #CFC6B8; margin: 20px 0 14px; }
+  .ok { background: #eef1ea; color: #3f4a37; border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; }
+  button:disabled { opacity: .5; cursor: default; }
 </style>
 </head>
 <body><main><p class="logo">Lummi.</p>${body}</main></body>

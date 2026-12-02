@@ -47,7 +47,7 @@
 	import hardening
 
 	# admin routes only through admin.<DOMAIN> (ADR 0038)
-	@blocked path /api/internal/* /api/media/private* /media/private* /api/admin /api/admin/* /api/mcp /api/oauth/* /api/.well-known/*
+	@blocked path /api/internal/* /api/media/private* /media/private* /api/admin /api/admin/* /api/mcp /api/mcp/* /api/oauth/* /api/.well-known/*
 	handle @blocked {
 		respond 404
 	}
@@ -88,7 +88,7 @@
 	import hardening
 
 	# admin routes, and Claude's MCP endpoint, only through admin.<DOMAIN> (ADR 0038, 0045)
-	@blocked path /internal/* /media/private* /admin /admin/* /mcp /oauth/* /.well-known/*
+	@blocked path /internal/* /media/private* /admin /admin/* /mcp /mcp/* /oauth/* /.well-known/*
 	handle @blocked {
 		respond 404
 	}
@@ -105,7 +105,7 @@
 		X-Frame-Options DENY
 	}
 
-	@blocked path /api/internal/* /api/media/private* /media/private* /api/mcp /api/oauth/* /api/.well-known/*
+	@blocked path /api/internal/* /api/media/private* /media/private* /api/mcp /api/mcp/* /api/oauth/* /api/.well-known/*
 	handle @blocked {
 		respond 404
 	}
@@ -114,7 +114,7 @@
 		import api
 	}
 	# Claude's MCP endpoint and its OAuth sign-in (ADR 0045), at the root: PUBLIC_API_URL is this host.
-	@mcp path /mcp /oauth/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server
+	@mcp path /mcp /mcp/* /oauth/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server
 	handle @mcp {
 		import api
 	}

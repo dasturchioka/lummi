@@ -2530,7 +2530,7 @@ export const adminMessages = defineMessages(
         onSale: 'Продаётся в приложении',
         onSaleHint:
           'Без галочки набор скрыт из приложения. Коробки на складе, заказы и продажи на Uzum остаются.',
-        mainOnSale: 'Основной набор продаётся всегда: по его цене клиент собирает свой набор.',
+        mainHint: 'Свой набор клиент собирает по цене основного, даже когда основной скрыт.',
         create: 'Создать набор',
         createFailed: 'Не удалось создать набор. Попробуйте ещё раз.',
         stockTitle: 'Остаток коробок',
@@ -6134,7 +6134,7 @@ export const adminMessages = defineMessages(
         onSale: 'Ilovada sotiladi',
         onSaleHint:
           'Belgi olib tashlansa, toʻplam ilovadan yashiriladi. Ombordagi qutilar, buyurtmalar va Uzum savdolari qoladi.',
-        mainOnSale: 'Asosiy toʻplam doim sotuvda: mijoz oʻz toʻplamini uning narxida yigʻadi.',
+        mainHint: 'Mijoz oʻz toʻplamini asosiy toʻplam narxida yigʻadi, u yashirilgan boʻlsa ham.',
         create: 'Toʻplam yaratish',
         createFailed: 'Toʻplamni yaratib boʻlmadi. Yana urinib koʻring.',
         stockTitle: 'Qutilar qoldigʻi',

@@ -490,7 +490,7 @@ function ReadOnly({
 
 /**
  * The owner's form for one set: its names, the ml of its vials (a new set only: fixed after),
- * whether the shop sells it (never off for the main set), price, Uzum link and five fragrances in
+ * whether the shop sells it, price, Uzum link and five fragrances in
  * order. `set` null makes a new set (`POST /admin/sets`) and opens the list at it.
  */
 export function SetForm({
@@ -549,7 +549,7 @@ export function SetForm({
         setError(null);
         const body = {
           name: { ru: nameRu.trim(), uz: nameUz.trim() },
-          hidden: main ? false : !onSale,
+          hidden: !onSale,
           price: Number(price),
           uzumUrl: uzumUrl.trim(),
           composition: picks.map(Number),
@@ -628,27 +628,24 @@ export function SetForm({
           </Select>
         </Field>
       )}
-      {main ? (
-        <p className="text-xs text-pretty text-muted-foreground">{s.mainOnSale}</p>
-      ) : (
-        <label className="flex cursor-pointer items-start gap-3">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-[18px] shrink-0 accent-graphite"
-            checked={onSale}
-            onChange={(e) => {
-              setOnSale(e.target.checked);
-              edited();
-            }}
-          />
-          <span className="min-w-0">
-            <span className="block font-medium">{s.onSale}</span>
-            <span className="block text-[13px] text-pretty text-muted-foreground">
-              {s.onSaleHint}
-            </span>
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-0.5 size-[18px] shrink-0 accent-graphite"
+          checked={onSale}
+          onChange={(e) => {
+            setOnSale(e.target.checked);
+            edited();
+          }}
+        />
+        <span className="min-w-0">
+          <span className="block font-medium">{s.onSale}</span>
+          <span className="block text-[13px] text-pretty text-muted-foreground">
+            {s.onSaleHint}
+            {main && ` ${s.mainHint}`}
           </span>
-        </label>
-      )}
+        </span>
+      </label>
       <Field
         id={`${base}-price`}
         label={s.price}

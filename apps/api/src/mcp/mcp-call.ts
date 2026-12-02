@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import { STAFF_COOKIE } from '../staff/staff-session.service';
 import type { AdminTool } from './mcp-tools';
 
@@ -10,7 +11,7 @@ export interface ToolOutcome {
 /** Beyond this the answer is cut; a list tool can always be paged or filtered. */
 const MAX_RESULT_CHARS = 120_000;
 
-function queryString(query: unknown): string {
+export function queryString(query: unknown): string {
   if (!query || typeof query !== 'object') return '';
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query as Record<string, unknown>)) {
@@ -32,12 +33,6 @@ export async function callAdminRoute(
   args: Record<string, unknown>,
   ctx: { origin: string; token: string },
 ): Promise<ToolOutcome> {
-  if (tool.destructive && args.confirm !== true) {
-    return {
-      isError: true,
-      text: 'confirm_required: ask the owner to agree to this exact change, then call again with confirm: true.',
-    };
-  }
   let path = tool.route.path;
   for (const name of tool.pathParams) {
     const value = args[name];
@@ -68,4 +63,10 @@ export async function callAdminRoute(
   return res.ok
     ? { isError: false, text }
     : { isError: true, text: `HTTP ${res.status}: ${text || res.statusText}` };
+}
+
+/** A replay goes back in through the address the request arrived on. */
+export function loopbackOrigin(req: Request): string {
+  const host = (req.socket.localAddress ?? '127.0.0.1').replace(/^::ffff:/, '');
+  return `http://${host.includes(':') ? `[${host}]` : host}:${req.socket.localPort}`;
 }

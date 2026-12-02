@@ -133,6 +133,8 @@ export interface AppDeps {
 import { ErrorTracker } from './ops/error-tracker.service';
 import { McpAdminController } from './mcp/mcp-admin.controller';
 import { McpController } from './mcp/mcp.controller';
+import { McpFilesController } from './mcp/mcp-files.controller';
+import { McpFiles } from './mcp/mcp-files';
 import { McpOAuthController } from './mcp/oauth.controller';
 import { McpOAuth } from './mcp/oauth.service';
 import { BackupWatch } from './ops/backup-watch.service';
@@ -198,6 +200,7 @@ export class AppModule {
         HomeController,
         McpOAuthController,
         McpController,
+        McpFilesController,
         McpAdminController,
       ],
       providers: [
@@ -208,6 +211,7 @@ export class AppModule {
         AuditService,
         AuditQueryService,
         McpOAuth,
+        McpFiles,
         OutboxService,
         AlertService,
         BotService,

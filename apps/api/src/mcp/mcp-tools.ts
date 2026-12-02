@@ -29,7 +29,7 @@ export interface AdminTool {
   pathParams: string[];
   hasQuery: boolean;
   hasBody: boolean;
-  /** Needs `confirm: true` (the owner said yes). */
+  /** Deletes, moves money, cancels, sends to customers or changes rules: flagged for Claude's own approval prompt. */
   destructive: boolean;
 }
 
@@ -48,7 +48,8 @@ const EXCLUDED = new Set([
 
 /**
  * Not a DELETE, yet it removes, moves money, cancels, rejects, returns, sends to customers, or
- * changes staff, settings, the card, a tariff or a whole fragrance: the owner confirms first.
+ * changes staff, settings, the card, a tariff or a whole fragrance: `destructiveHint`, so the
+ * client shows its own approval prompt. The server asks nothing more (the owner's call, 2026-12-02).
  */
 const DESTRUCTIVE = new Set([
   'staff.create',
@@ -75,9 +76,6 @@ const DESTRUCTIVE = new Set([
 
 /** Reaches outside the shop's own data: Telegram messages to customers. */
 const OPEN_WORLD = new Set(['broadcasts.create', 'broadcasts.test']);
-
-const CONFIRM_NOTE =
-  ' ⚠ Changes real shop data that customers or money depend on: describe exactly what you will do, ask the owner, and call with confirm: true only after they say yes.';
 
 /** `orders.confirmPayment` → `orders_confirm_payment` (MCP names: [A-Za-z0-9_-], ≤ 64). */
 export function toolName(key: string): string {
@@ -134,20 +132,12 @@ function buildTool(key: string, route: AppRoute): AdminTool {
     properties.body = { ...jsonSchema(body), description: 'JSON request body' };
     if (!bodyIsOptional(body)) required.push('body');
   }
-  if (destructive) {
-    properties.confirm = {
-      type: 'boolean',
-      const: true,
-      description: 'true only after the owner explicitly agreed to this exact change',
-    };
-    required.push('confirm');
-  }
 
   const summary = route.summary ?? `${route.method} ${route.path}`;
   const read = route.method === 'GET';
   return {
     name,
-    description: `${summary}. [${route.method} ${route.path}]${destructive ? CONFIRM_NOTE : ''}`,
+    description: `${summary}. [${route.method} ${route.path}]`,
     inputSchema: { type: 'object', properties, required, additionalProperties: false },
     annotations: {
       title: name.replace(/_/g, ' '),

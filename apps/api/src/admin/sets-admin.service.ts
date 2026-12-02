@@ -1,5 +1,5 @@
 import type { AdminDiscoverySet, DiscoverySetInput, NewDiscoverySet } from '@lummi/contracts';
-import { asDiscoveryVialMl, MAIN_SET_KEY } from '@lummi/contracts/constants';
+import { asDiscoveryVialMl } from '@lummi/contracts/constants';
 import {
   discoverySet,
   discoverySetItems,
@@ -110,9 +110,6 @@ export class SetsAdminService {
     key: string,
     input: DiscoverySetInput,
   ): Promise<Outcome<AdminDiscoverySet> | { ok: false; reason: 'not_found' }> {
-    if (input.hidden && key === MAIN_SET_KEY) {
-      return { ok: false, reason: 'invalid', fields: ['hidden'] };
-    }
     return this.db.transaction(async (tx) => {
       if (!(await allExist(tx, input.composition))) {
         return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
