@@ -24,8 +24,53 @@ printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin >/
 unset GHCR_TOKEN
 trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
 
+# An encrypted dump of the database right before the migrations, so a release whose migration damages
+# data can be restored to the minute it went out (the daily backup can be up to a day old). Rolling back
+# the images does not roll back the schema or the data; see docs/run-guide.md → Rollback.
+# Same format and key as the daily backup (pg_dump -Fc piped into age, ADR 0025: no plaintext dump on
+# disk), written by the deploy user into $DIR/predeploy. PREDEPLOY_DUMP=required (in .env) fails the
+# deploy when the dump cannot be made; the default `auto` skips it with a warning when age or
+# BACKUP_AGE_RECIPIENT is missing, but a dump that is attempted and fails always stops the deploy.
+env_key() { sed -n "s/^$1=//p" .env | tail -n 1 | sed -e "s/^[\"']//" -e "s/[\"']\$//"; }
+predeploy_dump() {
+  local mode recipient keep file
+  mode=${PREDEPLOY_DUMP:-$(env_key PREDEPLOY_DUMP)}
+  mode=${mode:-auto}
+  [ "$mode" = off ] && { echo "pre-deploy dump: off"; return 0; }
+  recipient=$(env_key BACKUP_AGE_RECIPIENT)
+  if [ "${recipient#age1}" = "$recipient" ] || ! command -v age >/dev/null 2>&1; then
+    if [ "$mode" = required ]; then
+      echo "pre-deploy dump required, but age is not installed or BACKUP_AGE_RECIPIENT is not an age1... key"
+      exit 1
+    fi
+    echo "WARN: pre-deploy dump skipped (install age and set BACKUP_AGE_RECIPIENT in .env)"
+    return 0
+  fi
+  install -d -m 700 predeploy
+  rm -f -- predeploy/*.partial
+  file="predeploy/lummi-$(date -u +%Y%m%dT%H%M%SZ)-before-$(printf '%s' "$TAG" | tr -c 'A-Za-z0-9._-' '_').dump.age"
+  if ! dc exec -T postgres pg_dump -U lummi -d lummi -Fc -Z 6 </dev/null | age -r "$recipient" -o "$file.partial"; then
+    rm -f -- "$file.partial"
+    echo "pre-deploy dump failed: deploy stopped before the migrations"
+    exit 1
+  fi
+  if [ "$(head -c 21 "$file.partial")" != 'age-encryption.org/v1' ] || [ "$(stat -c %s "$file.partial")" -le 4096 ]; then
+    rm -f -- "$file.partial"
+    echo "pre-deploy dump is not a plausible age file: deploy stopped before the migrations"
+    exit 1
+  fi
+  mv -- "$file.partial" "$file"
+  echo "pre-deploy dump: $DIR/$file ($(stat -c %s "$file") bytes)"
+  keep=${PREDEPLOY_KEEP:-$(env_key PREDEPLOY_KEEP)}
+  keep=${keep:-5}
+  # newest first by the UTC stamp in the name; everything past the newest $keep goes
+  find predeploy -maxdepth 1 -type f -name 'lummi-*.dump.age' -printf '%f\n' | sort -r |
+    tail -n +"$((keep + 1))" | while read -r old; do rm -f -- "predeploy/$old"; done
+}
+
 dc pull
 dc up -d --wait postgres redis
+predeploy_dump
 dc run --rm -T api node --import tsx ../../packages/db/src/migrate-cli.ts </dev/null
 dc run --rm -T api node --import tsx src/cli/seed-staging.ts </dev/null
 # The API sets the webhook and the menu button itself when it boots (BotService.start).
