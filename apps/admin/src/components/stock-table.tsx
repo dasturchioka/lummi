@@ -283,21 +283,21 @@ export function StockTable({
                         {active ? null : (
                           <span className="inline-flex items-center justify-end gap-3 whitespace-nowrap">
                             {savedMark(r)}
-                            <span
-                              className="font-semibold tabular-nums"
-                              data-testid="concentrate-grams"
-                            >
-                              {g(r.concentrateGrams)}
+                            <span className="grid justify-items-end">
+                              <span
+                                className="font-semibold tabular-nums"
+                                data-testid="concentrate-grams"
+                              >
+                                {g(r.concentrateGrams)}
+                              </span>
+                              <span
+                                className="text-small text-muted-foreground tabular-nums"
+                                data-testid="concentrate"
+                              >
+                                {ml(r.concentrateMl)}
+                              </span>
                             </span>
                             {countButton(r)}
-                          </span>
-                        )}
-                        {active ? null : (
-                          <span
-                            className="text-small text-muted-foreground tabular-nums"
-                            data-testid="concentrate"
-                          >
-                            {ml(r.concentrateMl)}
                           </span>
                         )}
                         {reservedNote(r) && (
