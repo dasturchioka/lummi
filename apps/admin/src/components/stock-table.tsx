@@ -78,6 +78,7 @@ export function StockTable({
 }) {
   const s = t.stock;
   const ml = (n: number) => fill(s.mlValue, { ml: num(n) });
+  const g = (n: number) => fill(s.oilLine, { grams: num(n) });
   const keyOf = (r: StockFragranceRow) => `f${r.fragranceId}`;
   const countRow = (r: StockFragranceRow): CountRow => ({
     key: keyOf(r),
@@ -201,14 +202,21 @@ export function StockTable({
               >
                 {(
                   [
-                    [s.concentrate, ml(r.concentrateMl), 'concentrate'],
-                    [s.oil, ml(r.oilMl), 'oil'],
+                    [s.concentrate, g(r.concentrateGrams), ml(r.concentrateMl), 'concentrate'],
+                    [s.oil, g(r.oilGrams), ml(r.oilMl), 'oil'],
                   ] as const
-                ).map(([name, value, id]) => (
+                ).map(([name, grams, value, id]) => (
                   <div key={id} className="min-w-0">
                     <dt className="text-small leading-snug text-muted-foreground">{name}</dt>
+                    {/* grams first, ml second: the customer counts by weight (2026-12-04) */}
                     <dd
                       className="font-semibold tabular-nums [overflow-wrap:anywhere]"
+                      data-testid={`${id}-grams`}
+                    >
+                      {grams}
+                    </dd>
+                    <dd
+                      className="text-small text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
                       data-testid={id}
                     >
                       {value}
@@ -275,10 +283,21 @@ export function StockTable({
                         {active ? null : (
                           <span className="inline-flex items-center justify-end gap-3 whitespace-nowrap">
                             {savedMark(r)}
-                            <span className="font-semibold tabular-nums" data-testid="concentrate">
-                              {ml(r.concentrateMl)}
+                            <span
+                              className="font-semibold tabular-nums"
+                              data-testid="concentrate-grams"
+                            >
+                              {g(r.concentrateGrams)}
                             </span>
                             {countButton(r)}
+                          </span>
+                        )}
+                        {active ? null : (
+                          <span
+                            className="text-small text-muted-foreground tabular-nums"
+                            data-testid="concentrate"
+                          >
+                            {ml(r.concentrateMl)}
                           </span>
                         )}
                         {reservedNote(r) && (
@@ -294,11 +313,14 @@ export function StockTable({
                       </div>
                     </TD>
                     <TD className="h-auto py-3 text-right">
-                      <span className="block font-semibold tabular-nums" data-testid="oil">
-                        {ml(r.oilMl)}
+                      <span className="block font-semibold tabular-nums" data-testid="oil-grams">
+                        {g(r.oilGrams)}
                       </span>
-                      <span className="block text-small text-muted-foreground tabular-nums">
-                        {fill(s.oilLine, { grams: num(r.oilGrams) })}
+                      <span
+                        className="block text-small text-muted-foreground tabular-nums"
+                        data-testid="oil"
+                      >
+                        {ml(r.oilMl)}
                       </span>
                     </TD>
                     <TD className="h-auto py-3">

@@ -32,6 +32,8 @@ export interface LiquidSettings {
   ethanolPerLitre: number;
   /** Grams per ml of oil. */
   oilDensity: number;
+  /** Grams per ml of perfume ethanol: only to show the ready concentrate in grams. */
+  ethanolDensity: number;
   /** So'm per ml of perfume. */
   fixativePerMl: number;
   fillingLossPercent: number;
@@ -75,6 +77,7 @@ export const COST_SETTING_KEYS = [
   'cost.liquid.oilDiscountPercent',
   'cost.liquid.ethanolPerLitre',
   'cost.liquid.oilDensity',
+  'cost.liquid.ethanolDensity',
   'cost.liquid.fixativePerMl',
   'cost.liquid.fillingLossPercent',
   'cost.liquid.oilImportPercent',
@@ -113,6 +116,7 @@ export function costSettingsFrom(v: Record<CostSettingKey, number>): CostSetting
       oilDiscountPercent: v['cost.liquid.oilDiscountPercent'],
       ethanolPerLitre: v['cost.liquid.ethanolPerLitre'],
       oilDensity: v['cost.liquid.oilDensity'],
+      ethanolDensity: v['cost.liquid.ethanolDensity'],
       fixativePerMl: v['cost.liquid.fixativePerMl'],
       fillingLossPercent: v['cost.liquid.fillingLossPercent'],
       oilImportPercent: v['cost.liquid.oilImportPercent'],
@@ -205,6 +209,15 @@ export function mixNeeds(ml: number, l: LiquidSettings): { oilGrams: number; eth
     oilGrams: oilShare(ml, l) * l.oilDensity,
     ethanolMl: (ml * l.ethanolPercent) / 100,
   };
+}
+
+/**
+ * What `ml` of ready concentrate weighs (unrounded): its oil and its ethanol by `mixNeeds`, the
+ * ethanol at `ethanolDensity`. The customer counts in grams (2026-12-04), the shop pours in ml.
+ */
+export function concentrateGrams(ml: number, l: LiquidSettings): number {
+  const need = mixNeeds(ml, l);
+  return need.oilGrams + need.ethanolMl * l.ethanolDensity;
 }
 
 /**

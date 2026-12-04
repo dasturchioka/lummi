@@ -832,6 +832,19 @@ const describers: Record<string, Describer> = {
       str(c.p.reason) && fill(d.reason, { reason: str(c.p.reason)! }),
     ];
   },
+  'warehouse.oil_corrected': (c) => {
+    c.take('fragrance', 'oilGrams', 'reason');
+    const d = c.t.audit.detail;
+    const pair = asPair(c.p.oilGrams) ?? [null, null];
+    return [
+      fill(d.oilCounted, {
+        name: str(c.p.fragrance) ?? targetName(c) ?? d.unknownName,
+        old: valueText(c, pair[0]),
+        new: valueText(c, pair[1]),
+      }),
+      str(c.p.reason) && fill(d.reason, { reason: str(c.p.reason)! }),
+    ];
+  },
   'consumable.created': (c) => {
     c.take('nameRu', 'nameUz', 'unit', 'use', 'ml', 'lowThreshold');
     return [fill(c.t.audit.detail.consumableCreated, { name: consumableName(c) })];

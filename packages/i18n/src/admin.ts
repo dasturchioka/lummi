@@ -816,6 +816,7 @@ export const adminMessages = defineMessages(
           'warehouse.mixed': 'Приготовлен концентрат',
           'warehouse.set_assembled': 'Собраны наборы',
           'warehouse.concentrate_corrected': 'Пересчитан концентрат',
+          'warehouse.oil_corrected': 'Пересчитано масло',
           'consumable.created': 'Добавлен расходник',
           'consumable.updated': 'Изменён расходник',
           'consumable.received': 'Приход расходника',
@@ -966,6 +967,7 @@ export const adminMessages = defineMessages(
           setAssembled: 'Discovery set 5 × {ml} мл: собрано {qty} шт., было {old}, стало {new}',
           setAssembledTook: 'Концентрата по {conc} мл у каждого: {names}; флаконов {flacons}',
           concentrate: '{name}: концентрат {old} → {new} мл',
+          oilCounted: '{name}: масло {old} → {new} г',
           concentrateStart: 'Готовая концентрация: {ml} мл',
           consumableCreated: 'Новый расходник: {name}',
           consumableUpdated: '{name}: {changes}',
@@ -2603,7 +2605,7 @@ export const adminMessages = defineMessages(
         shownSaved: 'Сохранено',
         shownFailed: 'Не удалось сохранить. Попробуйте ещё раз.',
         description:
-          'Готовая концентрация и масло каждого аромата в мл. Флакон наполняется из концентрации, когда заказ передают в BTS; заказы держат свою часть заранее.',
+          'Готовая концентрация и масло каждого аромата в граммах и мл. Флакон наполняется из концентрации, когда заказ передают в BTS; заказы держат свою часть заранее.',
         search: 'Поиск',
         searchPlaceholder: 'Название аромата',
         show: 'Показать',
@@ -2651,6 +2653,8 @@ export const adminMessages = defineMessages(
         count: 'Пересчитать',
         countLabel: 'Пересчитать концентрат: {name}',
         newConcentrate: 'Концентрат, мл',
+        newOil: 'Масло, г',
+        gramsUnit: 'г',
         invalidMl: 'Число от 0, не больше трёх знаков после запятой.',
         save: 'Сохранить',
         cancel: 'Отмена',
@@ -2889,7 +2893,8 @@ export const adminMessages = defineMessages(
         bottle: '{ml} мл — {n} шт.',
         oil: 'Парфюм масло',
         grams: '{grams} г',
-        oilHint: 'В мл по плотности масла из настроек себестоимости.',
+        oilHint:
+          'Мл — по плотности масла, граммы концентрации — по плотностям масла и спирта из настроек себестоимости.',
         oilZero: 'Нет масла',
         oilLow: 'Мало масла',
         lowHint:
@@ -2917,6 +2922,7 @@ export const adminMessages = defineMessages(
         },
         count: {
           title: 'Пересчитать концентрат',
+          oilTitle: 'Пересчитать масло',
           text: 'Сколько концентрата сейчас на самом деле. Запишется в историю с причиной.',
           submit: 'Сохранить пересчёт',
           done: 'Пересчёт сохранён',
@@ -4414,6 +4420,7 @@ export const adminMessages = defineMessages(
           'warehouse.mixed': 'Konsentrat tayyorlandi',
           'warehouse.set_assembled': 'Toʻplamlar yigʻildi',
           'warehouse.concentrate_corrected': 'Konsentrat qayta sanaldi',
+          'warehouse.oil_corrected': 'Moy qayta sanaldi',
           'consumable.created': 'Sarf materiali qoʻshildi',
           'consumable.updated': 'Sarf materiali oʻzgartirildi',
           'consumable.received': 'Sarf materiali kirimi',
@@ -4562,6 +4569,7 @@ export const adminMessages = defineMessages(
           setAssembled: 'Discovery set 5 × {ml} ml: {qty} dona yigʻildi, {old} edi, {new} boʻldi',
           setAssembledTook: 'Har biridan {conc} ml konsentrat: {names}; {flacons} ta flakon',
           concentrate: '{name}: konsentrat {old} → {new} ml',
+          oilCounted: '{name}: moy {old} → {new} g',
           concentrateStart: 'Tayyor konsentrat: {ml} ml',
           consumableCreated: 'Yangi sarf materiali: {name}',
           consumableUpdated: '{name}: {changes}',
@@ -6189,7 +6197,7 @@ export const adminMessages = defineMessages(
           'Namuna atiri katalogdan yashirilgan yoki oʻchirilgan: birinchi buyurtmalar namunasiz ketadi. Sozlamalarda boshqasini tanlang.',
         sampleHint: 'Namuna tayyor konsentratdan quyiladi: uni atir sahifasida tayyorlang.',
         description:
-          'Har bir atirning tayyor konsentrati va moyi ml’da. Flakon buyurtma BTSga topshirilganda konsentratdan toʻldiriladi; buyurtmalar oʻz ulushini oldindan band qiladi.',
+          'Har bir atirning tayyor konsentrati va moyi grammda va ml’da. Flakon buyurtma BTSga topshirilganda konsentratdan toʻldiriladi; buyurtmalar oʻz ulushini oldindan band qiladi.',
         search: 'Qidiruv',
         searchPlaceholder: 'Atir nomi',
         show: 'Koʻrsatish',
@@ -6249,6 +6257,8 @@ export const adminMessages = defineMessages(
         count: 'Qayta sanash',
         countLabel: 'Konsentratni qayta sanash: {name}',
         newConcentrate: 'Konsentrat, ml',
+        newOil: 'Moy, g',
+        gramsUnit: 'g',
         invalidMl: '0 dan katta yoki teng son, verguldan keyin koʻpi bilan uch raqam.',
         save: 'Saqlash',
         cancel: 'Bekor qilish',
@@ -6491,7 +6501,8 @@ export const adminMessages = defineMessages(
         bottle: '{ml} ml — {n} dona',
         oil: 'Atir moyi',
         grams: '{grams} g',
-        oilHint: 'Ml’da, tannarx sozlamalaridagi moy zichligi boʻyicha.',
+        oilHint:
+          'Ml — moy zichligi boʻyicha, konsentrat grammi — tannarx sozlamalaridagi moy va spirt zichligi boʻyicha.',
         oilZero: 'Moy yoʻq',
         oilLow: 'Moy kam',
         lowHint:
@@ -6520,6 +6531,7 @@ export const adminMessages = defineMessages(
         },
         count: {
           title: 'Konsentratni qayta sanash',
+          oilTitle: 'Moyni qayta sanash',
           text: 'Hozir aslida qancha konsentrat bor. Sababi bilan tarixga yoziladi.',
           submit: 'Sanoqni saqlash',
           done: 'Sanoq saqlandi',

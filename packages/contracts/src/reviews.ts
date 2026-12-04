@@ -95,4 +95,5 @@ export const adminReviewsErrorSchema = z.object({
   code: z.enum(['unauthorized', 'forbidden', 'not_found', 'not_finished']),
 });
 
-export const REVIEWS_EXPORT_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const REVIEWS_EXPORT_MIME =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';

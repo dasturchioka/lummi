@@ -26,6 +26,7 @@ const OTHER: LiquidSettings = {
   oilPercent: 25,
   ethanolPercent: 75,
   oilDensity: 0.95,
+  ethanolDensity: 0.789,
   fillingLossPercent: 5,
 };
 
