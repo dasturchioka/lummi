@@ -61,7 +61,7 @@ const selected = only ? screens.filter((s) => only.includes(s.id)) : screens;
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const apiPort = Number(process.env.API_PORT ?? 4000);
-const adminPort = Number(process.env.ADMIN_PORT ?? 6000);
+const adminPort = Number(process.env.ADMIN_PORT ?? 6100);
 const dbPort = Number(process.env.POSTGRES_HOST_PORT ?? 5432);
 const apiUrl = `http://127.0.0.1:${apiPort}`;
 // `localhost`, not 127.0.0.1: next dev refuses its dev assets and HMR to other origins
