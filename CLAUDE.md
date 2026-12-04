@@ -2,7 +2,7 @@
 
 Telegram Mini App + bot + admin panel for **LUMMI.**, a perfume brand selling Extrait de Parfum "по мотивам" (inspired by) famous fragrances. Volumes 10 / 30 / 50 ml plus a Discovery set (5 × 10 ml). Market: Uzbekistan, mobile-first, RU + UZ (Latin).
 
-**Status:** Stage 1 (MVP) started 2026-11-07 (day 1) and is due 2026-11-20 (day 14). The day plan with dates is in `docs/spec.md` §10. No code yet. Spec = TZ v1.11 (2026-11-05) plus the dated changes at the end of `docs/spec.md`.
+**Status:** Stage 1 (MVP) is live: production since 2026-11-23 (bot @lummi_uz_bot), deployed from `v*` tags of `stage-1` (v1.0.7 on 2026-12-02); `main` still holds only the pre-code docs. Production and staging share one VPS for now (`docs/run-guide.md` → "Production now"). Every change now lands on a running shop with real orders and money: keep migrations backward compatible for one release, and treat a production deploy as an outward step. Stage 1 history: started 2026-11-07, day plan in `docs/spec.md` §10. Spec = TZ v1.11 (2026-11-05) plus the dated changes at the end of `docs/spec.md`.
 
 ## Docs
 
