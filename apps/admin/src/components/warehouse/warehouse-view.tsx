@@ -331,14 +331,16 @@ function OilSection({
 
 type MixingState =
   | { kind: 'idle' }
-  | { kind: 'done'; ml: number }
+  | { kind: 'done'; grams: number }
   | { kind: 'oil'; needed: number; balance: number }
   | { kind: 'ethanol'; needed: number; balance: number }
   | { kind: 'invalid' | 'failed' | 'busy' };
 
 /**
- * «Приготовить концентрат» (ADR 0043): the ml made; the preview is the server's per-ml shares times
- * the ml typed (no filling loss), against the oil and the ethanol on hand.
+ * «Приготовить концентрат» (ADR 0043): the customer weighs the concentrate, so the form takes grams
+ * (2026-12-05) and turns them into the ml the API books by what a ml weighs now; the preview is
+ * the server's per-ml shares times those ml (no filling loss), against the oil and the ethanol on
+ * hand.
  */
 function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages }) {
   const w = t.warehouse;
@@ -347,12 +349,18 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
   const [text, setText] = useState('');
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<MixingState>({ kind: 'idle' });
-  const ml = text.trim() === '' ? null : parseCount(text, 'ml', MAX_MIX_ML);
+  // grams typed -> ml booked, to the microlitre; null when it is not a usable amount
+  const grams = text.trim() === '' ? null : parseCount(text, 'ml', Number.MAX_SAFE_INTEGER);
+  const ml =
+    grams === null || !(data.concentrateGramsPerMl > 0)
+      ? null
+      : round3(grams / data.concentrateGramsPerMl);
+  const mlOk = ml !== null && ml > 0 && ml <= MAX_MIX_ML;
   const oil = ml === null ? 0 : round3(data.perMl.oilGrams * ml);
   const ethanol = ml === null ? 0 : Math.round(data.perMl.ethanolMl * ml);
 
   async function submit() {
-    if (ml === null || ml <= 0) return setState({ kind: 'invalid' });
+    if (grams === null || ml === null || !mlOk) return setState({ kind: 'invalid' });
     setPending(true);
     const res = await browserApi.warehouse
       .mix({ params: { id: data.fragranceId }, body: { ml } })
@@ -360,7 +368,7 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
     setPending(false);
     if (res?.status === 201) {
       setText('');
-      setState({ kind: 'done', ml });
+      setState({ kind: 'done', grams });
       router.refresh();
     } else if (res?.status === 409 && res.body.code === 'oil_short') {
       setState({
@@ -390,7 +398,7 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
           void submit();
         }}
       >
-        <Field id="mix-ml" label={m.ml} className="max-w-48">
+        <Field id="mix-ml" label={m.grams} className="max-w-48">
           <Input
             inputMode="decimal"
             autoComplete="off"
@@ -404,8 +412,12 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
             }}
           />
         </Field>
-        {ml !== null && ml > 0 && (
+        {ml !== null && mlOk && (
           <p className="text-sm tabular-nums" aria-live="polite">
+            <span className="text-muted-foreground">
+              {fill(m.equals, { ml: num(ml) })}
+              {' · '}
+            </span>
             <span className="font-medium">
               {fill(m.needs, { grams: num(oil), ethanol: num(ethanol) })}
             </span>
@@ -443,7 +455,7 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
           {state.kind === 'done' && (
             <span role="status" className="inline-flex items-center gap-1.5 text-small">
               <Check className="size-4 text-sage-ink" strokeWidth={1.5} aria-hidden />
-              {fill(m.done, { ml: num(state.ml) })}
+              {fill(m.done, { grams: num(state.grams) })}
             </span>
           )}
         </div>

@@ -166,6 +166,8 @@ describe('an oil receipt, then a mixing', () => {
     expect(after.ethanol).toEqual({ id: (await consumable(t, 'ethanol')).id, onHandMl: 860 });
     // the form's preview: what a ml takes, and each bottle's fill (5 ml too, ADR 0042)
     expect(after.perMl).toEqual({ oilGrams: 0.3, ethanolMl: 0.7 });
+    // what a ml weighs, for the form that takes grams: 0.3 g of oil + 0.7 ml of ethanol at 0.789
+    expect(after.concentrateGramsPerMl).toBeCloseTo(0.8523, 6);
     expect(after.fills).toEqual([
       { ml: 5, fillMl: 5.15 },
       { ml: 10, fillMl: 10.3 },
