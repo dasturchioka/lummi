@@ -10,12 +10,14 @@ import {
   toSettingIssues,
 } from '@lummi/contracts';
 import type { Language } from '@lummi/i18n';
+import { Search, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { SettingEditor } from '@/components/setting-editor';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { MetaLine } from '@/components/ui/meta-line';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
@@ -48,13 +50,76 @@ export function SettingsEditor({
   t: AdminMessages;
 }) {
   const byKey = useMemo(() => new Map(states.map((s) => [s.key, s])), [states]);
-  const areas = SETTING_AREAS.map((area) => ({
-    area,
-    keys: settingKeys.filter((k) => settingMeta(k).area === area),
-  })).filter((a) => a.keys.length > 0);
+  const allAreas = useMemo(
+    () =>
+      SETTING_AREAS.map((area) => ({
+        area,
+        keys: settingKeys.filter((k) => settingMeta(k).area === area),
+      })).filter((a) => a.keys.length > 0),
+    [],
+  );
+  const [query, setQuery] = useState('');
+  const words = useMemo(() => searchWords(query), [query]);
+  // a row is hidden, not unmounted: an edit that is not saved yet must survive a search
+  const matches = useMemo(() => {
+    const out = new Set<SettingKey>();
+    for (const { area, keys } of allAreas) {
+      const areaText = normalize(t.settings.areas[area]);
+      for (const key of keys) {
+        const hay = `${settingText(key)} ${areaText}`;
+        if (words.every((w) => hay.includes(w))) out.add(key);
+      }
+    }
+    return out;
+  }, [allAreas, words, t]);
+  const areas = allAreas.filter((a) => a.keys.some((k) => matches.has(k)));
   return (
     <>
       <PageHeader title={t.settings.title} description={t.settings.description} />
+      <div className="mb-5">
+        {/* edge to edge like the cards below; the icon and the clear button sit inside the field */}
+        <div className="relative">
+          <Search
+            aria-hidden
+            strokeWidth={1.5}
+            className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && query) {
+                e.preventDefault();
+                setQuery('');
+              }
+            }}
+            placeholder={t.settings.searchPlaceholder}
+            aria-label={t.settings.search}
+            autoComplete="off"
+            maxLength={100}
+            className="h-12 pr-12 pl-12 [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label={t.settings.searchClear}
+              onClick={() => setQuery('')}
+              className="absolute top-1/2 right-2 grid size-9 -translate-y-1/2 place-items-center rounded-button text-muted-foreground transition-[background-color,transform] duration-150 ease-out hover:bg-field hover:text-foreground active:scale-[0.94]"
+            >
+              <X aria-hidden strokeWidth={1.5} className="size-5" />
+            </button>
+          )}
+        </div>
+        {words.length > 0 && (
+          <p aria-live="polite" className="mt-2 px-1 text-small text-muted-foreground">
+            {fill(t.settings.searchCount, {
+              found: String(matches.size),
+              total: String(settingKeys.length),
+            })}
+          </p>
+        )}
+      </div>
       {/* a long page: the areas as chips that jump to their card (one scrolling row on phones) */}
       <nav
         aria-label={t.settings.sections}
@@ -73,9 +138,16 @@ export function SettingsEditor({
           ))}
         </ul>
       </nav>
+      {words.length > 0 && areas.length === 0 && (
+        <Notice title={t.settings.searchEmpty} className="mb-6" />
+      )}
       <div className="grid gap-6">
-        {areas.map(({ area, keys }) => (
-          <section key={area} aria-labelledby={`area-${area}`}>
+        {allAreas.map(({ area, keys }) => (
+          <section
+            key={area}
+            aria-labelledby={`area-${area}`}
+            hidden={!keys.some((k) => matches.has(k))}
+          >
             <Card>
               {/* DESIGN.md "Section" role, as the fragrance form heads its cards */}
               <div className="px-4 pt-5 lg:px-5">
@@ -100,6 +172,7 @@ export function SettingsEditor({
                     initial={byKey.get(key)}
                     language={language}
                     t={t}
+                    hidden={!matches.has(key)}
                   />
                 ))}
               </ul>
@@ -111,16 +184,41 @@ export function SettingsEditor({
   );
 }
 
+/**
+ * Lower case, ё as е, and the Uzbek apostrophes (ʻ ʼ ’ ') dropped, so «плотность» and «Плотность»
+ * meet, and so does «moy zichligi» typed with a plain ' against «oʻ» in the copy.
+ */
+function normalize(text: string): string {
+  return text
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replace(/[ʻʼ’'`]/g, '');
+}
+
+function searchWords(query: string): string[] {
+  return normalize(query).split(/\s+/).filter(Boolean);
+}
+
+/** Everything a setting can be found by, in both languages: label, hint and the key itself. */
+function settingText(key: SettingKey): string {
+  const def = settingMeta(key);
+  return normalize(
+    [def.label.ru, def.label.uz, def.hint?.ru, def.hint?.uz, key].filter(Boolean).join(' '),
+  );
+}
+
 function SettingRow({
   settingKey,
   initial,
   language,
   t,
+  hidden,
 }: {
   settingKey: SettingKey;
   initial: SettingState | undefined;
   language: Language;
   t: AdminMessages;
+  hidden: boolean;
 }) {
   const def = settingMeta(settingKey);
   const spec = useMemo(() => describeInput(def.schema), [def.schema]);
@@ -193,7 +291,10 @@ function SettingRow({
     );
 
   return (
-    <li className="grid gap-4 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-10 lg:px-5">
+    <li
+      hidden={hidden}
+      className="grid gap-4 px-4 py-5 [&[hidden]]:hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:gap-10 lg:px-5"
+    >
       <div className="min-w-0">
         <h3 className="text-[15px] leading-snug font-semibold text-balance break-words">{label}</h3>
         {hint && (

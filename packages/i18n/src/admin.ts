@@ -590,6 +590,11 @@ export const adminMessages = defineMessages(
       settings: {
         title: 'Настройки',
         sections: 'Разделы настроек',
+        search: 'Поиск по настройкам',
+        searchPlaceholder: 'Название, описание или ключ, например «плотность»',
+        searchEmpty: 'Ничего не найдено. Попробуйте другое слово.',
+        searchClear: 'Сбросить поиск',
+        searchCount: 'Найдено: {found} из {total}',
         /** A setting whose value is a fragrance, picked by name (`picker: 'fragrance'`, #79). */
         fragrancePicker: {
           zero: 'Аромат с самым большим остатком 5 мл',
@@ -4193,6 +4198,11 @@ export const adminMessages = defineMessages(
       settings: {
         title: 'Sozlamalar',
         sections: 'Sozlamalar boʻlimlari',
+        search: 'Sozlamalardan qidirish',
+        searchPlaceholder: 'Nomi, izohi yoki kaliti, masalan «zichlik»',
+        searchEmpty: 'Hech narsa topilmadi. Boshqa soʻz yozib koʻring.',
+        searchClear: 'Qidiruvni tozalash',
+        searchCount: 'Topildi: {found} / {total}',
         fragrancePicker: {
           zero: '5 ml qoldigʻi eng koʻp boʻlgan ifor',
           loading: 'Iforlar yuklanmoqda…',
