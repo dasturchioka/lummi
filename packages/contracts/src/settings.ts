@@ -998,7 +998,7 @@ export const settingDefinitions = {
       uz: 'Tayyor atirning standart zichligi, g/ml',
     },
     hint: {
-      ru: 'С какой плотностью начинается новый аромат (у каждого аромата она своя, в его карточке). 0,853 — оценка для 30 % масла и 70 % спирта по весу.',
+      ru: 'С какой плотностью начинается новый аромат (у каждого аромата она своя, в его карточке). 0,853 — оценка для состава 30/70 по весу.',
       uz: 'Yangi xushboʻy shu zichlik bilan boshlanadi (har birining oʻzi bor, kartochkasida). 0,853 — vazn boʻyicha 30 % moy va 70 % spirt uchun taxmin.',
     },
   },

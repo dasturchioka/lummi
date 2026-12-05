@@ -310,6 +310,26 @@ export function StockTable({
                             {s.belowNow}
                           </span>
                         )}
+                        <span
+                          className="text-small text-muted-foreground tabular-nums"
+                          data-testid="density"
+                        >
+                          {fill(s.density, {
+                            value: num(r.densityMgPerMl / 1000),
+                            source:
+                              r.densitySource === 'measured'
+                                ? s.densityMeasured
+                                : s.densityEstimate,
+                          })}
+                        </span>
+                        {r.needsWeighing && (
+                          <span
+                            className="max-w-[18rem] text-small text-muted-foreground"
+                            data-testid="needs-weighing"
+                          >
+                            {s.needsWeighing}
+                          </span>
+                        )}
                       </div>
                     </TD>
                     <TD className="h-auto py-3 text-right">
