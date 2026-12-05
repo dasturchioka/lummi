@@ -112,6 +112,8 @@ function toForm(f: FragranceAdmin | null): FragranceInput {
     // the count the form loaded: the server writes a changed one only if it still holds (ADR 0043)
     concentrateMl: f.stock.concentrateMl,
     loadedConcentrateMl: f.stock.concentrateMl,
+    // the density now, g/ml: the server writes it only when it differs (ADR 0046)
+    densityGPerMl: f.stock.densityMgPerMl / 1000,
   };
 }
 
@@ -221,9 +223,10 @@ export function FragranceForm({
   const errors = formState.errors;
   const v = watch();
   const err = (e?: FieldError) => message(t, e);
-  const noteError = (['top', 'heart', 'base'] as const)
-    .map((l) => errors.notes?.[l] as FieldError | undefined)
-    .find(Boolean) ?? (errors.notes as FieldError | undefined);
+  const noteError =
+    (['top', 'heart', 'base'] as const)
+      .map((l) => errors.notes?.[l] as FieldError | undefined)
+      .find(Boolean) ?? (errors.notes as FieldError | undefined);
   const reg = (name: Parameters<typeof register>[0], opts?: Parameters<typeof register>[1]) =>
     register(name, opts) as UseFormRegisterReturn;
 
@@ -754,6 +757,27 @@ export function FragranceForm({
             />
           </Field>
           {initial && (
+            <Field
+              id="f-density"
+              label={c.density}
+              hint={fill(c.densityHint, {
+                source:
+                  initial.stock.densitySource === 'measured'
+                    ? c.densityMeasured
+                    : c.densityEstimate,
+              })}
+              error={err(errors.densityGPerMl)}
+            >
+              <Input
+                inputMode="decimal"
+                className="max-w-48 tabular-nums"
+                {...reg('densityGPerMl', {
+                  setValueAs: (x) => (x === '' || x == null ? undefined : decimal(x)),
+                })}
+              />
+            </Field>
+          )}
+          {initial && (
             <p className="-mt-2 text-small text-muted-foreground tabular-nums">
               {fill(c.reservedMl, { n: shown(initial.stock.reservedMl) })} ·{' '}
               {fill(c.bottlesNow, {
@@ -775,17 +799,17 @@ export function FragranceForm({
           <Toggle label={c.isNew} hint={c.isNewHint} {...reg('isNew')} />
           <Toggle label={c.hiddenLabel} hint={c.hiddenHint} {...reg('hidden')} />
         </Section>
-          {initial && (
-            <ShownCountEdit
-              fragranceId={initial.id}
-              name={initial.name}
-              own={initial.shownCount}
-              fallback={initial.shownDefault}
-              max={initial.shownMax}
-              idPrefix="shown-form"
-              t={t}
-            />
-          )}
+        {initial && (
+          <ShownCountEdit
+            fragranceId={initial.id}
+            name={initial.name}
+            own={initial.shownCount}
+            fallback={initial.shownDefault}
+            max={initial.shownMax}
+            idPrefix="shown-form"
+            t={t}
+          />
+        )}
       </div>
 
       {/* the save bar: a Milk dock with a top hairline, edge to edge of the content column */}

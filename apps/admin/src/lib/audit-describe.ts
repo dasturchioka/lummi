@@ -565,10 +565,11 @@ const describers: Record<string, Describer> = {
     ];
   },
   'catalog.fragrance_updated': (c) => {
-    c.take('name', 'changed', 'volumes', 'source', 'concentrateMl');
+    c.take('name', 'changed', 'volumes', 'source', 'concentrateMl', 'density');
     const d = c.t.audit.detail;
     const volumes = Array.isArray(c.p.volumes) ? c.p.volumes.filter(isRecord) : [];
     const concentrate = asPair(c.p.concentrateMl);
+    const density = asPair(c.p.density);
     const name = str(c.p.name) ?? targetName(c);
     return [
       name,
@@ -583,6 +584,13 @@ const describers: Record<string, Describer> = {
           name: name ?? d.unknownName,
           old: valueText(c, concentrate[0]),
           new: valueText(c, concentrate[1]),
+        }),
+      // the density as weighed (V2 TZ, ADR 0046)
+      density &&
+        fill(d.density, {
+          name: name ?? d.unknownName,
+          old: valueText(c, density[0]),
+          new: valueText(c, density[1]),
         }),
     ];
   },

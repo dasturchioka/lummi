@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { uzumUrlSchema } from './uzum';
-import { concentrateMlSchema, stockReasonSchema } from './warehouse';
+import { concentrateMlSchema, DENSITY_SOURCES, stockReasonSchema } from './warehouse';
 import {
   FRAGRANCE_TIERS,
   FRAGRANCE_TYPES,
@@ -96,6 +96,17 @@ export const fragranceInputSchema = z
     loadedConcentrateMl: concentrateMlSchema.nullable().optional(),
     /** The same check on the milligrams the form loaded (`concentrateMg`); wins over `loadedConcentrateMl`. */
     loadedConcentrateMg: z.number().int().min(0).nullable().optional(),
+    /**
+     * The fragrance's density as weighed, g/ml (V2 TZ, ADR 0046). A value that differs from the
+     * stored one is written, marks the density «measured», keeps the grams and is audited.
+     * Omitted: not touched.
+     */
+    densityGPerMl: z
+      .number()
+      .min(0.7)
+      .max(1.1)
+      .refine((n) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-9, 'at most 3 decimals')
+      .optional(),
   })
   .superRefine((v, ctx) => {
     const mls = v.volumes.map((x) => x.ml);
@@ -179,6 +190,7 @@ export const fragranceAdminSchema = z.object({
     /** The concentrate in whole mg and the density that turns it into ml (ADR 0046). */
     concentrateMg: z.number().int(),
     densityMgPerMl: z.number().int(),
+    densitySource: z.enum(DENSITY_SOURCES),
   }),
 });
 export type FragranceAdmin = z.infer<typeof fragranceAdminSchema>;

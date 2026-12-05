@@ -973,6 +973,7 @@ export const adminMessages = defineMessages(
           setAssembled: 'Discovery set 5 × {ml} мл: собрано {qty} шт., было {old}, стало {new}',
           setAssembledTook: 'Концентрата по {conc} мл у каждого: {names}; флаконов {flacons}',
           concentrate: '{name}: концентрат {old} → {new} мл',
+          density: '{name}: плотность {old} → {new} г/мл (измерено)',
           oilCounted: '{name}: масло {old} → {new} г',
           concentrateStart: 'Готовая концентрация: {ml} мл',
           consumableCreated: 'Новый расходник: {name}',
@@ -1384,6 +1385,11 @@ export const adminMessages = defineMessages(
         concentrateHint:
           'Из неё наполняются флаконы всех объёмов при передаче в BTS. Изменение записывается в историю склада.',
         reservedMl: 'В резерве: {n} мл',
+        density: 'Плотность готового, г/мл',
+        densityHint:
+          'Сейчас: {source}. Взвесьте 100 мл и введите вес: отметка станет «измерено». Граммы остатка не меняются, пересчитываются «≈ мл» и доступные флаконы. Изменение пишется в журнал.',
+        densityEstimate: 'оценка',
+        densityMeasured: 'измерено',
         bottlesNow: 'Сейчас хватит на: {list}',
         bottle: '{ml} мл — {n}',
         photo: 'Фото',
@@ -4587,6 +4593,7 @@ export const adminMessages = defineMessages(
           setAssembled: 'Discovery set 5 × {ml} ml: {qty} dona yigʻildi, {old} edi, {new} boʻldi',
           setAssembledTook: 'Har biridan {conc} ml konsentrat: {names}; {flacons} ta flakon',
           concentrate: '{name}: konsentrat {old} → {new} ml',
+          density: '{name}: zichlik {old} → {new} g/ml (oʻlchangan)',
           oilCounted: '{name}: moy {old} → {new} g',
           concentrateStart: 'Tayyor konsentrat: {ml} ml',
           consumableCreated: 'Yangi sarf materiali: {name}',
@@ -5004,6 +5011,11 @@ export const adminMessages = defineMessages(
         concentrateHint:
           'Undan BTSga topshirishda barcha hajmdagi flakonlar toʻldiriladi. Oʻzgarish ombor tarixiga yoziladi.',
         reservedMl: 'Zaxirada: {n} ml',
+        density: 'Tayyor atir zichligi, g/ml',
+        densityHint:
+          'Hozir: {source}. 100 ml ni torting va vaznini kiriting: belgi «oʻlchangan» boʻladi. Qoldiq grammi oʻzgarmaydi, «≈ ml» va mavjud flakonlar qayta hisoblanadi. Oʻzgarish jurnalga yoziladi.',
+        densityEstimate: 'taxmin',
+        densityMeasured: 'oʻlchangan',
         bottlesNow: 'Hozir yetadi: {list}',
         bottle: '{ml} ml — {n}',
         photo: 'Rasm',

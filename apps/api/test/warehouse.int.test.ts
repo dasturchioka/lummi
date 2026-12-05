@@ -766,6 +766,72 @@ describe('the history', () => {
   });
 });
 
+describe("a fragrance's measured density (V2 TZ, ADR 0046)", () => {
+  const create = async () => {
+    // a new fragrance starts at the default density setting: the real 0.853 here
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.defaultDensity'));
+    const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(51.5) });
+    if (created.status !== 201) throw new Error(`create ${created.status}`);
+    return created.body;
+  };
+
+  it('is typed in g/ml on the card: it turns «estimate» into «measured», keeps the grams, moves the ml, audits', async () => {
+    const f = await create();
+    expect(f.stock).toMatchObject({ densityMgPerMl: 853, densitySource: 'estimate' });
+    const res = await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: { ...formInput(51.5, 51.5), densityGPerMl: 0.9 },
+    });
+    expect(res.status).toBe(200);
+    // the grams stay (43 930 mg); the ml is mg ÷ the new density: 43.930 g ÷ 0.9 = 48.811 ml
+    expect(res.status === 200 && res.body.stock).toMatchObject({
+      concentrateMg: 43_930,
+      concentrateMl: 48.811,
+      densityMgPerMl: 900,
+      densitySource: 'measured',
+    });
+    const [changed] = await audits('catalog.fragrance_updated');
+    expect(changed?.payload).toMatchObject({ density: [0.853, 0.9] });
+    // a bottle of 10 ml now takes 10.3 × 0.9 = 9.27 g: 4 bottles of 10 ml from 43.93 g
+    expect((await page(f.id)).stock.bottles.find((b) => b.ml === 10)?.available).toBe(4);
+  });
+
+  it('refuses a density outside 0.7 to 1.1 and one with more than three decimals, and writes nothing', async () => {
+    const f = await create();
+    for (const densityGPerMl of [0.69, 1.11, 0.8534]) {
+      // the body schema refuses it before the route: a 400 the typed client reports as an error
+      await expect(
+        owner.client.admin.catalog.fragrances.update({
+          params: { id: f.id },
+          body: { ...formInput(51.5, 51.5), densityGPerMl },
+        }),
+        String(densityGPerMl),
+      ).rejects.toThrow(/got: 400/);
+    }
+    expect((await page(f.id)).stock).toMatchObject({
+      densityMgPerMl: 853,
+      densitySource: 'estimate',
+    });
+  });
+
+  it('is left alone by a save that does not carry it (the import, an older form)', async () => {
+    const f = await create();
+    await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: { ...formInput(51.5, 51.5), densityGPerMl: 0.9 },
+    });
+    const res = await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: formInput(51.5, 48.811),
+    });
+    expect(res.status).toBe(200);
+    expect(res.status === 200 && res.body.stock).toMatchObject({
+      densityMgPerMl: 900,
+      densitySource: 'measured',
+    });
+  });
+});
+
 describe('the stock page', () => {
   it("shows each fragrance's oil in ml, warns from the low-oil setting, and filters by it", async () => {
     const [a, b] = await slugsOf(t, 2);

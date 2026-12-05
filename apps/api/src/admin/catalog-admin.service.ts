@@ -262,6 +262,7 @@ export class CatalogAdminService {
         belowReserve: belowReserve(liquid.concentrateMg, liquid.reservedMg),
         concentrateMg: liquid.concentrateMg,
         densityMgPerMl: liquid.densityMgPerMl,
+        densitySource: f.densitySource,
       },
     };
   }
@@ -392,6 +393,11 @@ export class CatalogAdminService {
       .where(eq(fragrances.id, id))
       .for('update');
     if (!locked) return fail('not_found');
+    // A density as weighed (V2 TZ, ADR 0046): a different value is written as «measured». The
+    // grams stay, so the ml, the bottles it fills and the reserve in ml move with it.
+    const newDensity =
+      input.densityGPerMl === undefined ? null : Math.round(input.densityGPerMl * 1000);
+    const densityChanged = newDensity !== null && newDensity !== locked.densityMgPerMl;
     const bad = await this.checkReferences(tx, input, id);
     if (bad.length) return fail('invalid', bad);
     const before = (await this.get(id, tx))!;
@@ -406,6 +412,13 @@ export class CatalogAdminService {
       .set({
         ...this.columns(input),
         ...(counted !== null ? concentrateColumns(counted, locked.densityMgPerMl) : {}),
+        ...(densityChanged
+          ? {
+              densityMgPerMl: newDensity,
+              densitySource: 'measured' as const,
+              ...concentrateColumns(counted ?? locked.concentrateMg, newDensity),
+            }
+          : {}),
         updatedAt: this.edges.clock.now(),
       })
       .where(eq(fragrances.id, id));
@@ -468,6 +481,7 @@ export class CatalogAdminService {
                 ],
               }
             : {}),
+          ...(densityChanged ? { density: [locked.densityMgPerMl / 1000, newDensity / 1000] } : {}),
           ...(opts.source ? { source: opts.source } : {}),
         },
       });
