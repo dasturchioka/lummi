@@ -124,6 +124,21 @@ $dc run --rm -T api node --import tsx src/cli/seed-staging.ts                # s
 $dc up -d --wait
 ```
 
+## The gram ledger: deploy and weighing day (ADR 0046)
+
+**Before the deploy.** The release carries migrations 0047 to 0049. Take a backup first (see "Backups and restore"). Rehearse on a restored copy of the newest dump in a throwaway postgres, never on the live database: `npm run db:migrate`, then check that for every fragrance `concentrate_mg` is not null, that Σ stock moves = the balance, and that the ethanol consumable reads unit `g`. The deploy script runs the migrations and the resync itself.
+
+**After the deploy.** Every fragrance with a count above zero shows «Пересчитайте» (filter «Пересчитайте» on the stock page). The numbers are the old grams as the panel showed them; they stay valid for sales and handover.
+
+**Weighing day** (the date is an admin matter, proposed 2026-12-11):
+1. Weigh the finished concentrate of each fragrance on the scale, in grams.
+2. Stock page → «Пересчитать» on the row (or the warehouse page): type the grams and a reason. The count is exact to the milligram and clears «Пересчитайте».
+3. Weigh 100 ml of a fragrance once, then type the weight as g/ml on its card (0.700 to 1.100). The mark turns «измерено», the grams stay and the «≈ мл» and the bottles are recomputed. Until then the density is the estimate 0.853.
+4. Weigh the oil bottles and the spirit (grams) the same way: «Пересчитать» on the oil, on the spirit consumable.
+5. Done when the filter «Пересчитайте» is empty.
+
+Nothing blocks sales while this runs. Thresholds (oil 300 g, concentrate, spirit) and the 30 / 70 shares are admin settings.
+
 ## Rollback
 
 `.deploy.env` is rewritten only after migrations and `up -d --wait` succeed; the previous one is kept as `.deploy.env.prev`.
