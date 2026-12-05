@@ -368,14 +368,14 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
     const ethanol = await consumable(t, 'ethanol');
     await setConsumable(t, ethanol.id, 0);
 
-    // no ethanol yet: 100 ml takes 70 ml
+    // no ethanol yet: 100 ml weigh 85.3 g, 30 g of it oil, so 55 g of spirit (whole grams)
     const dry = await manager.client.admin.warehouse.mix({ params: { id }, body: { ml: 100 } });
     expect(dry.status).toBe(409);
     expect(dry.body).toMatchObject({
       code: 'ethanol_short',
-      neededMl: 70,
-      balanceMl: 0,
-      shortMl: 70,
+      neededGrams: 55,
+      balanceGrams: 0,
+      shortGrams: 55,
     });
 
     const got = await manager.client.admin.consumables.receive({
@@ -387,12 +387,12 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
     expect(mixed.status).toBe(201);
     expect(mixed.body).toMatchObject({
       oilGrams: 30,
-      ethanolMl: 70,
+      ethanolGrams: 55.3,
       oilLeftGrams: 70,
       concentrateMl: 100,
     });
     expect(await concentrateMg(t, id)).toBe(85_300);
-    expect((await onHandOf(ethanol.id)).onHand).toBe(930);
+    expect((await onHandOf(ethanol.id)).onHand).toBe(945);
 
     // 300 ml would take 90 g of oil: 70 g left, refused and nothing written
     const short = await manager.client.admin.warehouse.mix({ params: { id }, body: { ml: 300 } });
@@ -404,20 +404,20 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
       shortGrams: 20,
     });
     expect(await concentrateMg(t, id)).toBe(85_300);
-    expect((await onHandOf(ethanol.id)).onHand).toBe(930);
+    expect((await onHandOf(ethanol.id)).onHand).toBe(945);
 
     const mix = (await movesOf(id)).find((m) => m.kind === 'mixing');
     expect(mix).toMatchObject({
       oilMg: -30_000,
       concentrateMg: 85_300,
-      consumables: { [ethanol.id]: -70 },
+      consumables: { [ethanol.id]: -55 },
     });
     const page = await owner.client.admin.warehouse.get({ params: { id } });
     expect(page.status === 200 && page.body.history[0]).toMatchObject({
       kind: 'mixing',
       oilGrams: -30,
       concentrateMl: 100,
-      consumables: [{ consumableId: ethanol.id, change: -70 }],
+      consumables: [{ consumableId: ethanol.id, change: -55 }],
     });
   });
 });
@@ -477,9 +477,9 @@ describe('the seed counts the consumables as ours, beside its concentrate', () =
     for (const c of all) {
       expect(c.isPlaceholder, c.nameRu).toBe(true);
       // twenty bottles of each volume per fragrance (the old seed's count), spirit to mix the
-      // seed's 1 000 ml of concentrate once more (70 %)
+      // seed's 1 000 ml of concentrate once more (700 ml of spirit = 565 g at 0.807)
       expect(c.onHand, c.nameRu).toBe(
-        c.use === 'ethanol' ? fragrances.length * 700 : fragrances.length * 20,
+        c.use === 'ethanol' ? fragrances.length * 565 : fragrances.length * 20,
       );
     }
 
@@ -608,7 +608,7 @@ describe('the migration folds the bottles on hand into concentrate and consumabl
         { use: 'box', ml: 10, unit: 'pcs', on_hand: 3 },
         { use: 'box', ml: 30, unit: 'pcs', on_hand: 2 },
         { use: 'box', ml: 50, unit: 'pcs', on_hand: 1 },
-        { use: 'ethanol', ml: null, unit: 'ml', on_hand: 0 },
+        { use: 'ethanol', ml: null, unit: 'g', on_hand: 0 },
       ]);
       const ids = (
         await pool.query<{ id: string; use: string; ml: number | null }>(

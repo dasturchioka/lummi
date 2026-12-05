@@ -27,6 +27,8 @@ A handover that the old API takes between this migration and the new containers 
 
 **Out of this ADR (later steps of the same TZ).** Mixing takes weighed grams of oil and ethanol and adds their sum; ethanol is kept in grams (1 l = 807 g); `cost.liquid` shares read by weight (30 / 70) and `oilDensity` leaves; the oil's low threshold in grams; costs and the purchase plan in grams; the two columns «г» / «≈ мл» on the stock page, history and workbooks. Until then the temporary settings of 2026-12-03 stay and mixing still takes ml.
 
+**Done since (2026-12-06).** Mixing takes weighed grams (`oilGrams`, optional `ethanolGrams`, else the 30/70 shares by weight; a bare `ml` still works). The ethanol is kept in whole grams: migration 0048 turns `consumables.unit` into text, converts the spirit's balance, threshold and history deltas at `cost.liquid.ethanolDensity` (0.807) and sets its unit to `g`; the mixing takes the weighed grams off the store gram for gram (half up) and a shortfall is told in grams. The price per litre in the cost model stays per litre of spirit until the costs move to grams. Rolling back past 0048 needs the spirit row put back by hand (run guide).
+
 ## Considered Options
 
 - **Keep µl and add a conversion factor per fragrance.** Rejected: ml would still be the stored truth, and a corrected density would silently change the weighed stock.

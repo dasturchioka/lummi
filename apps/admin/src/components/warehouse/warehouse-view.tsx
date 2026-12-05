@@ -388,8 +388,8 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
     } else if (res?.status === 409 && res.body.code === 'ethanol_short') {
       setState({
         kind: 'ethanol',
-        needed: res.body.neededMl ?? 0,
-        balance: res.body.balanceMl ?? 0,
+        needed: res.body.neededGrams ?? 0,
+        balance: res.body.balanceGrams ?? 0,
       });
       router.refresh();
     } else setState({ kind: res?.status === 409 ? 'busy' : 'failed' });
@@ -444,7 +444,7 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
               {' · '}
               {fill(m.left, {
                 grams: num(round3(data.stock.oilGrams - oilG)),
-                ethanol: num(data.ethanol?.onHandMl ?? 0),
+                ethanol: num((data.ethanol?.onHandGrams ?? 0) - Math.round(ethanolG ?? 0)),
               })}
             </span>
           </p>

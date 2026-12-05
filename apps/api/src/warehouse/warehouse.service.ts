@@ -44,7 +44,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { readLiquidStock } from '../catalog/catalog.service';
 import { readCostSettings } from '../cost/cost-settings';
-import { mixNeeds } from '../cost/unit-cost';
 import {
   concentrateColumns,
   DEFAULT_DENSITY_MG_PER_ML,
@@ -67,7 +66,7 @@ export type WarehouseFailure =
   /** The oil balance holds less than the operation takes. */
   | { ok: false; reason: 'oil_short'; neededMg: number; balanceMg: number }
   /** A mixing needs more ethanol than there is (ml). */
-  | { ok: false; reason: 'ethanol_short'; neededMl: number; balanceMl: number }
+  | { ok: false; reason: 'ethanol_short'; neededGrams: number; balanceGrams: number }
   /** A set assembly needs more of a fragrance's free concentrate than there is (µl). */
   | {
       ok: false;
@@ -167,7 +166,6 @@ export class WarehouseService {
         .select({ id: consumables.id, onHand: consumables.onHand })
         .from(consumables)
         .where(and(eq(consumables.use, 'ethanol'), eq(consumables.archived, false)));
-      const perMl = mixNeeds(1, l);
       return {
         fragranceId: f.id,
         name: f.name,
@@ -182,7 +180,6 @@ export class WarehouseService {
         ),
         lowConcentrateMl: ctx.lowConcentrateMl,
         lowOilMl: ctx.lowOilMl,
-        perMl: { oilGrams: round3(perMl.oilGrams), ethanolMl: round3(perMl.ethanolMl) },
         concentrateGramsPerMl: f.densityMgPerMl / 1000,
         ethanolGramsPerOilGram: l.oilPercent > 0 ? l.ethanolPercent / l.oilPercent : 0,
         fills: vols.map((v) => ({
@@ -190,7 +187,7 @@ export class WarehouseService {
           // a bottle of N ml holds N × (1 + loss) ml of perfume, whatever its density (ADR 0046)
           fillMl: round3(v.ml * (1 + l.fillingLossPercent / 100)),
         })),
-        ethanol: ethanol ? { id: ethanol.id, onHandMl: ethanol.onHand } : null,
+        ethanol: ethanol ? { id: ethanol.id, onHandGrams: ethanol.onHand } : null,
         oilReceipts: owner ? all.map(oilReceiptOut) : null,
         oilReceiptDefaults: owner
           ? {
@@ -536,8 +533,7 @@ export class WarehouseService {
         // went in, the ethanol store (ml for now) drops by those grams at the ethanol's density.
         // A bare `ml` keeps the old shares for older callers.
         const weighed = 'oilGrams' in input && input.oilGrams !== undefined;
-        const ethanolDensity = Math.round(l.ethanolDensity * 1000);
-        let need: { oilMg: number; ethanolMl: number };
+        let need: { oilMg: number };
         let madeMg: number;
         let ethanolMg: number;
         if (weighed) {
@@ -546,21 +542,23 @@ export class WarehouseService {
             input.ethanolGrams !== undefined
               ? mgFromGrams(input.ethanolGrams)
               : Math.round((oilMg * l.ethanolPercent) / l.oilPercent);
-          need = { oilMg, ethanolMl: Math.round(ethanolMg / ethanolDensity) };
+          need = { oilMg };
           madeMg = oilMg + ethanolMg;
         } else {
-          need = mixingNeeds(input.ml!, l);
+          need = { oilMg: mixingNeeds(input.ml!, l).oilMg };
           madeMg = mgFromMl(input.ml!, f.densityMgPerMl);
           ethanolMg = madeMg - need.oilMg;
         }
         if (need.oilMg > f.oilMg) return short(need.oilMg, f.oilMg);
-        const balanceMl = ethanol?.onHand ?? 0;
-        if (need.ethanolMl > balanceMl)
+        // the spirit store counts whole grams (ADR 0046): a weighed amount rounds half up
+        const ethanolG = Math.round(ethanolMg / 1000);
+        const balanceG = ethanol?.onHand ?? 0;
+        if (ethanolG > balanceG)
           return {
             ok: false,
             reason: 'ethanol_short',
-            neededMl: need.ethanolMl,
-            balanceMl,
+            neededGrams: ethanolG,
+            balanceGrams: balanceG,
           } as const;
 
         const oilLeft = f.oilMg - need.oilMg;
@@ -569,10 +567,10 @@ export class WarehouseService {
           .update(fragrances)
           .set({ oilMg: oilLeft, ...concentrateColumns(concentrateMg, f.densityMgPerMl) })
           .where(eq(fragrances.id, fragranceId));
-        if (ethanol && need.ethanolMl > 0)
+        if (ethanol && ethanolG > 0)
           await tx
             .update(consumables)
-            .set({ onHand: ethanol.onHand - need.ethanolMl, updatedAt: this.edges.clock.now() })
+            .set({ onHand: ethanol.onHand - ethanolG, updatedAt: this.edges.clock.now() })
             .where(eq(consumables.id, ethanol.id));
         const actorRef = { type: 'staff' as const, id: actor.id };
         await recordStockMove(tx, {
@@ -583,10 +581,10 @@ export class WarehouseService {
           concentrateMg: madeMg,
           concentrateUl:
             ulFromMg(concentrateMg, f.densityMgPerMl) - ulFromMg(f.concentrateMg, f.densityMgPerMl),
-          consumables: ethanol ? { [ethanol.id]: -need.ethanolMl } : {},
+          consumables: ethanol ? { [ethanol.id]: -ethanolG } : {},
           details: {
             ml: round3(mlFromMg(madeMg, f.densityMgPerMl)),
-            ethanolMl: need.ethanolMl,
+            ethanolGrams: ethanolG,
             oilMg: need.oilMg,
             ethanolMg,
           },
@@ -602,7 +600,6 @@ export class WarehouseService {
             concentrateGrams: gramsFromMg(madeMg),
             ethanolGrams: gramsFromMg(ethanolMg),
             oilGrams: gramsFromMg(need.oilMg),
-            ethanolMl: need.ethanolMl,
             // the liquid settings it was computed at, for a later look
             oilPercent: l.oilPercent,
             ethanolPercent: l.ethanolPercent,
@@ -614,7 +611,6 @@ export class WarehouseService {
           value: {
             oilGrams: gramsFromMg(need.oilMg),
             ethanolGrams: gramsFromMg(ethanolMg),
-            ethanolMl: need.ethanolMl,
             concentrateGrams: gramsFromMg(madeMg),
             oilLeftGrams: gramsFromMg(oilLeft),
             concentrateMl: round3(mlFromMg(concentrateMg, f.densityMgPerMl)),

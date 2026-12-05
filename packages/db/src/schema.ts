@@ -1,7 +1,7 @@
 import type { Discount, OrderCostSnapshot } from '@lummi/contracts';
 import {
   CAMPAIGN_SOURCES,
-  CONSUMABLE_UNITS,
+  type ConsumableUnit,
   CONSUMABLE_USES,
   FRAGRANCE_TIERS,
   LINE_KINDS,
@@ -2200,7 +2200,6 @@ export const uzumSaleLines = pgTable(
 );
 export type UzumSaleLineRow = typeof uzumSaleLines.$inferSelect;
 
-export const consumableUnitEnum = pgEnum('consumable_unit', CONSUMABLE_UNITS);
 export const consumableUseEnum = pgEnum('consumable_use', CONSUMABLE_USES);
 
 /**
@@ -2215,7 +2214,8 @@ export const consumables = pgTable(
     id: id(),
     nameRu: text('name_ru').notNull(),
     nameUz: text('name_uz').notNull(),
-    unit: consumableUnitEnum('unit').notNull(),
+    // text, not an enum: the ethanol's unit moved from ml to g (ADR 0046) in one migration
+    unit: text('unit').$type<ConsumableUnit>().notNull(),
     use: consumableUseEnum('use').notNull().default('other'),
     /** The ml of a flacon or box; null for the ethanol and `other`. */
     ml: smallint('ml'),
@@ -2242,7 +2242,7 @@ export const consumables = pgTable(
       'consumables_link_check',
       sql`(${t.use} = 'flacon' and ${t.ml} in (5, 10, 30, 50) and ${t.unit} = 'pcs')
         or (${t.use} = 'box' and ${t.ml} in (10, 30, 50) and ${t.unit} = 'pcs')
-        or (${t.use} = 'ethanol' and ${t.ml} is null and ${t.unit} = 'ml')
+        or (${t.use} = 'ethanol' and ${t.ml} is null and ${t.unit} = 'g')
         or (${t.use} = 'other' and ${t.ml} is null)`,
     ),
   ],

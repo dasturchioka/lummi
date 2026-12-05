@@ -18,7 +18,7 @@ export const CONSUMABLE_NOTE_MAX = 200;
 const name = z.string().trim().min(1).max(NAME_MAX);
 const count = z.number().int().min(0).max(MAX_CONSUMABLE_COUNT);
 
-/** The link must fit the use: a flacon or box names its ml and is counted in pieces, the ethanol in ml. */
+/** The link must fit the use: a flacon or box names its ml and is counted in pieces, the ethanol in grams. */
 function checkLink(
   v: {
     unit: (typeof CONSUMABLE_UNITS)[number];
@@ -34,7 +34,7 @@ function checkLink(
     ctx.addIssue({ code: 'custom', path: ['ml'], message: 'ml_for_use' });
   if (mls.length > 0 && v.unit !== 'pcs')
     ctx.addIssue({ code: 'custom', path: ['unit'], message: 'unit_for_use' });
-  if (v.use === 'ethanol' && v.unit !== 'ml')
+  if (v.use === 'ethanol' && v.unit !== 'g')
     ctx.addIssue({ code: 'custom', path: ['unit'], message: 'unit_for_use' });
 }
 

@@ -164,8 +164,7 @@ export type MixingBody = z.infer<typeof mixingBodySchema>;
 export const mixingResultSchema = z.object({
   /** The oil it took. */
   oilGrams: z.number(),
-  /** The ethanol it took, whole ml (the ethanol store's unit for now), and in grams. */
-  ethanolMl: z.number().int(),
+  /** The ethanol it took, grams. */
   ethanolGrams: z.number(),
   /** The concentrate it made: the oil and the ethanol that went in. */
   concentrateGrams: z.number(),
@@ -350,7 +349,6 @@ export const warehouseFragranceSchema = z.object({
   lowConcentrateMl: z.number(),
   lowOilMl: z.number(),
   /** What one ml of concentrate takes now (no filling loss), for the mixing form's preview. */
-  perMl: z.object({ oilGrams: z.number(), ethanolMl: z.number() }),
   /**
    * What one ml of ready concentrate weighs, grams (oil plus ethanol at their densities), to the
    * sixth decimal: the mixing form takes grams and turns them into the ml the API books.
@@ -361,7 +359,7 @@ export const warehouseFragranceSchema = z.object({
   /** One bottle's fill now (the filling loss included), per volume the fragrance has. */
   fills: z.array(z.object({ ml: z.number().int(), fillMl: z.number() })),
   /** The active ethanol consumable mixing takes from; null when there is none. */
-  ethanol: z.object({ id: z.number().int(), onHandMl: z.number().int() }).nullable(),
+  ethanol: z.object({ id: z.number().int(), onHandGrams: z.number().int() }).nullable(),
   /** The receipts, newest first: the owner's only (null for a manager), voided ones included. */
   oilReceipts: z.array(oilReceiptSchema).nullable(),
   /** The receipt form's starting values (owner only): the discount and import settings, the fragrance's supplier and oil price. */

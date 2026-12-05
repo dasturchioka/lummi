@@ -37,9 +37,9 @@ function failure(f: WarehouseFailure) {
         status: 409 as const,
         body: {
           code: 'ethanol_short' as const,
-          neededMl: f.neededMl,
-          balanceMl: f.balanceMl,
-          shortMl: f.neededMl - f.balanceMl,
+          neededGrams: f.neededGrams,
+          balanceGrams: f.balanceGrams,
+          shortGrams: f.neededGrams - f.balanceGrams,
         },
       };
     case 'concentrate_short':

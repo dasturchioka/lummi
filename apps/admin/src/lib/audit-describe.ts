@@ -229,7 +229,7 @@ const roleName = (c: Ctx, role: unknown) =>
 const onHandText = (c: Ctx, v: unknown) => (typeof v === 'number' ? String(v) : valueText(c, v));
 /** A consumable's count with its unit («12 шт.», «930 мл»), from the payload's `unit`. */
 const unitText = (c: Ctx, v: unknown) => {
-  const unit = c.p.unit === 'ml' || c.p.unit === 'pcs' ? c.p.unit : null;
+  const unit = c.p.unit === 'ml' || c.p.unit === 'pcs' || c.p.unit === 'g' ? c.p.unit : null;
   const n = valueText(c, v);
   return unit ? `${n} ${c.t.stock.consumables.units[unit]}` : n;
 };

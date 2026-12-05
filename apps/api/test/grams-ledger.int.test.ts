@@ -158,3 +158,49 @@ describe('the resync after a deploy or a rollback', () => {
     }
   });
 });
+
+describe('migration 0048: the spirit in grams', () => {
+  it('turns the balance, the threshold and the history deltas from ml into grams at 0.807 and leaves pieces alone', async () => {
+    const { url, pool } = await freshDb();
+    try {
+      // migration 0043 already seeded the items: set the spirit and one flacon to known counts
+      await pool.query(
+        `UPDATE consumables SET on_hand = 1000, low_threshold = 500 WHERE use = 'ethanol'`,
+      );
+      await pool.query(
+        `UPDATE consumables SET on_hand = 20, low_threshold = 5 WHERE use = 'flacon' AND ml = 10`,
+      );
+      const { rows } = await pool.query<{ id: string }>(
+        `SELECT id FROM consumables WHERE (use = 'ethanol') OR (use = 'flacon' AND ml = 10) ORDER BY id`,
+      );
+      const [flacon, spirit] = rows.map((r) => Number(r.id));
+      // a mixing took 70 ml of spirit and 3 flacons were used, in one history line each
+      await pool.query(
+        `INSERT INTO stock_moves (kind, consumables, details, actor_type)
+         VALUES ('mixing', $1::jsonb, '{}', 'system'), ('correction', $2::jsonb, '{}', 'system')`,
+        [JSON.stringify({ [spirit!]: -70 }), JSON.stringify({ [flacon!]: -3 })],
+      );
+
+      await migrateDb(url);
+
+      // 1 000 ml × 0.807 = 807 g; 500 ml → 404 g (403.5 rounds up); −70 ml → −56 g (56.49)
+      const c = await pool.query<{ use: string; unit: string; on_hand: number; low: number }>(
+        `SELECT use, unit, on_hand, low_threshold AS low FROM consumables
+         WHERE use = 'ethanol' OR (use = 'flacon' AND ml = 10) ORDER BY id`,
+      );
+      expect(c.rows).toEqual([
+        { use: 'flacon', unit: 'pcs', on_hand: 20, low: 5 },
+        { use: 'ethanol', unit: 'g', on_hand: 807, low: 404 },
+      ]);
+      const m = await pool.query<{ kind: string; consumables: Record<string, number> }>(
+        `SELECT kind, consumables FROM stock_moves ORDER BY id`,
+      );
+      expect(m.rows).toEqual([
+        { kind: 'mixing', consumables: { [spirit!]: -56 } },
+        { kind: 'correction', consumables: { [flacon!]: -3 } },
+      ]);
+    } finally {
+      await pool.end();
+    }
+  });
+});

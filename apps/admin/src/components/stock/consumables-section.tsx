@@ -511,13 +511,13 @@ function AddForm({
   const [nameUz, setNameUz] = useState('');
   const [use, setUse] = useState<ConsumableUse>('other');
   const [ml, setMl] = useState('');
-  const [unit, setUnit] = useState<'pcs' | 'ml'>('pcs');
+  const [unit, setUnit] = useState<'pcs' | 'ml' | 'g'>('pcs');
   const [low, setLow] = useState('0');
   const [bad, setBad] = useState<Set<string>>(new Set());
   const submit = useSubmit();
   const mls: readonly number[] = use === 'flacon' ? FLACON_MLS : use === 'box' ? BOX_MLS : [];
-  // the link decides the unit: a flacon or a box is counted in pieces, the ethanol in ml
-  const fixedUnit = use === 'flacon' || use === 'box' ? 'pcs' : use === 'ethanol' ? 'ml' : null;
+  // the link decides the unit: a flacon or a box is counted in pieces, the ethanol in grams
+  const fixedUnit = use === 'flacon' || use === 'box' ? 'pcs' : use === 'ethanol' ? 'g' : null;
   const unitNow = fixedUnit ?? unit;
   return (
     <form
@@ -602,10 +602,11 @@ function AddForm({
           <Select
             value={unitNow}
             disabled={fixedUnit !== null}
-            onChange={(e) => setUnit(e.target.value as 'pcs' | 'ml')}
+            onChange={(e) => setUnit(e.target.value as 'pcs' | 'ml' | 'g')}
           >
             <option value="pcs">{c.units.pcs}</option>
             <option value="ml">{c.units.ml}</option>
+            <option value="g">{c.units.g}</option>
           </Select>
         </Field>
         <Field
