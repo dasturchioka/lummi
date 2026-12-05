@@ -2,6 +2,7 @@
 
 import {
   MAX_CONCENTRATE_ML,
+  MAX_OIL_COUNT_GRAMS,
   MAX_MIX_ML,
   MAX_OIL_RECEIPT_GRAMS,
   OIL_TEXT_MAX,
@@ -94,7 +95,7 @@ export function WarehouseView({
       <div className="grid gap-4 lg:gap-5">
         <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
           <ConcentrateSection data={data} t={t} />
-          <OilSection data={data} language={language} w={w} />
+          <OilSection data={data} language={language} t={t} />
         </div>
         <MixingSection data={data} t={t} />
         {owner && data.oilReceiptDefaults && (
@@ -142,8 +143,12 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
     <Section title={w.concentrate}>
       <div className="grid gap-1" data-testid="concentrate" data-level={stock.level}>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-2xl leading-tight font-semibold tabular-nums">
-            {ml(stock.concentrateMl)}
+          {/* grams first, ml second: the customer counts by weight (2026-12-04) */}
+          <span
+            className="text-2xl leading-tight font-semibold tabular-nums"
+            data-testid="concentrate-grams"
+          >
+            {fill(w.grams, { grams: num(stock.concentrateGrams) })}
           </span>
           {stock.level !== 'ok' && (
             <LevelTag
@@ -151,6 +156,9 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
               text={stock.level === 'zero' ? w.levelZero : w.levelLow}
             />
           )}
+        </p>
+        <p className="font-medium tabular-nums" data-testid="concentrate-ml">
+          {ml(stock.concentrateMl)}
         </p>
         <p className="text-small text-muted-foreground tabular-nums">
           {fill(w.reservedLine, {
@@ -212,15 +220,46 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
   );
 }
 
-function OilSection({ data, language, w }: { data: WarehouseFragrance; language: Language; w: W }) {
+function OilSection({
+  data,
+  language,
+  t,
+}: {
+  data: WarehouseFragrance;
+  language: Language;
+  t: AdminMessages;
+}) {
+  const w = t.warehouse;
   const { stock } = data;
   const money = (n: number) => formatMoney(n, language);
+  // the oil is counted in grams, as it is weighed (customer, 2026-12-04); no orders hold oil
+  const row = {
+    key: 'oil',
+    onHand: stock.oilGrams,
+    reserved: 0,
+    unit: 'ml' as const,
+    max: MAX_OIL_COUNT_GRAMS,
+  };
+  const count = useCount(async (_key, value, expected, reason) => {
+    const res = await browserApi.warehouse.countOil({
+      params: { id: data.fragranceId },
+      body: { grams: value, expectedGrams: expected, reason },
+    });
+    if (res.status === 200) return { kind: 'saved' };
+    if (res.status === 409 && res.body.code === 'changed' && res.body.currentGrams !== undefined)
+      return { kind: 'changed', current: res.body.currentGrams };
+    return { kind: res.status === 409 ? 'busy' : 'failed' };
+  });
+  const edit = count.editOf('oil');
   return (
     <Section title={w.oil}>
       <div className="grid gap-1" data-testid="oil" data-level={stock.oilLevel}>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="text-2xl leading-tight font-semibold tabular-nums">
-            {fill(w.mlValue, { ml: num(stock.oilMl) })}
+          <span
+            className="text-2xl leading-tight font-semibold tabular-nums"
+            data-testid="oil-grams"
+          >
+            {fill(w.grams, { grams: num(stock.oilGrams) })}
           </span>
           {stock.oilLevel !== 'ok' && (
             <LevelTag
@@ -229,11 +268,38 @@ function OilSection({ data, language, w }: { data: WarehouseFragrance; language:
             />
           )}
         </p>
-        <p className="font-medium tabular-nums">{fill(w.grams, { grams: num(stock.oilGrams) })}</p>
+        <p className="font-medium tabular-nums" data-testid="oil-ml">
+          {fill(w.mlValue, { ml: num(stock.oilMl) })}
+        </p>
         <p className="max-w-[60ch] text-small text-pretty text-muted-foreground">
           {w.oilHint} {fill(w.lowHint, { n: num(data.lowConcentrateMl), oil: num(data.lowOilMl) })}
         </p>
       </div>
+      {edit ? (
+        <CountEditor
+          id="warehouse-oil"
+          label={t.stock.newOil}
+          unit="ml"
+          unitLabel={t.stock.gramsUnit}
+          edit={edit}
+          reserved={0}
+          saving={count.saving === 'oil'}
+          t={t}
+          {...count.handlers(row)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="outline" size="sm" onClick={() => count.open(row)}>
+            {w.count.oilTitle}
+          </Button>
+          {count.savedKey === 'oil' && (
+            <span role="status" className="inline-flex items-center gap-1 text-small">
+              <Check className="size-3.5 text-sage-ink" strokeWidth={1.5} aria-hidden />
+              {w.count.done}
+            </span>
+          )}
+        </div>
+      )}
       {stock.value && (
         <dl className="grid gap-2 rounded-button bg-field px-4 py-3 text-sm">
           <dt className="text-small font-medium text-muted-foreground">{w.value}</dt>

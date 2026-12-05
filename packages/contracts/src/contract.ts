@@ -99,6 +99,7 @@ import {
 } from './admin-stock';
 import {
   concentrateCountBodySchema,
+  oilCountBodySchema,
   mixingBodySchema,
   mixingResultSchema,
   setAssemblyBodySchema,
@@ -2116,6 +2117,20 @@ const adminWarehouse = c.router({
       },
       summary:
         "Owner and manager: count a fragrance's ready concentrate with a reason (audited); with `expectedMl`, 409 changed when it moved",
+    },
+    countOil: {
+      method: 'PUT',
+      path: '/admin/warehouse/fragrances/:id/oil',
+      pathParams: warehouseId,
+      body: oilCountBodySchema,
+      responses: {
+        200: warehouseFragranceSchema,
+        401: warehouseErrorSchema,
+        404: warehouseErrorSchema,
+        409: warehouseErrorSchema,
+      },
+      summary:
+        "Owner and manager: count a fragrance's oil in grams with a reason (audited); with `expectedGrams`, 409 changed when it moved",
     },
     assembleSet: {
       method: 'POST',

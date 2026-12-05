@@ -11,7 +11,7 @@ import {
   type DbOrTx,
 } from '@lummi/db';
 import { available, belowReserve, bottlesOf, readLiquidStock } from '../catalog/catalog.service';
-import { concentrateCost, fillUl, type CostSettings } from '../cost/unit-cost';
+import { concentrateCost, concentrateGrams, fillUl, type CostSettings } from '../cost/unit-cost';
 import { readCostSettings } from '../cost/cost-settings';
 import { readSettings } from '../settings/settings.service';
 import {
@@ -80,6 +80,7 @@ export function fragranceStock(
   return {
     fragranceId: f.id,
     concentrateMl: mlFromUl(f.concentrateUl),
+    concentrateGrams: round3(concentrateGrams(mlFromUl(f.concentrateUl), l)),
     reservedMl: mlFromUl(reservedUl),
     availableMl: mlFromUl(freeUl),
     belowReserve: belowReserve(f.concentrateUl, reservedUl),

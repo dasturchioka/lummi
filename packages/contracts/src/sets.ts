@@ -127,7 +127,7 @@ export const discoverySetInputSchema = z.object({
     .boolean()
     .default(false)
     .describe(
-      'Takes the set off sale: gone from the shop, the home slider and the catalog. Any set, the main one (key `discovery`) too; the builder keeps selling at the main set\'s price',
+      "Takes the set off sale: gone from the shop, the home slider and the catalog. Any set, the main one (key `discovery`) too; the builder keeps selling at the main set's price",
     ),
   price: z.number().int().min(0).max(MAX_PRICE),
   /** Omitted keeps the link as it is; empty clears it. */

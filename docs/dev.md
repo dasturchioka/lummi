@@ -10,7 +10,7 @@ Node 24+ and Docker are required. Several agents or branches may run on one mach
 | Postgres (host port) | `POSTGRES_HOST_PORT` | 5432 | `25NN` |
 | Redis | `REDIS_HOST_PORT` | 6379 | `26NN` |
 | Mini App | `MINIAPP_PORT` | 5173 | `51NN` |
-| Admin | `ADMIN_PORT` | 6000 | `61NN` |
+| Admin | `ADMIN_PORT` | 6100 (Next.js refuses 6000, an X11 port) | `61NN` |
 
 ## Install
 

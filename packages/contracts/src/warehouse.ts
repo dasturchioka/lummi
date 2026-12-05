@@ -169,6 +169,24 @@ export const concentrateCountBodySchema = z.object({
 });
 export type ConcentrateCountBody = z.infer<typeof concentrateCountBodySchema>;
 
+/** The most an oil count may hold, grams: the balance is whole milligrams in a 32-bit column. */
+export const MAX_OIL_COUNT_GRAMS = 2_000_000;
+/**
+ * An oil count from the stock page or the warehouse page (customer, 2026-12-04: the concentrate had
+ * «Пересчитать», the oil did not): the grams weighed, with a reason; the same compare-and-set.
+ */
+export const oilCountBodySchema = z.object({
+  grams: z
+    .number()
+    .min(0)
+    .max(MAX_OIL_COUNT_GRAMS)
+    .refine(hasAtMostDecimals(3), 'at most 3 decimals'),
+  /** The grams the editor was looking at: when the balance moved, 409 `changed` with it. */
+  expectedGrams: z.number().min(0).optional(),
+  reason: stockReasonSchema,
+});
+export type OilCountBody = z.infer<typeof oilCountBodySchema>;
+
 /** What the bottles of one sold volume can still take of the free concentrate. */
 export const volumeBottlesSchema = z.object({
   ml: z.number().int(),
@@ -184,6 +202,8 @@ export const volumeBottlesSchema = z.object({
 export const fragranceStockSchema = z.object({
   fragranceId: z.number().int(),
   concentrateMl: z.number(),
+  /** The same concentrate in grams: its oil and ethanol by the liquid settings and their densities. */
+  concentrateGrams: z.number(),
   /** Held by orders not yet handed to BTS: their bottles' fills. */
   reservedMl: z.number(),
   /** Concentrate less the reserve, never below zero. */
@@ -338,6 +358,8 @@ export const warehouseErrorSchema = z.object({
   shortMl: z.number().optional(),
   /** With `changed`: the count as it is now, ml. */
   currentMl: z.number().optional(),
+  /** With `changed` on an oil count: the balance as it is now, grams. */
+  currentGrams: z.number().optional(),
 });
 export type WarehouseError = z.infer<typeof warehouseErrorSchema>;
 

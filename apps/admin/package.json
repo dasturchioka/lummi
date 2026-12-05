@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev --port ${ADMIN_PORT:-6000}",
+    "dev": "next dev --port ${ADMIN_PORT:-6100}",
     "build": "next build",
-    "start": "next start --port ${ADMIN_PORT:-6000}",
+    "start": "next start --port ${ADMIN_PORT:-6100}",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --passWithNoTests",

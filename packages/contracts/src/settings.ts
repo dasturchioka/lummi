@@ -977,6 +977,17 @@ export const settingDefinitions = {
       uz: '1 ml moy necha gramm keladi: moy grammda sotib olinadi, millilitrda quyiladi.',
     },
   },
+  'cost.liquid.ethanolDensity': {
+    schema: z.number().gt(0).max(3),
+    default: 0.789,
+    area: 'costLiquid',
+    unit: 'none',
+    label: { ru: 'Плотность спирта, г/мл', uz: 'Spirt zichligi, g/ml' },
+    hint: {
+      ru: 'Сколько граммов весит 1 мл спирта (0,789 при 20 °C). Нужна, чтобы показать готовую концентрацию в граммах.',
+      uz: '1 ml spirt necha gramm keladi (20 °C da 0,789). Tayyor konsentratsiyani grammda koʻrsatish uchun kerak.',
+    },
+  },
   'cost.liquid.fixativePerMl': costSom('costLiquid', 0, {
     label: { ru: 'Фиксатор, за 1 мл духов', uz: 'Fiksator, 1 ml atir uchun' },
     hint: { ru: '0 — без фиксатора.', uz: '0 — fiksatorsiz.' },

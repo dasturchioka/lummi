@@ -57,6 +57,11 @@ function failure(f: WarehouseFailure) {
         status: 409 as const,
         body: { code: 'changed' as const, currentMl: mlFromUl(f.currentUl) },
       };
+    case 'oil_changed':
+      return {
+        status: 409 as const,
+        body: { code: 'changed' as const, currentGrams: gramsFromMg(f.currentMg) },
+      };
   }
 }
 
@@ -154,6 +159,16 @@ export class WarehouseController {
   countConcentrate(@CurrentStaff() actor: StaffRow) {
     return tsRestHandler(adminContract.warehouse.countConcentrate, async ({ params, body }) => {
       const res = await this.warehouse.countConcentrate(actor, params.id, body);
+      if (res.ok) return { status: 200 as const, body: res.value };
+      const f = failure(res);
+      return f.status === 422 ? { status: 404 as const, body: { code: 'not_found' as const } } : f;
+    });
+  }
+
+  @TsRestHandler(adminContract.warehouse.countOil)
+  countOil(@CurrentStaff() actor: StaffRow) {
+    return tsRestHandler(adminContract.warehouse.countOil, async ({ params, body }) => {
+      const res = await this.warehouse.countOil(actor, params.id, body);
       if (res.ok) return { status: 200 as const, body: res.value };
       const f = failure(res);
       return f.status === 422 ? { status: 404 as const, body: { code: 'not_found' as const } } : f;

@@ -716,6 +716,79 @@ describe('the stock page', () => {
     const [row] = await audits('warehouse.concentrate_corrected');
     expect(row?.payload).toMatchObject({ reason: 'Пересчёт', concentrateMl: [1000, 3] });
   });
+
+  it('shows the concentrate in grams by the oil and ethanol densities (customer, 2026-12-04)', async () => {
+    const id = await fragranceId();
+    // the seed's 1 000 ml at the defaults: 300 ml of oil at 1 g/ml + 700 ml of ethanol at 0.789 g/ml
+    expect((await page(id)).stock.concentrateGrams).toBe(852.3);
+    await t.db.insert(settings).values([
+      { key: 'cost.liquid.oilDensity', value: 0.98 },
+      { key: 'cost.liquid.ethanolDensity', value: 0.8 },
+    ]);
+    expect((await page(id)).stock.concentrateGrams).toBe(854); // 294 + 560
+    const list = await owner.client.admin.stock.list({ query: {} });
+    expect(
+      list.status === 200 && list.body.fragrances.find((f) => f.fragranceId === id),
+    ).toMatchObject({ concentrateGrams: 854 });
+  });
+});
+
+describe('an oil count (customer, 2026-12-04)', () => {
+  it('replaces the balance with the grams weighed, as a correction move, audited with the reason', async () => {
+    const id = await fragranceId();
+    await receive(id); // 100 g
+    const res = await manager.client.admin.warehouse.countOil({
+      params: { id },
+      body: { grams: 96.5, expectedGrams: 100, reason: 'Взвесили' },
+    });
+    expect(res.status).toBe(200);
+    expect(res.status === 200 && res.body.stock.oilGrams).toBe(96.5);
+    const [row] = await audits('warehouse.oil_corrected');
+    expect(row?.payload).toMatchObject({ reason: 'Взвесили', oilGrams: [100, 96.5] });
+    const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, id));
+    expect(moves.find((m) => m.kind === 'correction')).toMatchObject({
+      oilMg: -3500,
+      reason: 'Взвесили',
+    });
+  });
+
+  it('answers 409 changed with the balance now when it moved, and writes nothing for the same count', async () => {
+    const id = await fragranceId();
+    await receive(id);
+    const stale = await owner.client.admin.warehouse.countOil({
+      params: { id },
+      body: { grams: 50, expectedGrams: 0, reason: 'Взвесили' },
+    });
+    expect(stale.status).toBe(409);
+    expect(stale.body).toMatchObject({ code: 'changed', currentGrams: 100 });
+    const same = await owner.client.admin.warehouse.countOil({
+      params: { id },
+      body: { grams: 100, reason: 'Взвесили' },
+    });
+    expect(same.status).toBe(200);
+    expect(await audits('warehouse.oil_corrected')).toHaveLength(0);
+  });
+
+  it('needs a reason, at most three decimals, and a known fragrance', async () => {
+    const id = await fragranceId();
+    const noReason = await fetch(`${t.baseUrl}/admin/warehouse/fragrances/${id}/oil`, {
+      method: 'PUT',
+      headers: { cookie: manager.cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ grams: 3 }),
+    });
+    expect(noReason.status).toBe(400);
+    const fine = await fetch(`${t.baseUrl}/admin/warehouse/fragrances/${id}/oil`, {
+      method: 'PUT',
+      headers: { cookie: manager.cookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ grams: 1.2345, reason: 'Взвесили' }),
+    });
+    expect(fine.status).toBe(400);
+    const missing = await manager.client.admin.warehouse.countOil({
+      params: { id: 999_999 },
+      body: { grams: 1, reason: 'Взвесили' },
+    });
+    expect(missing.status).toBe(404);
+  });
 });
 
 describe('set assembly (ADR 0043)', () => {

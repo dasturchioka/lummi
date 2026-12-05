@@ -2,6 +2,7 @@ import {
   round3,
   WAREHOUSE_HISTORY_LIMIT,
   type ConcentrateCountBody,
+  type OilCountBody,
   type MixingResult,
   type OilReceipt,
   type OilReceiptCorrection,
@@ -69,7 +70,9 @@ export type WarehouseFailure =
       fragrance: string;
     }
   /** A count compared against one that moved meanwhile (µl). */
-  | { ok: false; reason: 'changed'; currentUl: number };
+  | { ok: false; reason: 'changed'; currentUl: number }
+  /** An oil count compared against a balance that moved meanwhile (mg). */
+  | { ok: false; reason: 'oil_changed'; currentMg: number };
 export type WarehouseOutcome<T> = { ok: true; value: T } | WarehouseFailure;
 
 const notFound = { ok: false, reason: 'not_found' } as const;
@@ -614,6 +617,52 @@ export class WarehouseService {
             payload: {
               fragrance: f.name,
               concentrateMl: [mlFromUl(f.concentrateUl), body.ml],
+              reason: body.reason,
+            },
+          });
+        }
+        return { ok: true, value: (await this.get(f.id, actor, tx))! } as const;
+      }),
+    );
+  }
+
+  /**
+   * An oil count (customer, 2026-12-04): the grams weighed replace the balance, compare-and-set
+   * against what the editor showed, with a reason. A `correction` move with the oil change and
+   * the source, audited `warehouse.oil_corrected`; nothing is written when the count is the same.
+   * The receipts stay as they were: the stock value still prices the oil at their average.
+   */
+  async countOil(
+    actor: StaffRow,
+    fragranceId: number,
+    body: OilCountBody,
+  ): Promise<WarehouseOutcome<WarehouseFragrance>> {
+    return transient(() =>
+      this.db.transaction(async (tx) => {
+        const f = await lockFragrance(tx, fragranceId);
+        if (!f) return notFound;
+        if (body.expectedGrams !== undefined && mgFromGrams(body.expectedGrams) !== f.oilMg)
+          return { ok: false, reason: 'oil_changed', currentMg: f.oilMg } as const;
+        const to = mgFromGrams(body.grams);
+        if (to !== f.oilMg) {
+          await tx.update(fragrances).set({ oilMg: to }).where(eq(fragrances.id, f.id));
+          const actorRef = { type: 'staff' as const, id: actor.id };
+          await recordStockMove(tx, {
+            fragranceId: f.id,
+            kind: 'correction',
+            actor: actorRef,
+            oilMg: to - f.oilMg,
+            reason: body.reason,
+            details: { source: 'stock' },
+          });
+          await this.audit.record(tx, {
+            actor: actorRef,
+            action: 'warehouse.oil_corrected',
+            targetType: 'fragrance',
+            targetId: f.id,
+            payload: {
+              fragrance: f.name,
+              oilGrams: [gramsFromMg(f.oilMg), body.grams],
               reason: body.reason,
             },
           });
