@@ -3,7 +3,6 @@
 import {
   MAX_CONCENTRATE_ML,
   MAX_OIL_COUNT_GRAMS,
-  MAX_MIX_ML,
   MAX_OIL_RECEIPT_GRAMS,
   OIL_TEXT_MAX,
   round3,
@@ -346,29 +345,38 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
   const w = t.warehouse;
   const m = w.mixing;
   const router = useRouter();
-  const [text, setText] = useState('');
+  const [oilText, setOilText] = useState('');
+  const [ethanolText, setEthanolText] = useState('');
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<MixingState>({ kind: 'idle' });
-  // grams typed -> ml booked, to the microlitre; null when it is not a usable amount
-  const grams = text.trim() === '' ? null : parseCount(text, 'ml', Number.MAX_SAFE_INTEGER);
+  // weighed grams (V2 TZ): the oil, and the ethanol when typed, else by the shares by weight
+  const oilG = oilText.trim() === '' ? null : parseCount(oilText, 'ml', MAX_OIL_RECEIPT_GRAMS);
+  const ethanolTyped =
+    ethanolText.trim() === '' ? null : parseCount(ethanolText, 'ml', MAX_OIL_RECEIPT_GRAMS * 3);
+  const ethanolG =
+    oilG === null ? null : (ethanolTyped ?? round3(oilG * data.ethanolGramsPerOilGram));
+  const gramsOk = oilG !== null && oilG > 0 && ethanolG !== null && ethanolG >= 0;
+  const total = gramsOk ? round3(oilG + ethanolG) : 0;
   const ml =
-    grams === null || !(data.concentrateGramsPerMl > 0)
-      ? null
-      : round3(grams / data.concentrateGramsPerMl);
-  const mlOk = ml !== null && ml > 0 && ml <= MAX_MIX_ML;
-  const oil = ml === null ? 0 : round3(data.perMl.oilGrams * ml);
-  const ethanol = ml === null ? 0 : Math.round(data.perMl.ethanolMl * ml);
+    gramsOk && data.concentrateGramsPerMl > 0 ? round3(total / data.concentrateGramsPerMl) : null;
 
   async function submit() {
-    if (grams === null || ml === null || !mlOk) return setState({ kind: 'invalid' });
+    if (!gramsOk || oilG === null) return setState({ kind: 'invalid' });
     setPending(true);
     const res = await browserApi.warehouse
-      .mix({ params: { id: data.fragranceId }, body: { ml } })
+      .mix({
+        params: { id: data.fragranceId },
+        body: {
+          oilGrams: oilG,
+          ...(ethanolTyped !== null && ethanolTyped > 0 ? { ethanolGrams: ethanolTyped } : {}),
+        },
+      })
       .catch(() => null);
     setPending(false);
     if (res?.status === 201) {
-      setText('');
-      setState({ kind: 'done', grams });
+      setOilText('');
+      setEthanolText('');
+      setState({ kind: 'done', grams: res.body.concentrateGrams });
       router.refresh();
     } else if (res?.status === 409 && res.body.code === 'oil_short') {
       setState({
@@ -398,34 +406,45 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
           void submit();
         }}
       >
-        <Field id="mix-ml" label={m.grams} className="max-w-48">
-          <Input
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            className="tabular-nums"
-            aria-invalid={state.kind === 'invalid' || undefined}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setState({ kind: 'idle' });
-            }}
-          />
-        </Field>
-        {ml !== null && mlOk && (
+        <div className="flex flex-wrap gap-4">
+          <Field id="mix-oil" label={m.oilGrams} className="max-w-48">
+            <Input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              className="tabular-nums"
+              aria-invalid={state.kind === 'invalid' || undefined}
+              value={oilText}
+              onChange={(e) => {
+                setOilText(e.target.value);
+                setState({ kind: 'idle' });
+              }}
+            />
+          </Field>
+          <Field id="mix-ethanol" label={m.ethanolGrams} className="max-w-48">
+            <Input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder={oilG === null ? '0' : num(round3(oilG * data.ethanolGramsPerOilGram))}
+              className="tabular-nums"
+              value={ethanolText}
+              onChange={(e) => {
+                setEthanolText(e.target.value);
+                setState({ kind: 'idle' });
+              }}
+            />
+          </Field>
+        </div>
+        {gramsOk && ml !== null && (
           <p className="text-sm tabular-nums" aria-live="polite">
-            <span className="text-muted-foreground">
-              {fill(m.equals, { ml: num(ml) })}
-              {' · '}
-            </span>
             <span className="font-medium">
-              {fill(m.needs, { grams: num(oil), ethanol: num(ethanol) })}
+              {fill(m.result, { grams: num(total), ml: num(ml) })}
             </span>
             <span className="text-muted-foreground">
               {' · '}
               {fill(m.left, {
-                grams: num(round3(data.stock.oilGrams - oil)),
-                ethanol: num((data.ethanol?.onHandMl ?? 0) - ethanol),
+                grams: num(round3(data.stock.oilGrams - oilG)),
+                ethanol: num(data.ethanol?.onHandMl ?? 0),
               })}
             </span>
           </p>

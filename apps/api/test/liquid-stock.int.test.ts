@@ -385,7 +385,7 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
     expect(got.status).toBe(201);
     const mixed = await manager.client.admin.warehouse.mix({ params: { id }, body: { ml: 100 } });
     expect(mixed.status).toBe(201);
-    expect(mixed.body).toEqual({
+    expect(mixed.body).toMatchObject({
       oilGrams: 30,
       ethanolMl: 70,
       oilLeftGrams: 70,

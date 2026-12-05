@@ -86,8 +86,15 @@ async function receive(id: number, over: Partial<OilReceiptInput> = {}) {
   if (res.status !== 201) throw new Error(`receipt ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
 }
-const mix = (id: number, ml: number, as = manager) =>
-  as.client.admin.warehouse.mix({ params: { id }, body: { ml } });
+const mix = (
+  id: number,
+  amount: number | { oilGrams: number; ethanolGrams?: number },
+  as = manager,
+) =>
+  as.client.admin.warehouse.mix({
+    params: { id },
+    body: typeof amount === 'number' ? { ml: amount } : amount,
+  });
 const assemble = (vialMl: 5 | 10, quantity: number, as = manager) =>
   as.client.admin.warehouse.assembleSet({ params: { key: keyOf(vialMl) }, body: { quantity } });
 /** The spirit on hand, ml. */
@@ -161,7 +168,7 @@ describe('an oil receipt, then a mixing', () => {
     await setEthanol(1000);
     const res = await mix(id, 200);
     // 200 ml: 30 % oil = 60 g, 70 % spirit = 140 ml, no filling loss
-    expect(res.status === 201 && res.body).toEqual({
+    expect(res.status === 201 && res.body).toMatchObject({
       oilGrams: 60,
       ethanolMl: 140,
       oilLeftGrams: 40,
@@ -205,6 +212,51 @@ describe('an oil receipt, then a mixing', () => {
       oilLeftGrams: 97.625,
     });
     expect((await page(id)).fills.find((f) => f.ml === 10)?.fillMl).toBe(10.5);
+  });
+
+  it('mixes weighed grams: the concentrate is the oil plus the ethanol, the spirit store falls at 0.807 g/ml (V2 TZ)', async () => {
+    const id = await fragranceId();
+    await t.db
+      .update(fragrances)
+      .set({ concentrateMg: 0, concentrateUl: 0 })
+      .where(eq(fragrances.id, id));
+    await receive(id, { grams: 1000 });
+    await setEthanol(5000);
+    // the TZ's own example: 1 000 g of oil + 2 333 g of ethanol = 3 333 g, about 3 908 ml at 0.853
+    const res = await mix(id, { oilGrams: 1000, ethanolGrams: 2333 });
+    expect(res.status === 201 && res.body).toMatchObject({
+      oilGrams: 1000,
+      ethanolGrams: 2333,
+      concentrateGrams: 3333,
+      oilLeftGrams: 0,
+      ethanolMl: 2891, // 2 333 g ÷ 0.807
+    });
+    expect(await concentrateMg(t, id)).toBe(3_333_000);
+    expect((await page(id)).stock.concentrateMl).toBe(3907.386);
+    expect((await consumable(t, 'ethanol')).onHand).toBe(5000 - 2891);
+    const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, id));
+    expect(moves.find((m) => m.kind === 'mixing')).toMatchObject({
+      oilMg: -1_000_000,
+      concentrateMg: 3_333_000,
+      details: { oilMg: 1_000_000, ethanolMg: 2_333_000 },
+    });
+  });
+
+  it('takes the ethanol by the shares by weight (70 / 30) when only the oil is given', async () => {
+    const id = await fragranceId();
+    await t.db
+      .update(fragrances)
+      .set({ concentrateMg: 0, concentrateUl: 0 })
+      .where(eq(fragrances.id, id));
+    await receive(id, { grams: 100 });
+    await setEthanol(1000);
+    const res = await mix(id, { oilGrams: 30 });
+    expect(res.status === 201 && res.body).toMatchObject({
+      oilGrams: 30,
+      ethanolGrams: 70,
+      concentrateGrams: 100,
+    });
+    expect(await concentrateMg(t, id)).toBe(100_000);
   });
 
   it('refuses short oil or short spirit with the shortfall, and changes nothing', async () => {

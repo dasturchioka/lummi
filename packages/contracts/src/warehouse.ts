@@ -135,14 +135,40 @@ const mlAmount = (max: number) =>
  * A mixing (ADR 0043): the ml of ready concentrate made. The oil and the ethanol in it come off
  * their stocks by the cost model's shares, without the filling loss.
  */
-export const mixingBodySchema = z.object({ ml: mlAmount(MAX_MIX_ML) });
+export const mixingBodySchema = z
+  .object({
+    /** Weighed oil, grams (V2 TZ, ADR 0046). With no `ethanolGrams` the ethanol follows by the shares by weight. */
+    oilGrams: z
+      .number()
+      .positive()
+      .max(MAX_OIL_RECEIPT_GRAMS)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /** Weighed ethanol, grams. */
+    ethanolGrams: z
+      .number()
+      .positive()
+      .max(MAX_OIL_RECEIPT_GRAMS * 3)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /** The old way: ml of concentrate made, the oil and ethanol by the cost model's shares. */
+    ml: mlAmount(MAX_MIX_ML).optional(),
+  })
+  .refine((b) => (b.oilGrams !== undefined) !== (b.ml !== undefined), 'oilGrams or ml')
+  .refine(
+    (b) => b.ethanolGrams === undefined || b.oilGrams !== undefined,
+    'ethanolGrams needs oilGrams',
+  );
 export type MixingBody = z.infer<typeof mixingBodySchema>;
 
 export const mixingResultSchema = z.object({
   /** The oil it took. */
   oilGrams: z.number(),
-  /** The ethanol it took, whole ml. */
+  /** The ethanol it took, whole ml (the ethanol store's unit for now), and in grams. */
   ethanolMl: z.number().int(),
+  ethanolGrams: z.number(),
+  /** The concentrate it made: the oil and the ethanol that went in. */
+  concentrateGrams: z.number(),
   /** The oil balance after it. */
   oilLeftGrams: z.number(),
   /** The ready concentrate after it. */
@@ -330,6 +356,8 @@ export const warehouseFragranceSchema = z.object({
    * sixth decimal: the mixing form takes grams and turns them into the ml the API books.
    */
   concentrateGramsPerMl: z.number(),
+  /** Grams of ethanol that go with 1 g of oil by the shares by weight (70 / 30): the mixing form's default. */
+  ethanolGramsPerOilGram: z.number(),
   /** One bottle's fill now (the filling loss included), per volume the fragrance has. */
   fills: z.array(z.object({ ml: z.number().int(), fillMl: z.number() })),
   /** The active ethanol consumable mixing takes from; null when there is none. */

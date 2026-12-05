@@ -3,6 +3,7 @@ import {
   WAREHOUSE_HISTORY_LIMIT,
   type ConcentrateCountBody,
   type OilCountBody,
+  type MixingBody,
   type MixingResult,
   type OilReceipt,
   type OilReceiptCorrection,
@@ -183,6 +184,7 @@ export class WarehouseService {
         lowOilMl: ctx.lowOilMl,
         perMl: { oilGrams: round3(perMl.oilGrams), ethanolMl: round3(perMl.ethanolMl) },
         concentrateGramsPerMl: f.densityMgPerMl / 1000,
+        ethanolGramsPerOilGram: l.oilPercent > 0 ? l.ethanolPercent / l.oilPercent : 0,
         fills: vols.map((v) => ({
           ml: v.ml,
           // a bottle of N ml holds N × (1 + loss) ml of perfume, whatever its density (ADR 0046)
@@ -521,7 +523,7 @@ export class WarehouseService {
   async mix(
     actor: StaffRow,
     fragranceId: number,
-    ml: number,
+    input: MixingBody,
   ): Promise<WarehouseOutcome<MixingResult>> {
     return transient(() =>
       this.db.transaction(async (tx) => {
@@ -529,7 +531,28 @@ export class WarehouseService {
         if (!f) return notFound;
         const locked = await lockStock(tx, { fragranceIds: [], links: [linkOf('ethanol', null)] });
         const ethanol = locked.consumables.get(linkOf('ethanol', null)) ?? null;
-        const need = mixingNeeds(ml, locked.liquid);
+        const l = locked.liquid;
+        // Weighed grams (V2 TZ, ADR 0046): the concentrate is exactly the oil and the ethanol that
+        // went in, the ethanol store (ml for now) drops by those grams at the ethanol's density.
+        // A bare `ml` keeps the old shares for older callers.
+        const weighed = 'oilGrams' in input && input.oilGrams !== undefined;
+        const ethanolDensity = Math.round(l.ethanolDensity * 1000);
+        let need: { oilMg: number; ethanolMl: number };
+        let madeMg: number;
+        let ethanolMg: number;
+        if (weighed) {
+          const oilMg = mgFromGrams(input.oilGrams!);
+          ethanolMg =
+            input.ethanolGrams !== undefined
+              ? mgFromGrams(input.ethanolGrams)
+              : Math.round((oilMg * l.ethanolPercent) / l.oilPercent);
+          need = { oilMg, ethanolMl: Math.round(ethanolMg / ethanolDensity) };
+          madeMg = oilMg + ethanolMg;
+        } else {
+          need = mixingNeeds(input.ml!, l);
+          madeMg = mgFromMl(input.ml!, f.densityMgPerMl);
+          ethanolMg = madeMg - need.oilMg;
+        }
         if (need.oilMg > f.oilMg) return short(need.oilMg, f.oilMg);
         const balanceMl = ethanol?.onHand ?? 0;
         if (need.ethanolMl > balanceMl)
@@ -541,9 +564,6 @@ export class WarehouseService {
           } as const;
 
         const oilLeft = f.oilMg - need.oilMg;
-        // until the mixing takes weighed grams (a later step of the TZ), `ml` made weigh what the
-        // fragrance's density says
-        const madeMg = mgFromMl(ml, f.densityMgPerMl);
         const concentrateMg = f.concentrateMg + madeMg;
         await tx
           .update(fragrances)
@@ -555,7 +575,6 @@ export class WarehouseService {
             .set({ onHand: ethanol.onHand - need.ethanolMl, updatedAt: this.edges.clock.now() })
             .where(eq(consumables.id, ethanol.id));
         const actorRef = { type: 'staff' as const, id: actor.id };
-        const l = locked.liquid;
         await recordStockMove(tx, {
           fragranceId,
           kind: 'mixing',
@@ -565,7 +584,12 @@ export class WarehouseService {
           concentrateUl:
             ulFromMg(concentrateMg, f.densityMgPerMl) - ulFromMg(f.concentrateMg, f.densityMgPerMl),
           consumables: ethanol ? { [ethanol.id]: -need.ethanolMl } : {},
-          details: { ml, ethanolMl: need.ethanolMl },
+          details: {
+            ml: round3(mlFromMg(madeMg, f.densityMgPerMl)),
+            ethanolMl: need.ethanolMl,
+            oilMg: need.oilMg,
+            ethanolMg,
+          },
         });
         await this.audit.record(tx, {
           actor: actorRef,
@@ -574,7 +598,9 @@ export class WarehouseService {
           targetId: fragranceId,
           payload: {
             fragrance: f.name,
-            ml,
+            ml: round3(mlFromMg(madeMg, f.densityMgPerMl)),
+            concentrateGrams: gramsFromMg(madeMg),
+            ethanolGrams: gramsFromMg(ethanolMg),
             oilGrams: gramsFromMg(need.oilMg),
             ethanolMl: need.ethanolMl,
             // the liquid settings it was computed at, for a later look
@@ -587,7 +613,9 @@ export class WarehouseService {
           ok: true,
           value: {
             oilGrams: gramsFromMg(need.oilMg),
+            ethanolGrams: gramsFromMg(ethanolMg),
             ethanolMl: need.ethanolMl,
+            concentrateGrams: gramsFromMg(madeMg),
             oilLeftGrams: gramsFromMg(oilLeft),
             concentrateMl: round3(mlFromMg(concentrateMg, f.densityMgPerMl)),
           },

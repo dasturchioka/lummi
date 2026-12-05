@@ -149,7 +149,7 @@ export class WarehouseController {
   @TsRestHandler(adminContract.warehouse.mix)
   mix(@CurrentStaff() actor: StaffRow) {
     return tsRestHandler(adminContract.warehouse.mix, async ({ params, body }) => {
-      const res = await this.warehouse.mix(actor, params.id, body.ml);
+      const res = await this.warehouse.mix(actor, params.id, body);
       if (res.ok) return { status: 201 as const, body: res.value };
       const f = failure(res);
       return f.status === 422 ? { status: 404 as const, body: { code: 'not_found' as const } } : f;
