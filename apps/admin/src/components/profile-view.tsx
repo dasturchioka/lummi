@@ -2,14 +2,16 @@
 
 import type { StaffDto, TelegramLinkDto } from '@lummi/contracts';
 import { formatTime, type Language } from '@lummi/i18n';
-import { Check, ExternalLink } from 'lucide-react';
+import { AtSign, Check, ExternalLink, KeyRound, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ProfilePhoto } from '@/components/profile-photo';
 import { PageHeader } from '@/components/page-header';
 import { CopyField } from '@/components/password-fields';
 import { PasswordChangeForm } from '@/components/password-change-form';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Notice } from '@/components/ui/notice';
 import { Section } from '@/components/ui/section';
 import { browserApi } from '@/lib/api';
@@ -49,50 +51,52 @@ export function ProfileView({
   return (
     <>
       <PageHeader title={p.title} description={p.description} />
-      <div className="grid max-w-[640px] gap-4 sm:gap-6">
-        <Section title={p.account}>
-          <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-x-4">
-            <dt className="text-muted-foreground">{p.name}</dt>
-            <dd className="-mt-2.5 font-semibold [overflow-wrap:anywhere] sm:mt-0">
-              {member.name}
-            </dd>
-            <dt className="text-muted-foreground">{p.role}</dt>
-            <dd className="-mt-2.5 sm:mt-0">{t.roles[member.role]}</dd>
-            <dt className="text-muted-foreground">{p.login}</dt>
-            <dd className="-mt-2.5 [overflow-wrap:anywhere] sm:mt-0">
-              {member.login ?? <span className="text-muted-foreground">{p.noLogin}</span>}
-            </dd>
-          </dl>
-        </Section>
+      <div className="grid max-w-[920px] gap-4 sm:gap-6">
+        {/* who is signed in: the avatar large, the name as the brand sets a name, then the photo actions */}
+        <Card className="p-5 sm:p-8">
+          <ProfilePhoto member={member} t={t}>
+            <div className="grid gap-2.5">
+              <h2 className="font-name text-[30px] leading-[1.08] font-medium italic [overflow-wrap:anywhere] sm:text-[36px]">
+                {member.name}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <Badge tone="sage">{t.roles[member.role]}</Badge>
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                  <AtSign className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                  <span className="sr-only">{p.login}: </span>
+                  <span className="[overflow-wrap:anywhere]">{member.login ?? p.noLogin}</span>
+                </span>
+              </div>
+            </div>
+          </ProfilePhoto>
+        </Card>
 
-        <Section title={p.photoTitle}>
-          <ProfilePhoto member={member} t={t} />
-        </Section>
+        <div className="grid items-start gap-4 sm:gap-6 lg:grid-cols-2">
+          <Section title={p.passwordTitle} icon={<KeyRound strokeWidth={1.5} />}>
+            {member.login ? (
+              <>
+                {changed && <Done>{p.changed}</Done>}
+                <PasswordChangeForm
+                  t={t}
+                  language={language}
+                  login={member.login}
+                  minLength={minLength}
+                  requireCurrent={member.hasPassword}
+                  submitLabel={p.submit}
+                  onDone={() => setChanged(true)}
+                />
+              </>
+            ) : (
+              <p className="text-sm text-pretty text-muted-foreground">
+                {member.role === 'owner' ? p.noPasswordOwner : p.noPasswordManager}
+              </p>
+            )}
+          </Section>
 
-        <Section title={p.passwordTitle}>
-          {member.login ? (
-            <>
-              {changed && <Done>{p.changed}</Done>}
-              <PasswordChangeForm
-                t={t}
-                language={language}
-                login={member.login}
-                minLength={minLength}
-                requireCurrent={member.hasPassword}
-                submitLabel={p.submit}
-                onDone={() => setChanged(true)}
-              />
-            </>
-          ) : (
-            <p className="text-sm text-pretty text-muted-foreground">
-              {member.role === 'owner' ? p.noPasswordOwner : p.noPasswordManager}
-            </p>
-          )}
-        </Section>
-
-        <Section title={p.telegramTitle}>
-          <TelegramLink member={member} t={t} />
-        </Section>
+          <Section title={p.telegramTitle} icon={<Send strokeWidth={1.5} />}>
+            <TelegramLink member={member} t={t} />
+          </Section>
+        </div>
       </div>
     </>
   );
@@ -148,7 +152,13 @@ function TelegramLink({ member, t }: { member: StaffDto; t: AdminMessages }) {
             {p.linkDone}. {fill(p.linkDoneText, { id: String(telegramId) })}
           </Done>
         ) : (
-          <p className="text-sm font-semibold tabular-nums">
+          <p className="flex items-center gap-2.5 text-sm font-semibold tabular-nums">
+            <span
+              aria-hidden
+              className="grid size-6 shrink-0 place-items-center rounded-full bg-sage-wash text-sage-ink"
+            >
+              <Check className="size-3.5" strokeWidth={1.75} />
+            </span>
             {fill(p.telegramLinked, { id: String(telegramId) })}
           </p>
         )}
