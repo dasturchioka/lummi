@@ -96,6 +96,7 @@ export function fragranceStock(
     densitySource: f.densitySource,
     needsWeighing: f.needsWeighing,
     reservedMl: round3(mlFromMg(reservedMg, d)),
+    reservedGrams: round3(gramsFromMg(reservedMg)),
     availableMl: round3(mlFromMg(freeMg, d)),
     belowReserve: belowReserve(f.concentrateMg, reservedMg),
     level: concentrateLevel(

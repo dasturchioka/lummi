@@ -247,7 +247,11 @@ describe('a concentrate count', () => {
     expect((await count(id, 800, undefined, owner)).status).toBe(200);
     const res = await count(id, 500, 1000);
     expect(res.status).toBe(409);
-    expect(res.status === 409 && res.body).toEqual({ code: 'changed', currentMl: 800 });
+    expect(res.status === 409 && res.body).toEqual({
+      code: 'changed',
+      currentMl: 800,
+      currentMg: 682_400, // 800 ml at the default 0.853 g/ml
+    });
     expect((await fragranceRow(slug!)).concentrateMl).toBe(800);
     expect(await audits('warehouse.concentrate_corrected')).toHaveLength(1);
     // the editor retries from the value it was shown

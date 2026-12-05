@@ -411,7 +411,10 @@ export class CatalogAdminService {
       .update(fragrances)
       .set({
         ...this.columns(input),
-        ...(counted !== null ? concentrateColumns(counted, locked.densityMgPerMl) : {}),
+        // a count saved from the form is a weighed one: it clears «Пересчитайте» (ADR 0046)
+        ...(counted !== null
+          ? { ...concentrateColumns(counted, locked.densityMgPerMl), needsWeighing: false }
+          : {}),
         ...(densityChanged
           ? {
               densityMgPerMl: newDensity,

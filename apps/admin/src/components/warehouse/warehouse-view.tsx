@@ -121,19 +121,20 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
   const ml = (n: number) => fill(w.mlValue, { ml: num(n) });
   const row = {
     key: 'concentrate',
-    onHand: stock.concentrateMl,
-    reserved: stock.reservedMl,
+    // counted in grams, as it is weighed (V2 TZ, ADR 0046); the ml are derived
+    onHand: stock.concentrateGrams,
+    reserved: stock.reservedGrams,
     unit: 'ml' as const,
     max: MAX_CONCENTRATE_ML,
   };
   const count = useCount(async (_key, value, expected, reason) => {
     const res = await browserApi.warehouse.countConcentrate({
       params: { id: data.fragranceId },
-      body: { ml: value, expectedMl: expected, reason },
+      body: { grams: value, expectedMg: Math.round(expected * 1000), reason },
     });
     if (res.status === 200) return { kind: 'saved' };
-    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMl !== undefined)
-      return { kind: 'changed', current: res.body.currentMl };
+    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMg !== undefined)
+      return { kind: 'changed', current: res.body.currentMg / 1000 };
     return { kind: res.status === 409 ? 'busy' : 'failed' };
   });
   const edit = count.editOf('concentrate');
@@ -195,9 +196,9 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
           id="warehouse-concentrate"
           label={t.stock.newConcentrate}
           unit="ml"
-          unitLabel={t.stock.consumables.units.ml}
+          unitLabel={t.stock.consumables.units.g}
           edit={edit}
-          reserved={stock.reservedMl}
+          reserved={stock.reservedGrams}
           saving={count.saving === 'concentrate'}
           t={t}
           {...count.handlers(row)}

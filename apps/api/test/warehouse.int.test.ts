@@ -766,6 +766,69 @@ describe('the history', () => {
   });
 });
 
+describe('the weighing day (V2 TZ, ADR 0046)', () => {
+  const flag = (id: number) =>
+    t.db.update(fragrances).set({ needsWeighing: true }).where(eq(fragrances.id, id));
+
+  it('takes a count in grams as weighed: the grams are exact, the flag clears, the move says grams', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    await flag(id);
+    expect((await page(id)).stock.needsWeighing).toBe(true);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 123.456, expectedMg: 100_000, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(200);
+    const { stock, history } = await page(id);
+    expect(stock).toMatchObject({ concentrateMg: 123_456, needsWeighing: false });
+    expect(history[0]).toMatchObject({ kind: 'correction', concentrateMg: 23_456 });
+  });
+
+  it('answers a stale count with the milligrams as they are now, so the editor can retry exactly', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 90, expectedMg: 99_999, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(409);
+    expect(res.status === 409 && res.body).toMatchObject({ code: 'changed', currentMg: 100_000 });
+    expect((await page(id)).stock.concentrateMg).toBe(100_000);
+  });
+
+  it('refuses a count with both ml and grams, or with neither', async () => {
+    const id = await fragranceId();
+    for (const body of [{}, { ml: 10, grams: 8 }]) {
+      await expect(
+        owner.client.admin.warehouse.countConcentrate({
+          params: { id },
+          body: { ...body, reason: 'Взвешивание' } as never,
+        }),
+      ).rejects.toThrow(/got: 400/);
+    }
+  });
+
+  it('is cleared by a count saved from the fragrance form as well, and by nothing else', async () => {
+    const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(51.5) });
+    if (created.status !== 201) throw new Error(`create ${created.status}`);
+    const id = created.body.id;
+    await flag(id);
+    // a save that does not change the count leaves it
+    await owner.client.admin.catalog.fragrances.update({
+      params: { id },
+      body: formInput(51.5, 51.5),
+    });
+    expect((await page(id)).stock.needsWeighing).toBe(true);
+    // a changed count is a weighed one
+    await owner.client.admin.catalog.fragrances.update({
+      params: { id },
+      body: formInput(40, 51.5),
+    });
+    expect((await page(id)).stock.needsWeighing).toBe(false);
+  });
+});
+
 describe("a fragrance's measured density (V2 TZ, ADR 0046)", () => {
   const create = async () => {
     // a new fragrance starts at the default density setting: the real 0.853 here

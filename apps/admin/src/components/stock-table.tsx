@@ -82,19 +82,20 @@ export function StockTable({
   const keyOf = (r: StockFragranceRow) => `f${r.fragranceId}`;
   const countRow = (r: StockFragranceRow): CountRow => ({
     key: keyOf(r),
-    onHand: r.concentrateMl,
-    reserved: r.reservedMl,
+    // counted in grams, as it is weighed (V2 TZ, ADR 0046)
+    onHand: r.concentrateGrams,
+    reserved: r.reservedGrams,
     unit: 'ml',
     max: MAX_CONCENTRATE_ML,
   });
   const count = useCount(async (key, value, expected, reason) => {
     const res = await browserApi.warehouse.countConcentrate({
       params: { id: Number(key.slice(1)) },
-      body: { ml: value, expectedMl: expected, reason },
+      body: { grams: value, expectedMg: Math.round(expected * 1000), reason },
     });
     if (res.status === 200) return { kind: 'saved' };
-    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMl !== undefined)
-      return { kind: 'changed', current: res.body.currentMl };
+    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMg !== undefined)
+      return { kind: 'changed', current: res.body.currentMg / 1000 };
     return { kind: res.status === 409 ? 'busy' : 'failed' };
   });
 
@@ -105,9 +106,9 @@ export function StockTable({
         id={`${layout}-${keyOf(r)}`}
         label={`${s.newConcentrate} · ${r.name}`}
         unit="ml"
-        unitLabel={s.consumables.units.ml}
+        unitLabel={s.consumables.units.g}
         edit={edit}
-        reserved={r.reservedMl}
+        reserved={r.reservedGrams}
         saving={count.saving === keyOf(r)}
         t={t}
         {...count.handlers(countRow(r))}

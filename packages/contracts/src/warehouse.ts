@@ -195,14 +195,27 @@ export const setAssemblyResultSchema = z.object({
 export type SetAssemblyResult = z.infer<typeof setAssemblyResultSchema>;
 
 /** A count of a fragrance's ready concentrate (stock page): compare-and-set, with a reason. */
-export const concentrateCountBodySchema = z.object({
-  ml: concentrateMlSchema,
-  /** The ml the editor was looking at: when the stored count moved, 409 `changed` with it. */
-  expectedMl: z.number().min(0).optional(),
-  /** The same check on the milligrams the editor was shown (`concentrateMg`); wins over `expectedMl`. */
-  expectedMg: z.number().int().min(0).optional(),
-  reason: stockReasonSchema,
-});
+export const concentrateCountBodySchema = z
+  .object({
+    /** The count in ml, as before (the stock page); or `grams`, as weighed (V2 TZ, ADR 0046): one of the two. */
+    ml: concentrateMlSchema.optional(),
+    /** The grams weighed on the scale: exact to the milligram, no density involved. */
+    grams: z
+      .number()
+      .min(0)
+      .max(MAX_CONCENTRATE_ML)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /** The ml the editor was looking at: when the stored count moved, 409 `changed` with it. */
+    expectedMl: z.number().min(0).optional(),
+    /** The same check on the milligrams the editor was shown (`concentrateMg`); wins over `expectedMl`. */
+    expectedMg: z.number().int().min(0).optional(),
+    reason: stockReasonSchema,
+  })
+  .refine((v) => (v.ml === undefined) !== (v.grams === undefined), {
+    message: 'ml_or_grams',
+    path: ['ml'],
+  });
 export type ConcentrateCountBody = z.infer<typeof concentrateCountBodySchema>;
 
 /** The most an oil count may hold, grams: the balance is whole milligrams in a 32-bit column. */
@@ -249,6 +262,8 @@ export const fragranceStockSchema = z.object({
   needsWeighing: z.boolean(),
   /** Held by orders not yet handed to BTS: their bottles' fills. */
   reservedMl: z.number(),
+  /** The same reserve in grams (`reservedMg ÷ 1000`): the count editor works in grams. */
+  reservedGrams: z.number(),
   /** Concentrate less the reserve, never below zero. */
   availableMl: z.number(),
   /** The count is below the reserve (allowed, flagged). */
@@ -408,6 +423,8 @@ export const warehouseErrorSchema = z.object({
   shortMl: z.number().optional(),
   /** With `changed`: the count as it is now, ml. */
   currentMl: z.number().optional(),
+  /** With `changed` on a concentrate count: the same, in whole milligrams (retry exactly). */
+  currentMg: z.number().int().optional(),
   /** With `changed` on an oil count: the balance as it is now, grams. */
   currentGrams: z.number().optional(),
 });

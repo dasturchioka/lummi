@@ -76,7 +76,7 @@ export type WarehouseFailure =
       fragrance: string;
     }
   /** A count compared against one that moved meanwhile (the ml the editor shows, ADR 0046). */
-  | { ok: false; reason: 'changed'; currentMl: number }
+  | { ok: false; reason: 'changed'; currentMl: number; currentMg?: number }
   /** An oil count compared against a balance that moved meanwhile (mg). */
   | { ok: false; reason: 'oil_changed'; currentMg: number };
 export type WarehouseOutcome<T> = { ok: true; value: T } | WarehouseFailure;
@@ -641,11 +641,21 @@ export class WarehouseService {
           body.expectedMg !== undefined
             ? body.expectedMg !== f.concentrateMg
             : body.expectedMl !== undefined && !mlMatchesMg(body.expectedMl, f.concentrateMg, d);
-        if (stale) return { ok: false, reason: 'changed', currentMl: shownMl } as const;
+        if (stale)
+          return {
+            ok: false,
+            reason: 'changed',
+            currentMl: shownMl,
+            currentMg: f.concentrateMg,
+          } as const;
         // typing the figure the page shows is no change; any other ml becomes whole mg at the density
-        const to = mlMatchesMg(body.ml, f.concentrateMg, d)
-          ? f.concentrateMg
-          : mgFromMl(body.ml, d);
+        // grams weighed are the truth as typed (whole mg); the ml are converted at the density
+        const to =
+          body.grams !== undefined
+            ? Math.round(body.grams * 1000)
+            : mlMatchesMg(body.ml!, f.concentrateMg, d)
+              ? f.concentrateMg
+              : mgFromMl(body.ml!, d);
         // a saved count is a weighed one: it clears «Пересчитайте»
         await tx.update(fragrances).set({ needsWeighing: false }).where(eq(fragrances.id, f.id));
         if (to !== f.concentrateMg) {

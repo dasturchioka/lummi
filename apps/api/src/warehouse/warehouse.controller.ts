@@ -56,7 +56,7 @@ function failure(f: WarehouseFailure) {
     case 'changed':
       return {
         status: 409 as const,
-        body: { code: 'changed' as const, currentMl: f.currentMl },
+        body: { code: 'changed' as const, currentMl: f.currentMl, currentMg: f.currentMg },
       };
     case 'oil_changed':
       return {
