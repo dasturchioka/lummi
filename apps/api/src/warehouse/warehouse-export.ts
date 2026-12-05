@@ -60,6 +60,7 @@ export class WarehouseExport {
         const ws = sheet(wb, e.sheet, [
           { header: e.fragrance, key: 'name', width: 32 },
           { header: e.oil, key: 'oil', width: 12, numFmt: GRAMS },
+          { header: e.concentrateGrams, key: 'concentrateGrams', width: 16, numFmt: GRAMS },
           { header: e.concentrate, key: 'concentrate', width: 16, numFmt: ML },
           { header: e.reserved, key: 'reserved', width: 14, numFmt: ML },
           { header: e.available, key: 'available', width: 14, numFmt: ML },
@@ -76,6 +77,7 @@ export class WarehouseExport {
           ws.addRow({
             name: r.name,
             oil: s.oilGrams,
+            concentrateGrams: s.concentrateGrams,
             concentrate: s.concentrateMl,
             reserved: s.reservedMl,
             available: s.availableMl,
@@ -117,6 +119,7 @@ export class WarehouseExport {
           { header: e.subject, key: 'name', width: 32 },
           { header: e.kind, key: 'kind', width: 24 },
           { header: e.oil, key: 'oil', width: 12, numFmt: GRAMS },
+          { header: e.concentrateGrams, key: 'concentrateGrams', width: 16, numFmt: GRAMS },
           { header: e.concentrate, key: 'concentrate', width: 16, numFmt: ML },
           ...mlColumns,
           { header: e.consumables, key: 'consumables', width: 32 },
@@ -130,6 +133,7 @@ export class WarehouseExport {
             name: m.fragranceName ?? m.consumables.map(nameOf).join(', '),
             kind: x.kinds[m.kind],
             oil: m.oilGrams || null,
+            concentrateGrams: m.concentrateMg ? m.concentrateMg / 1000 : null,
             concentrate: m.concentrateMl || null,
             ...Object.fromEntries(
               STOCK_VOLUMES_ML.map((ml) => [

@@ -1304,9 +1304,10 @@ describe('the Excel export', () => {
     expect((stock.getRow(1).values as unknown[]).slice(1)).toEqual([
       'Аромат',
       'Масло, г',
-      'Концентрат, мл',
-      'В резерве, мл',
-      'Свободно, мл',
+      'Концентрат, г',
+      'Концентрат, ≈ мл',
+      'В резерве, ≈ мл',
+      'Свободно, ≈ мл',
       'Масло по себестоимости',
       'Концентрат по себестоимости',
       'Всего',
@@ -1314,7 +1315,7 @@ describe('the Excel export', () => {
     const row = stock.getSheetValues().find((v) => Array.isArray(v) && v[1] === name) as
       unknown[] | undefined;
     // 100 − 9.27 g of oil; 30.9 ml of concentrate, none held
-    expect(row?.slice(2, 6)).toEqual([90.73, 30.9, 0, 30.9]);
+    expect(row?.slice(2, 7)).toEqual([90.73, 26.358, 30.9, 0, 30.9]);
 
     const items = wb.worksheets[1]!;
     expect((items.getRow(1).values as unknown[]).slice(1)).toEqual([
@@ -1335,7 +1336,9 @@ describe('the Excel export', () => {
     const headers = (history.getRow(1).values as unknown[]).slice(1);
     const mixing = (history.getRow(2).values as unknown[]).slice(1);
     expect(mixing[headers.indexOf('Операция')]).toBe('Приготовлен концентрат');
-    expect(mixing[headers.indexOf('Концентрат, мл')]).toBe(30.9);
+    // the mixing made 30.9 ml = 26.358 g at 0.853 g/ml
+    expect(mixing[headers.indexOf('Концентрат, г')]).toBe(26.358);
+    expect(mixing[headers.indexOf('Концентрат, ≈ мл')]).toBe(30.9);
     expect(mixing[headers.indexOf('Расходники')]).toBe('Спирт -17');
 
     // a manager's file has no values
@@ -1345,7 +1348,7 @@ describe('the Excel export', () => {
     expect(theirs.status).toBe(200);
     const mb = new ExcelJS.Workbook();
     await mb.xlsx.load(await theirs.arrayBuffer());
-    expect((mb.worksheets[0]!.getRow(1).values as unknown[]).slice(1)).toHaveLength(5);
+    expect((mb.worksheets[0]!.getRow(1).values as unknown[]).slice(1)).toHaveLength(6);
     // nor the invoice and supplier in the history sheet: the document cell of the oil receipt is empty
     const theirHistory = mb.worksheets[2]!;
     const documentColumn = (theirHistory.getRow(1).values as unknown[]).indexOf('Hujjat');

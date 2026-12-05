@@ -1027,7 +1027,9 @@ export function HistoryList({
   const what = (m: StockMove) =>
     [
       m.oilGrams ? `${h.oil} ${signed(m.oilGrams)}` : null,
-      m.concentrateMl ? `${h.concentrate} ${signed(m.concentrateMl)}` : null,
+      m.concentrateMl
+        ? `${h.concentrate} ${signed(m.concentrateMg / 1000)} г · ${signed(m.concentrateMl)}`
+        : null,
       bottlesText(m, w) || null,
       consumablesText(m.consumables, language) || null,
     ].filter(Boolean);
@@ -1087,7 +1089,11 @@ export function HistoryList({
                       {signed(m.oilGrams)}
                     </TD>
                     <TD className="h-auto py-2.5 text-right whitespace-nowrap tabular-nums">
-                      {signed(m.concentrateMl)}
+                      {/* grams first, ≈ ml second (V2 TZ) */}
+                      <span className="block">{signed(m.concentrateMg / 1000)}</span>
+                      <span className="block text-small text-muted-foreground">
+                        {signed(m.concentrateMl)}
+                      </span>
                     </TD>
                     <TD className="h-auto max-w-[16rem] py-2.5 tabular-nums">
                       {bottlesText(m, w) && <span className="block">{bottlesText(m, w)}</span>}
