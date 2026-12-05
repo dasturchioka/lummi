@@ -11,10 +11,19 @@ import type { AdminMessages } from '@/lib/i18n';
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /**
- * «Фото» on the member's own profile (#67): upload, the Telegram photo (through the bot, only when
- * their Telegram is linked) or remove. The routes work on the signed-in member only.
+ * The head of the member's own profile (#67): a large avatar, who they are (`children`: name, role,
+ * login) and the photo actions: upload, the Telegram photo (through the bot, only when their
+ * Telegram is linked) or remove. The routes work on the signed-in member only.
  */
-export function ProfilePhoto({ member, t }: { member: StaffDto; t: AdminMessages }) {
+export function ProfilePhoto({
+  member,
+  t,
+  children,
+}: {
+  member: StaffDto;
+  t: AdminMessages;
+  children?: React.ReactNode;
+}) {
   const p = t.profile;
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -59,53 +68,63 @@ export function ProfilePhoto({ member, t }: { member: StaffDto; t: AdminMessages
   }
 
   return (
-    <div className="grid gap-3">
-      <div className="flex items-center gap-4">
-        <Avatar name={member.name} photo={photo} className="size-16 text-lg" />
-        <p className="text-sm text-pretty text-muted-foreground">{p.photoHint}</p>
-      </div>
-      <input
-        ref={input}
-        type="file"
-        accept={TYPES.join(',')}
-        hidden
-        aria-label={p.photoUpload}
-        data-testid="profile-photo-input"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = '';
-          if (file) pick(file);
-        }}
+    <div className="grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-8">
+      <Avatar
+        name={member.name}
+        photo={photo}
+        className="size-24 text-3xl tracking-wide sm:size-32 sm:text-4xl"
       />
-      <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={busy} onClick={() => input.current?.click()}>
-          <Camera strokeWidth={1.5} aria-hidden />
-          {p.photoUpload}
-        </Button>
-        {member.telegramId !== null && (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => void send({ method: 'POST' }, '/telegram')}
+      <div className="grid min-w-0 gap-4">
+        {children}
+        <div className="grid gap-3">
+          <input
+            ref={input}
+            type="file"
+            accept={TYPES.join(',')}
+            hidden
+            aria-label={p.photoUpload}
+            data-testid="profile-photo-input"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) pick(file);
+            }}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+              <Camera strokeWidth={1.5} aria-hidden />
+              {p.photoUpload}
+            </Button>
+            {member.telegramId !== null && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => void send({ method: 'POST' }, '/telegram')}
+              >
+                <Send strokeWidth={1.5} aria-hidden />
+                {p.photoTelegram}
+              </Button>
+            )}
+            {photo && (
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => void send({ method: 'DELETE' })}
+              >
+                <Trash2 strokeWidth={1.5} aria-hidden />
+                {p.photoRemove}
+              </Button>
+            )}
+          </div>
+          <p
+            role="status"
+            aria-live="polite"
+            className={note?.error ? 'text-sm font-medium' : 'text-sm text-muted-foreground'}
           >
-            <Send strokeWidth={1.5} aria-hidden />
-            {p.photoTelegram}
-          </Button>
-        )}
-        {photo && (
-          <Button variant="ghost" disabled={busy} onClick={() => void send({ method: 'DELETE' })}>
-            <Trash2 strokeWidth={1.5} aria-hidden />
-            {p.photoRemove}
-          </Button>
-        )}
+            {note?.text ?? p.photoHint}
+          </p>
+        </div>
       </div>
-      <p
-        role="status"
-        aria-live="polite"
-        className={note?.error ? 'text-sm font-medium' : 'text-sm text-muted-foreground'}
-      >
-        {note?.text}
-      </p>
     </div>
   );
 }
