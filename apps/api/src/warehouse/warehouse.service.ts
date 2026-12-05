@@ -43,7 +43,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { readLiquidStock } from '../catalog/catalog.service';
 import { readCostSettings } from '../cost/cost-settings';
-import { fillUl, mixNeeds } from '../cost/unit-cost';
+import { concentrateGrams, fillUl, mixNeeds } from '../cost/unit-cost';
 import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
 import { isOwner } from '../staff/staff.guard';
@@ -176,6 +176,7 @@ export class WarehouseService {
         lowConcentrateMl: ctx.lowConcentrateMl,
         lowOilMl: ctx.lowOilMl,
         perMl: { oilGrams: round3(perMl.oilGrams), ethanolMl: round3(perMl.ethanolMl) },
+        concentrateGramsPerMl: Math.round(concentrateGrams(1, l) * 1e6) / 1e6,
         fills: vols.map((v) => ({ ml: v.ml, fillMl: mlFromUl(fillUl(v.ml, l)) })),
         ethanol: ethanol ? { id: ethanol.id, onHandMl: ethanol.onHand } : null,
         oilReceipts: owner ? all.map(oilReceiptOut) : null,

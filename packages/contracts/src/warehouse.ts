@@ -304,6 +304,11 @@ export const warehouseFragranceSchema = z.object({
   lowOilMl: z.number(),
   /** What one ml of concentrate takes now (no filling loss), for the mixing form's preview. */
   perMl: z.object({ oilGrams: z.number(), ethanolMl: z.number() }),
+  /**
+   * What one ml of ready concentrate weighs, grams (oil plus ethanol at their densities), to the
+   * sixth decimal: the mixing form takes grams and turns them into the ml the API books.
+   */
+  concentrateGramsPerMl: z.number(),
   /** One bottle's fill now (the filling loss included), per volume the fragrance has. */
   fills: z.array(z.object({ ml: z.number().int(), fillMl: z.number() })),
   /** The active ethanol consumable mixing takes from; null when there is none. */

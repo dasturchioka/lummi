@@ -590,6 +590,11 @@ export const adminMessages = defineMessages(
       settings: {
         title: 'Настройки',
         sections: 'Разделы настроек',
+        search: 'Поиск по настройкам',
+        searchPlaceholder: 'Название, описание или ключ, например «плотность»',
+        searchEmpty: 'Ничего не найдено. Попробуйте другое слово.',
+        searchClear: 'Сбросить поиск',
+        searchCount: 'Найдено: {found} из {total}',
         /** A setting whose value is a fragrance, picked by name (`picker: 'fragrance'`, #79). */
         fragrancePicker: {
           zero: 'Аромат с самым большим остатком 5 мл',
@@ -2908,12 +2913,13 @@ export const adminMessages = defineMessages(
         tryAgain: 'Сейчас много запросов. Попробуйте ещё раз.',
         mixing: {
           title: 'Приготовить концентрат',
-          text: 'Сколько мл концентрата приготовили. Масло и спирт спишутся по долям из настроек себестоимости, без потерь при розливе: они учтены в каждом флаконе.',
-          ml: 'Концентрат, мл',
+          text: 'Сколько граммов концентрата приготовили. Масло и спирт спишутся по долям из настроек себестоимости, без потерь при розливе: они учтены в каждом флаконе.',
+          grams: 'Концентрат, г',
+          equals: '≈ {ml} мл концентрата',
           needs: 'Уйдёт масла {grams} г, спирта {ethanol} мл',
           left: 'Останется масла {grams} г, спирта {ethanol} мл',
           submit: 'Записать',
-          done: 'Готово: +{ml} мл концентрата',
+          done: 'Готово: +{grams} г концентрата',
           oilShort: 'Масла не хватает: нужно {needed} г, есть {balance} г.',
           ethanolShort:
             'Спирта не хватает: нужно {needed} мл, на складе {balance} мл. Запишите приход спирта в «Расходниках» на странице склада.',
@@ -4192,6 +4198,11 @@ export const adminMessages = defineMessages(
       settings: {
         title: 'Sozlamalar',
         sections: 'Sozlamalar boʻlimlari',
+        search: 'Sozlamalardan qidirish',
+        searchPlaceholder: 'Nomi, izohi yoki kaliti, masalan «zichlik»',
+        searchEmpty: 'Hech narsa topilmadi. Boshqa soʻz yozib koʻring.',
+        searchClear: 'Qidiruvni tozalash',
+        searchCount: 'Topildi: {found} / {total}',
         fragrancePicker: {
           zero: '5 ml qoldigʻi eng koʻp boʻlgan ifor',
           loading: 'Iforlar yuklanmoqda…',
@@ -6516,12 +6527,13 @@ export const adminMessages = defineMessages(
         tryAgain: 'Hozir soʻrovlar koʻp. Yana urinib koʻring.',
         mixing: {
           title: 'Konsentrat tayyorlash',
-          text: 'Necha ml konsentrat tayyorlandi. Moy va spirt tannarx sozlamalaridagi ulushlar boʻyicha, quyishdagi yoʻqotishsiz hisobdan chiqadi: u har bir flakonda hisobga olingan.',
-          ml: 'Konsentrat, ml',
+          text: 'Necha gramm konsentrat tayyorlandi. Moy va spirt tannarx sozlamalaridagi ulushlar boʻyicha, quyishdagi yoʻqotishsiz hisobdan chiqadi: u har bir flakonda hisobga olingan.',
+          grams: 'Konsentrat, g',
+          equals: '≈ {ml} ml konsentrat',
           needs: '{grams} g moy, {ethanol} ml spirt ketadi',
           left: '{grams} g moy, {ethanol} ml spirt qoladi',
           submit: 'Yozish',
-          done: 'Tayyor: +{ml} ml konsentrat',
+          done: 'Tayyor: +{grams} g konsentrat',
           oilShort: 'Moy yetmaydi: {needed} g kerak, {balance} g bor.',
           ethanolShort:
             'Spirt yetmaydi: {needed} ml kerak, omborda {balance} ml. Spirt kirimini ombor sahifasidagi «Sarf materiallari»da yozing.',
