@@ -62,7 +62,7 @@ export function StockTable({
   rows,
   shown,
   lowConcentrateMl,
-  lowOilMl,
+  lowOilGrams,
   total,
   language,
   t,
@@ -71,7 +71,7 @@ export function StockTable({
   /** The numbers shown to customers (#83). */
   shown: ShownCounts;
   lowConcentrateMl: number;
-  lowOilMl: number;
+  lowOilGrams: number;
   total: number;
   language: Language;
   t: AdminMessages;
@@ -172,7 +172,7 @@ export function StockTable({
     <Card className="@container">
       <p className="border-b border-border px-4 py-3 text-small text-muted-foreground tabular-nums @xl:px-5">
         {plural(language, total, s.total)} ·{' '}
-        {fill(s.lowHint, { n: num(lowConcentrateMl), oil: num(lowOilMl) })}
+        {fill(s.lowHint, { n: num(lowConcentrateMl), oil: num(lowOilGrams) })}
       </p>
       {/* phones and narrow cards: a block per fragrance, its two figures side by side */}
       <ul className="divide-y divide-border @4xl:hidden">
@@ -203,7 +203,7 @@ export function StockTable({
                 {(
                   [
                     [s.concentrate, g(r.concentrateGrams), ml(r.concentrateMl), 'concentrate'],
-                    [s.oil, g(r.oilGrams), ml(r.oilMl), 'oil'],
+                    [s.oil, g(r.oilGrams), null, 'oil'],
                   ] as const
                 ).map(([name, grams, value, id]) => (
                   <div key={id} className="min-w-0">
@@ -215,12 +215,14 @@ export function StockTable({
                     >
                       {grams}
                     </dd>
-                    <dd
-                      className="text-small text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
-                      data-testid={id}
-                    >
-                      {value}
-                    </dd>
+                    {value !== null && (
+                      <dd
+                        className="text-small text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
+                        data-testid={id}
+                      >
+                        {value}
+                      </dd>
+                    )}
                   </div>
                 ))}
               </dl>
@@ -335,12 +337,6 @@ export function StockTable({
                     <TD className="h-auto py-3 text-right">
                       <span className="block font-semibold tabular-nums" data-testid="oil-grams">
                         {g(r.oilGrams)}
-                      </span>
-                      <span
-                        className="block text-small text-muted-foreground tabular-nums"
-                        data-testid="oil"
-                      >
-                        {ml(r.oilMl)}
                       </span>
                     </TD>
                     <TD className="h-auto py-3">

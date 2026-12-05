@@ -22,14 +22,10 @@ export function mixingNeeds(ml: number, l: LiquidSettings): { oilMg: number; eth
   return { oilMg: mgFromGrams(need.oilGrams), ethanolMl: Math.round(need.ethanolMl) };
 }
 
-/** Ml of oil in `grams`, by the oil density setting. */
-export const oilMlOf = (grams: number, l: Pick<LiquidSettings, 'oilDensity'>) =>
-  l.oilDensity > 0 ? grams / l.oilDensity : 0;
-
 /**
  * THE low-stock rule (ADR 0041, 0043): none left at or under 0, running low at or under the
  * threshold, else fine; a threshold of 0 warns only when nothing is left. The oil in ml
- * (`stock.lowOilMl`), a consumable against its own threshold, a Discovery set's boxes
+ * (`stock.lowOilGrams`), a consumable against its own threshold, a Discovery set's boxes
  * (`stock.lowAvailableThreshold`) and the gift samples (`giftSample.lowStock`) all read it; the
  * concentrate's «none» is «can't fill the smallest bottle» (`concentrateLevel`).
  */

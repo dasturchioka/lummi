@@ -20,7 +20,6 @@ import {
   gramsFromMg,
   mlFromMg,
   stockLevelOf,
-  oilMlOf,
   oilValue,
   type OilReceiptPrice,
 } from './oil';
@@ -28,20 +27,20 @@ import {
 /** What every stock summary needs, read once per request. */
 export interface StockContext {
   costs: CostSettings;
-  /** The settings `stock.lowConcentrateMl` and `stock.lowOilMl` (ADR 0043). */
+  /** The settings `stock.lowConcentrateMl` and `stock.lowOilGrams` (ADR 0043). */
   lowConcentrateMl: number;
-  lowOilMl: number;
+  lowOilGrams: number;
   /** The owner sees stock values; a manager does not (ADR 0041). */
   withValue: boolean;
 }
 
 export async function readStockContext(tx: DbOrTx, withValue: boolean): Promise<StockContext> {
   const costs = await readCostSettings(tx);
-  const s = await readSettings(tx, ['stock.lowConcentrateMl', 'stock.lowOilMl']);
+  const s = await readSettings(tx, ['stock.lowConcentrateMl', 'stock.lowOilGrams']);
   return {
     costs,
     lowConcentrateMl: s['stock.lowConcentrateMl'],
-    lowOilMl: s['stock.lowOilMl'],
+    lowOilGrams: s['stock.lowOilGrams'],
     withValue,
   };
 }
@@ -76,7 +75,7 @@ export function fragranceStock(
   const freeMg = available(f.concentrateMg, reservedMg);
   const d = f.densityMgPerMl;
   const fill = (ml: number) => fillMg(ml, d, l.fillingLossPercent);
-  const oilMl = oilMlOf(gramsFromMg(f.oilMg), l);
+  const oilGrams = gramsFromMg(f.oilMg);
   let value: FragranceStock['value'] = null;
   if (ctx.withValue) {
     const oil = oilValue(f.oilMg, receipts);
@@ -108,9 +107,8 @@ export function fragranceStock(
     bottles: [...soldMls]
       .sort((a, b) => a - b)
       .map((ml) => ({ ml, available: bottlesOf(freeMg, fill(ml)) })),
-    oilGrams: gramsFromMg(f.oilMg),
-    oilMl: round3(oilMl),
-    oilLevel: stockLevelOf(oilMl, ctx.lowOilMl),
+    oilGrams,
+    oilLevel: stockLevelOf(oilGrams, ctx.lowOilGrams),
     value,
     drafts,
   };

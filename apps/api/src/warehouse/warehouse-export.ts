@@ -60,7 +60,6 @@ export class WarehouseExport {
         const ws = sheet(wb, e.sheet, [
           { header: e.fragrance, key: 'name', width: 32 },
           { header: e.oil, key: 'oil', width: 12, numFmt: GRAMS },
-          { header: e.oilMl, key: 'oilMl', width: 12, numFmt: ML },
           { header: e.concentrate, key: 'concentrate', width: 16, numFmt: ML },
           { header: e.reserved, key: 'reserved', width: 14, numFmt: ML },
           { header: e.available, key: 'available', width: 14, numFmt: ML },
@@ -77,7 +76,6 @@ export class WarehouseExport {
           ws.addRow({
             name: r.name,
             oil: s.oilGrams,
-            oilMl: s.oilMl,
             concentrate: s.concentrateMl,
             reserved: s.reservedMl,
             available: s.availableMl,

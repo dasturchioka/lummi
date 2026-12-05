@@ -15,6 +15,7 @@ import {
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
+import { useCalculatorDensities } from './harness/calculator';
 import { fulfilTo, orderRow, pay, placeOrder, signedIn } from './harness/fulfilment';
 import {
   shopper,
@@ -56,6 +57,7 @@ beforeEach(async () => {
   t.edges.clock.set(new Date('2026-11-21T10:00:00Z'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
   await importBtsPoints(t.db, snapshot);
   owner = await t.ownerSession();
   manager = await t.managerSession();
@@ -477,9 +479,9 @@ describe('the seed counts the consumables as ours, beside its concentrate', () =
     for (const c of all) {
       expect(c.isPlaceholder, c.nameRu).toBe(true);
       // twenty bottles of each volume per fragrance (the old seed's count), spirit to mix the
-      // seed's 1 000 ml of concentrate once more (700 ml of spirit = 565 g at 0.807)
+      // seed's 1 000 ml of concentrate once more (1 000 ml weigh 853 g, 70 % of it spirit = 597 g)
       expect(c.onHand, c.nameRu).toBe(
-        c.use === 'ethanol' ? fragrances.length * 565 : fragrances.length * 20,
+        c.use === 'ethanol' ? fragrances.length * 597 : fragrances.length * 20,
       );
     }
 

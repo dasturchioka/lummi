@@ -84,9 +84,9 @@ export const stockListSchema = z.object({
   shown: shownCountsSchema,
   /** The setting `stock.lowAvailableThreshold` (the Discovery sets' boxes). */
   lowThreshold: z.number().int(),
-  /** The settings `stock.lowConcentrateMl` and `stock.lowOilMl` (ADR 0043). */
+  /** The settings `stock.lowConcentrateMl` and `stock.lowOilGrams` (ADR 0043). */
   lowConcentrateMl: z.number(),
-  lowOilMl: z.number(),
+  lowOilGrams: z.number(),
   /** This page's fragrances in name order. */
   fragrances: z.array(stockFragranceRowSchema),
   /** The Discovery sets: page 1 only, when they match. */

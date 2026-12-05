@@ -179,7 +179,7 @@ export class WarehouseService {
           drafts,
         ),
         lowConcentrateMl: ctx.lowConcentrateMl,
-        lowOilMl: ctx.lowOilMl,
+        lowOilGrams: ctx.lowOilGrams,
         concentrateGramsPerMl: f.densityMgPerMl / 1000,
         ethanolGramsPerOilGram: l.oilPercent > 0 ? l.ethanolPercent / l.oilPercent : 0,
         fills: vols.map((v) => ({
@@ -603,7 +603,6 @@ export class WarehouseService {
             // the liquid settings it was computed at, for a later look
             oilPercent: l.oilPercent,
             ethanolPercent: l.ethanolPercent,
-            oilDensity: l.oilDensity,
           },
         });
         return {

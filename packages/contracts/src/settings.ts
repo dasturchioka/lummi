@@ -37,6 +37,7 @@ export const SETTING_UNITS = [
   'ms',
   'sum',
   'ml',
+  'g',
   'mb',
   'count',
   'ratio',
@@ -409,16 +410,16 @@ export const settingDefinitions = {
       uz: 'Boʻsh tayyor konsentrat (bronsiz) shundan oshmasa, ifor «Konsentrat kam» deb belgilanadi. «Konsentrat yoʻq» — 10 ml flakonga yetmasa.',
     },
   },
-  /** The low-oil warning on the stock page (#76, ADR 0041, 0043): ml of oil. */
-  'stock.lowOilMl': {
+  /** The low-oil warning on the stock page (#76, ADR 0041, 0043, 0046): grams of oil. */
+  'stock.lowOilGrams': {
     schema: z.number().int().min(0).max(1_000_000),
     default: 300,
     area: 'shop',
-    unit: 'ml',
-    label: { ru: 'Мало масла: остаток, мл', uz: 'Moy kam: qoldiq, ml' },
+    unit: 'g',
+    label: { ru: 'Мало масла: остаток, г', uz: 'Moy kam: qoldiq, g' },
     hint: {
-      ru: 'Аромат помечается «Мало масла», когда масла осталось не больше этого (в мл по плотности масла). 0 — только когда масла нет совсем.',
-      uz: 'Moy shundan oshmasa (moy zichligi boʻyicha ml’da), ifor «Moy kam» deb belgilanadi. 0 — faqat moy umuman qolmaganda.',
+      ru: 'Аромат помечается «Мало масла», когда масла осталось не больше этого числа граммов. 0 — только когда масла нет совсем.',
+      uz: 'Moy shu grammdan oshmasa, ifor «Moy kam» deb belgilanadi. 0 — faqat moy umuman qolmaganda.',
     },
   },
   /** #83: the number the shop shows a customer («В наличии: N шт.») when a fragrance has none of its own. */
@@ -939,17 +940,17 @@ export const settingDefinitions = {
     min: 1,
   }),
   'cost.liquid.oilPercent': costPercent('costLiquid', 30, {
-    label: { ru: 'Масло в жидкости, %', uz: 'Suyuqlikdagi moy, %' },
+    label: { ru: 'Масло в жидкости, % по весу', uz: 'Suyuqlikdagi moy, % vazn boʻyicha' },
     hint: {
-      ru: 'Доля парфюмерного масла в готовых духах. Обычно масло и спирт вместе дают 100 %.',
-      uz: 'Tayyor atirdagi atir moyi ulushi. Odatda moy va spirt birga 100 % boʻladi.',
+      ru: 'Доля масла в готовых духах по весу, как смешиваем на весах (30). Масло и спирт вместе дают 100 %.',
+      uz: 'Tayyor atirdagi moy ulushi vazn boʻyicha, tarozida aralashtirgandek (30). Moy va spirt birga 100 % boʻladi.',
     },
   }),
   'cost.liquid.ethanolPercent': costPercent('costLiquid', 70, {
-    label: { ru: 'Спирт в жидкости, %', uz: 'Suyuqlikdagi spirt, %' },
+    label: { ru: 'Спирт в жидкости, % по весу', uz: 'Suyuqlikdagi spirt, % vazn boʻyicha' },
     hint: {
-      ru: 'Доля парфюмерного спирта в готовых духах.',
-      uz: 'Tayyor atirdagi atir spirti ulushi.',
+      ru: 'Доля спирта 96 % в готовых духах по весу (70).',
+      uz: 'Tayyor atirdagi 96 % spirt ulushi vazn boʻyicha (70).',
     },
   }),
   'cost.liquid.oilDiscountPercent': costPercent('costLiquid', 9, {
@@ -966,17 +967,6 @@ export const settingDefinitions = {
       uz: 'Yetkazib beruvchi chegirmasi bilan narx.',
     },
   }),
-  'cost.liquid.oilDensity': {
-    schema: z.number().gt(0).max(3),
-    default: 1,
-    area: 'costLiquid',
-    unit: 'none',
-    label: { ru: 'Плотность масла, г/мл', uz: 'Moy zichligi, g/ml' },
-    hint: {
-      ru: 'Сколько граммов весит 1 мл масла: масло покупается в граммах, а разливается в миллилитрах.',
-      uz: '1 ml moy necha gramm keladi: moy grammda sotib olinadi, millilitrda quyiladi.',
-    },
-  },
   'cost.liquid.ethanolDensity': {
     schema: z.number().gt(0).max(3),
     default: 0.807,

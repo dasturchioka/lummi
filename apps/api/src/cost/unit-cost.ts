@@ -25,15 +25,23 @@ export type SetVialMl = 5 | 10;
 export interface LiquidSettings {
   /** So'm per $1. */
   usdRate: number;
+  /** Oil's share of the finished perfume by weight (30), and the ethanol's (70). */
   oilPercent: number;
   ethanolPercent: number;
   oilDiscountPercent: number;
   /** So'm per litre of perfume ethanol, already discounted. */
   ethanolPerLitre: number;
-  /** Grams per ml of oil. */
-  oilDensity: number;
-  /** Grams per ml of perfume ethanol: only to show the ready concentrate in grams. */
+  /**
+   * Grams per ml of ethanol 96 % (0.807): the ethanol's weight share becomes ml of it, the unit its
+   * price is quoted in.
+   */
   ethanolDensity: number;
+  /**
+   * Grams per ml of the finished perfume (0.853): turns the ml a bottle holds into the grams the
+   * shares by weight apply to. A fragrance has its own density; the cost model, which prices a
+   * volume, uses this default for all (V2 TZ, ADR 0046).
+   */
+  defaultDensity: number;
   /** So'm per ml of perfume. */
   fixativePerMl: number;
   fillingLossPercent: number;
@@ -76,8 +84,8 @@ export const COST_SETTING_KEYS = [
   'cost.liquid.ethanolPercent',
   'cost.liquid.oilDiscountPercent',
   'cost.liquid.ethanolPerLitre',
-  'cost.liquid.oilDensity',
   'cost.liquid.ethanolDensity',
+  'cost.liquid.defaultDensity',
   'cost.liquid.fixativePerMl',
   'cost.liquid.fillingLossPercent',
   'cost.liquid.oilImportPercent',
@@ -115,8 +123,8 @@ export function costSettingsFrom(v: Record<CostSettingKey, number>): CostSetting
       ethanolPercent: v['cost.liquid.ethanolPercent'],
       oilDiscountPercent: v['cost.liquid.oilDiscountPercent'],
       ethanolPerLitre: v['cost.liquid.ethanolPerLitre'],
-      oilDensity: v['cost.liquid.oilDensity'],
       ethanolDensity: v['cost.liquid.ethanolDensity'],
+      defaultDensity: v['cost.liquid.defaultDensity'],
       fixativePerMl: v['cost.liquid.fixativePerMl'],
       fillingLossPercent: v['cost.liquid.fillingLossPercent'],
       oilImportPercent: v['cost.liquid.oilImportPercent'],
@@ -186,11 +194,19 @@ export function landedOilPrice(
 
 /** Ml of perfume a fill of `ml` uses up, the filling loss included. */
 const filled = (ml: number, l: LiquidSettings) => ml * (1 + l.fillingLossPercent / 100);
-/** Ml of oil in `liquidMl` of perfume. The cost and the consumption both read it. */
-const oilShare = (liquidMl: number, l: LiquidSettings) => (liquidMl * l.oilPercent) / 100;
+/** Grams of the finished perfume in `ml`, at the default density. */
+const perfumeGrams = (ml: number, l: LiquidSettings) => ml * l.defaultDensity;
+/** Grams of oil in `liquidMl` of perfume (30 % by weight). The cost and the consumption both read it. */
+const oilGramsIn = (liquidMl: number, l: LiquidSettings) =>
+  (perfumeGrams(liquidMl, l) * l.oilPercent) / 100;
+/** Ml of ethanol in `liquidMl` of perfume: its 70 % by weight, at the ethanol's density. */
+const ethanolMlIn = (liquidMl: number, l: LiquidSettings) =>
+  l.ethanolDensity > 0
+    ? (perfumeGrams(liquidMl, l) * l.ethanolPercent) / 100 / l.ethanolDensity
+    : 0;
 /** Ethanol and fixative, so'm per ml of perfume, before the filling loss. */
 const ethanolPerMl = (l: LiquidSettings) =>
-  ((l.ethanolPerLitre / 1000) * l.ethanolPercent) / 100 + l.fixativePerMl;
+  (l.ethanolPerLitre / 1000) * ethanolMlIn(1, l) + l.fixativePerMl;
 
 /**
  * One bottle's fill of ready concentrate (ADR 0043), whole µl: its ml with the filling loss, the
@@ -204,10 +220,14 @@ export function fillUl(ml: number, l: LiquidSettings): number {
  * What mixing `ml` of ready concentrate takes (ADR 0043), unrounded: grams of oil and ml of ethanol
  * by the cost model's shares, without the filling loss (each bottle's fill counts that).
  */
-export function mixNeeds(ml: number, l: LiquidSettings): { oilGrams: number; ethanolMl: number } {
+export function mixNeeds(
+  ml: number,
+  l: LiquidSettings,
+): { oilGrams: number; ethanolGrams: number; ethanolMl: number } {
   return {
-    oilGrams: oilShare(ml, l) * l.oilDensity,
-    ethanolMl: (ml * l.ethanolPercent) / 100,
+    oilGrams: oilGramsIn(ml, l),
+    ethanolGrams: (perfumeGrams(ml, l) * l.ethanolPercent) / 100,
+    ethanolMl: ethanolMlIn(ml, l),
   };
 }
 
@@ -217,7 +237,7 @@ export function mixNeeds(ml: number, l: LiquidSettings): { oilGrams: number; eth
  */
 export function concentrateGrams(ml: number, l: LiquidSettings): number {
   const need = mixNeeds(ml, l);
-  return need.oilGrams + need.ethanolMl * l.ethanolDensity;
+  return need.oilGrams + need.ethanolGrams;
 }
 
 /**
@@ -227,7 +247,7 @@ export function concentrateGrams(ml: number, l: LiquidSettings): number {
 export function liquidNeeded(
   ml: number,
   l: LiquidSettings,
-): { oilGrams: number; ethanolMl: number } {
+): { oilGrams: number; ethanolGrams: number; ethanolMl: number } {
   return mixNeeds(filled(ml, l), l);
 }
 
@@ -237,7 +257,7 @@ export function liquidNeeded(
  */
 export function concentrateCost(oilPrice: number, ml: number, s: CostSettings): number {
   const l = s.liquid;
-  return landedOilPrice(oilPrice, l) * l.oilDensity * oilShare(ml, l) + ethanolPerMl(l) * ml;
+  return landedOilPrice(oilPrice, l) * oilGramsIn(ml, l) + ethanolPerMl(l) * ml;
 }
 
 type Parts = Omit<UnitCost, 'base' | 'defect' | 'total'>;
@@ -249,11 +269,9 @@ type VialParts = Omit<Parts, 'box' | 'insert'>;
  */
 function vial(oilPrice: number, ml: BottleMl, s: CostSettings): VialParts {
   const { liquid: l, packaging: p } = s;
-  /** So'm per ml of oil. */
-  const oilPerMl = landedOilPrice(oilPrice, l) * l.oilDensity;
   const liquid = filled(ml, l);
   return {
-    oil: oilPerMl * oilShare(liquid, l),
+    oil: landedOilPrice(oilPrice, l) * oilGramsIn(liquid, l),
     ethanol: ethanolPerMl(l) * liquid,
     bottle: p.bottle[ml],
     label: p.label,

@@ -204,3 +204,32 @@ describe('migration 0048: the spirit in grams', () => {
     }
   });
 });
+
+describe('migration 0049: the settings by weight', () => {
+  it('puts the shares at 30 / 70 by weight, drops the oil density and the ml threshold, leaves the rest', async () => {
+    const { url, pool } = await freshDb();
+    try {
+      // the temporary settings of 2026-12-03 and an owner's oil threshold in ml
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('cost.liquid.oilPercent', '26.1'),
+           ('cost.liquid.ethanolPercent', '73.9'), ('cost.liquid.oilDensity', '0.98'),
+           ('stock.lowOilMl', '500'), ('cost.liquid.fillingLossPercent', '4')`,
+      );
+
+      await migrateDb(url);
+
+      const { rows } = await pool.query<{ key: string; value: unknown }>(
+        `SELECT key, value FROM settings WHERE key LIKE 'cost.liquid.%' OR key LIKE 'stock.lowOil%'
+         ORDER BY key`,
+      );
+      expect(rows.map((r) => [r.key, Number(r.value)])).toEqual([
+        ['cost.liquid.ethanolDensity', 0.807], // set by 0047
+        ['cost.liquid.ethanolPercent', 70],
+        ['cost.liquid.fillingLossPercent', 4], // not touched
+        ['cost.liquid.oilPercent', 30],
+      ]);
+    } finally {
+      await pool.end();
+    }
+  });
+});

@@ -16,6 +16,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { readComposition } from '../src/sets/sets';
+import { useCalculatorDensities } from './harness/calculator';
 import { cancelByStaff, fulfilTo, pay, placeOrder } from './harness/fulfilment';
 import { shopper, slugs as slugsOf } from './harness/orders';
 import {
@@ -51,6 +52,9 @@ beforeEach(async () => {
   t.edges.clock.set(new Date('2026-11-18T10:00:00Z'));
   await t.reset();
   await t.seedCatalog();
+  // the shop's cost model at the calculator's densities: 100 ml of concentrate = 30 g of oil (the
+  // weight reading at 0.853 has its own tests)
+  await useCalculatorDensities(t);
   owner = await t.ownerSession();
   manager = await t.managerSession();
 });
@@ -153,7 +157,6 @@ describe('an oil receipt, then a mixing', () => {
     const before = await page(id);
     expect(before.stock).toMatchObject({
       oilGrams: 0,
-      oilMl: 0,
       oilLevel: 'zero',
       concentrateMl: 0,
       level: 'zero',
@@ -163,7 +166,7 @@ describe('an oil receipt, then a mixing', () => {
     // 4 000 × 0.91 × 1.03 = 3 749.2 so'm per gram; 100 g = 374 920
     expect(r).toMatchObject({ grams: 100, landedPerGram: 3749, total: 374_920, voided: false });
     // 100 g at 1 g/ml = 100 ml of oil: at or under 300 ml, «Мало масла»
-    expect((await page(id)).stock).toMatchObject({ oilGrams: 100, oilMl: 100, oilLevel: 'low' });
+    expect((await page(id)).stock).toMatchObject({ oilGrams: 100, oilLevel: 'low' });
 
     await setEthanol(1000);
     const res = await mix(id, 200);
@@ -196,10 +199,11 @@ describe('an oil receipt, then a mixing', () => {
     const id = await fragranceId();
     await receive(id);
     await setEthanol(1000);
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.defaultDensity'));
     await t.db.insert(settings).values([
       { key: 'cost.liquid.oilPercent', value: 25 },
       { key: 'cost.liquid.ethanolPercent', value: 75 },
-      { key: 'cost.liquid.oilDensity', value: 0.95 },
+      { key: 'cost.liquid.defaultDensity', value: 0.95 },
       { key: 'cost.liquid.fillingLossPercent', value: 5 },
     ]);
     // 10 ml × 25 % × 0.95 g/ml = 2.375 g of oil; 10 ml weigh 8.53 g, so 6.155 g of spirit
@@ -591,7 +595,6 @@ describe('the audit', () => {
       ethanolGrams: 11.392,
       oilPercent: 30,
       ethanolPercent: 70,
-      oilDensity: 1,
     });
     const [voided] = await audits('warehouse.oil_receipt_voided');
     expect(voided?.payload).toMatchObject({ reason: 'Дубль', grams: 100, invoice: 'INV-0002' });
@@ -745,6 +748,8 @@ describe('the history', () => {
   });
 
   it("records the fragrance form's counts as counts from the form", async () => {
+    // a new fragrance starts at the default density setting: the real 0.853 here
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.defaultDensity'));
     const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(51.5) });
     if (created.status !== 201) throw new Error(`create ${created.status}`);
     const f = created.body;
@@ -770,10 +775,10 @@ describe('the stock page', () => {
     await receive(ok, { grams: 400 });
     const res = await manager.client.admin.stock.list({ query: { pageSize: 50 } });
     if (res.status !== 200) throw new Error('stock');
-    expect(res.body.lowOilMl).toBe(300);
+    expect(res.body.lowOilGrams).toBe(300);
     const oilOf = (fid: number) => res.body.fragrances.find((o) => o.fragranceId === fid);
-    expect(oilOf(low)).toMatchObject({ oilGrams: 200, oilMl: 200, oilLevel: 'low', value: null });
-    expect(oilOf(ok)).toMatchObject({ oilGrams: 400, oilMl: 400, oilLevel: 'ok' });
+    expect(oilOf(low)).toMatchObject({ oilGrams: 200, oilLevel: 'low', value: null });
+    expect(oilOf(ok)).toMatchObject({ oilGrams: 400, oilLevel: 'ok' });
 
     const filtered = await manager.client.admin.stock.list({
       query: { filter: 'oilLow', pageSize: 50 },
@@ -814,10 +819,14 @@ describe('the stock page', () => {
       densitySource: 'estimate',
     });
     // the liquid settings no longer decide what the concentrate weighs
-    await t.db.insert(settings).values([
-      { key: 'cost.liquid.oilDensity', value: 0.98 },
-      { key: 'cost.liquid.ethanolDensity', value: 0.8 },
-    ]);
+    await t.db
+      .update(settings)
+      .set({ value: 0.98 })
+      .where(eq(settings.key, 'cost.liquid.defaultDensity'));
+    await t.db
+      .update(settings)
+      .set({ value: 0.8 })
+      .where(eq(settings.key, 'cost.liquid.ethanolDensity'));
     expect((await page(id)).stock.concentrateGrams).toBe(853);
     const list = await owner.client.admin.stock.list({ query: {} });
     expect(
@@ -1229,7 +1238,6 @@ describe('the Excel export', () => {
     expect((stock.getRow(1).values as unknown[]).slice(1)).toEqual([
       'Аромат',
       'Масло, г',
-      'Масло, мл',
       'Концентрат, мл',
       'В резерве, мл',
       'Свободно, мл',
@@ -1240,7 +1248,7 @@ describe('the Excel export', () => {
     const row = stock.getSheetValues().find((v) => Array.isArray(v) && v[1] === name) as
       unknown[] | undefined;
     // 100 − 9.27 g of oil; 30.9 ml of concentrate, none held
-    expect(row?.slice(2, 7)).toEqual([90.73, 90.73, 30.9, 0, 30.9]);
+    expect(row?.slice(2, 6)).toEqual([90.73, 30.9, 0, 30.9]);
 
     const items = wb.worksheets[1]!;
     expect((items.getRow(1).values as unknown[]).slice(1)).toEqual([
@@ -1271,7 +1279,7 @@ describe('the Excel export', () => {
     expect(theirs.status).toBe(200);
     const mb = new ExcelJS.Workbook();
     await mb.xlsx.load(await theirs.arrayBuffer());
-    expect((mb.worksheets[0]!.getRow(1).values as unknown[]).slice(1)).toHaveLength(6);
+    expect((mb.worksheets[0]!.getRow(1).values as unknown[]).slice(1)).toHaveLength(5);
     // nor the invoice and supplier in the history sheet: the document cell of the oil receipt is empty
     const theirHistory = mb.worksheets[2]!;
     const documentColumn = (theirHistory.getRow(1).values as unknown[]).indexOf('Hujjat');

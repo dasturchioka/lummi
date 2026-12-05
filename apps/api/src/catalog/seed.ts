@@ -133,9 +133,8 @@ export const PLACEHOLDER_BOTTLES_PER_VOLUME = 20;
 async function seedConsumables(tx: DbOrTx): Promise<void> {
   const [{ n } = { n: 0 }] = await tx.select({ n: sql<number>`count(*)::int` }).from(fragrances);
   // grams (ADR 0046): the spirit's ml at the cost model's shares, weighed at its density
-  const liquid = defaultCostSettings().liquid;
   const spirit = Math.round(
-    mixNeeds(PLACEHOLDER_CONCENTRATE_ML, liquid).ethanolMl * liquid.ethanolDensity,
+    mixNeeds(PLACEHOLDER_CONCENTRATE_ML, defaultCostSettings().liquid).ethanolGrams,
   );
   await tx
     .update(consumables)

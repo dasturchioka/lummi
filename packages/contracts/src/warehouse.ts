@@ -259,9 +259,7 @@ export const fragranceStockSchema = z.object({
   bottles: z.array(volumeBottlesSchema),
   /** The oil balance. */
   oilGrams: z.number(),
-  /** The same oil in ml, by the oil density setting. */
-  oilMl: z.number(),
-  /** From `stock.lowOilMl`. */
+  /** From `stock.lowOilGrams`. */
   oilLevel: z.enum(OIL_LEVELS),
   /**
    * Stock at cost, whole so'm, for the owner only (null for a manager): the oil at the average
@@ -345,9 +343,9 @@ export const warehouseFragranceSchema = z.object({
   name: z.string(),
   hidden: z.boolean(),
   stock: fragranceStockSchema,
-  /** The settings `stock.lowConcentrateMl` and `stock.lowOilMl`. */
+  /** The settings `stock.lowConcentrateMl` and `stock.lowOilGrams`. */
   lowConcentrateMl: z.number(),
-  lowOilMl: z.number(),
+  lowOilGrams: z.number(),
   /** What one ml of concentrate takes now (no filling loss), for the mixing form's preview. */
   /**
    * What one ml of ready concentrate weighs, grams (oil plus ethanol at their densities), to the

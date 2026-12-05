@@ -7,7 +7,6 @@ import {
   mixingNeeds,
   mlFromUl,
   stockLevelOf,
-  oilMlOf,
   oilReceiptCost,
   oilValue,
   ulFromMl,
@@ -18,26 +17,27 @@ import {
  * liquid formula (ADR 0040). Every expected figure is worked out by hand from the settings named in the
  * test, never by calling the code under test.
  */
-const DEFAULTS = defaultCostSettings().liquid; // oil 30 %, density 1 g/ml, filling loss 3 %
+const DEFAULTS = defaultCostSettings().liquid; // 30 / 70 % by weight, 0.853 and 0.807 g/ml, loss 3 %
 
 /** Other liquid settings, so a value read from the wrong setting shows. */
 const OTHER: LiquidSettings = {
   ...DEFAULTS,
   oilPercent: 25,
   ethanolPercent: 75,
-  oilDensity: 0.95,
-  ethanolDensity: 0.789,
+  // 25 / 75 % by weight of a perfume of 0.95 g/ml and an ethanol of 0.95 g/ml
+  defaultDensity: 0.95,
+  ethanolDensity: 0.95,
   fillingLossPercent: 5,
 };
 
 describe('what a mixing uses up (the cost model mixNeeds, no filling loss, rounded once)', () => {
-  it('takes 30 g of oil and 70 ml of ethanol for 100 ml of concentrate at the defaults', () => {
-    // 100 ml: 30 % oil = 30 ml × 1 g/ml, 70 % ethanol = 70 ml; the filling loss is in each fill
-    expect(mixingNeeds(100, DEFAULTS)).toEqual({ oilMg: 30_000, ethanolMl: 70 });
+  it('takes 25.59 g of oil and 74 ml of ethanol for 100 ml of concentrate at the defaults', () => {
+    // 100 ml weigh 85.3 g: 30 % oil = 25.59 g; 70 % ethanol = 59.71 g ÷ 0.807 g/ml = 73.99 ml → 74
+    expect(mixingNeeds(100, DEFAULTS)).toEqual({ oilMg: 25_590, ethanolMl: 74 });
   });
 
   it('follows the oil percent and the density, and never the filling loss', () => {
-    // 10 ml: 25 % oil = 2.5 ml × 0.95 g/ml = 2.375 g; ethanol 75 % = 7.5 ml → 8 ml (half up)
+    // 10 ml weigh 9.5 g: 25 % oil = 2.375 g; 75 % ethanol = 7.125 g ÷ 0.95 g/ml = 7.5 ml → 8 (half up)
     expect(mixingNeeds(10, OTHER)).toEqual({ oilMg: 2375, ethanolMl: 8 });
     expect(mixingNeeds(10, { ...OTHER, fillingLossPercent: 40 })).toEqual({
       oilMg: 2375,
@@ -46,26 +46,14 @@ describe('what a mixing uses up (the cost model mixNeeds, no filling loss, round
   });
 
   it('keeps a fraction of a ml to the milligram of oil', () => {
-    // 10.3 ml (one 10 ml fill): 3.09 g of oil, 7.21 ml of ethanol → 7 ml
-    expect(mixingNeeds(10.3, DEFAULTS)).toEqual({ oilMg: 3090, ethanolMl: 7 });
+    // 10.3 ml (one 10 ml fill) weigh 8.786 g: 2.636 g of oil (the TZ's 2.63), 7.62 ml of ethanol → 8
+    expect(mixingNeeds(10.3, DEFAULTS)).toEqual({ oilMg: 2636, ethanolMl: 8 });
     expect(mixingNeeds(0.001, DEFAULTS)).toEqual({ oilMg: 0, ethanolMl: 0 });
   });
 });
 
-describe('the oil read in ml (by the density)', () => {
-  it('is the grams over the density', () => {
-    expect(oilMlOf(300, DEFAULTS)).toBe(300);
-    // 95 g ÷ 0.95 g/ml = 100 ml
-    expect(oilMlOf(95, OTHER)).toBeCloseTo(100, 9);
-  });
-
-  it('is nothing at a zero density', () => {
-    expect(oilMlOf(10, { oilDensity: 0 })).toBe(0);
-  });
-});
-
 describe('the low-oil warning', () => {
-  it('says none for no oil, low at or under the ml the setting names, else ok', () => {
+  it('says none for no oil, low at or under the grams the setting names, else ok', () => {
     expect(stockLevelOf(0, 300)).toBe('zero');
     expect(stockLevelOf(120, 300)).toBe('low');
     expect(stockLevelOf(300, 300)).toBe('low');

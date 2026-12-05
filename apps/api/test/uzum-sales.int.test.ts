@@ -22,6 +22,7 @@ import { orderBody, samarkandPoint, shopper, slugs, untilWaitingOnLocks } from '
 import type { TestUser } from './harness/sign-init-data';
 import { concentrateMg, consumable, FILL_MG, setConsumable, stockBottles } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
+import { useCalculatorDensities } from './harness/calculator';
 
 /** The two first sets' keys by vial ml (ADR 0044). */
 const keyOf = (vialMl: number) => (vialMl === 5 ? 'discovery-5' : 'discovery');
@@ -63,6 +64,7 @@ beforeEach(async () => {
   t.edges.clock.set(tashkent('2026-11-19 10:00'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
   await importBtsPoints(t.db, snapshot);
   owner = await t.ownerSession();
   manager = await t.managerSession();

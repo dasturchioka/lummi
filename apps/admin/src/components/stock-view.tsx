@@ -128,7 +128,7 @@ export function StockView({
           rows={data.fragrances}
           shown={data.shown}
           lowConcentrateMl={data.lowConcentrateMl}
-          lowOilMl={data.lowOilMl}
+          lowOilGrams={data.lowOilGrams}
           total={data.total}
           language={language}
           t={t}

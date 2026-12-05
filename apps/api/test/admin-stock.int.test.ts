@@ -120,8 +120,8 @@ describe('the rows', () => {
   it('has one row per fragrance plus the Discovery sets, with the same reserve checkout uses', async () => {
     const [slug] = await slugsOf(t, 1);
     await reserve(slug!, 2);
-    const { fragrances: rows, sets, lowThreshold, lowConcentrateMl, lowOilMl } = await list();
-    expect([lowThreshold, lowConcentrateMl, lowOilMl]).toEqual([3, 300, 300]);
+    const { fragrances: rows, sets, lowThreshold, lowConcentrateMl, lowOilGrams } = await list();
+    expect([lowThreshold, lowConcentrateMl, lowOilGrams]).toEqual([3, 300, 300]);
     const all = await t.db.select().from(fragrances);
     expect(rows).toHaveLength(all.length);
     // both Discovery sets (ADR 0042), each with its own row
@@ -154,14 +154,15 @@ describe('the rows', () => {
     expect((await discoveryRow()).reserved).toBe(await reservedDiscovery(t.db, 'discovery'));
   });
 
-  it('shows the oil in grams and in ml by the density, with its own level', async () => {
+  it('shows the oil in grams only, with its own level against the threshold in grams', async () => {
     const [slug] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, slug!);
     await t.db.update(fragrances).set({ oilMg: 190_000 }).where(eq(fragrances.id, id));
-    await t.db.insert(settings).values({ key: 'cost.liquid.oilDensity', value: 0.95 });
-    // 190 g ÷ 0.95 g/ml = 200 ml: at or under 300 ml, «Мало масла»
-    expect(await fragranceRow(slug!)).toMatchObject({ oilGrams: 190, oilMl: 200, oilLevel: 'low' });
-    await t.db.insert(settings).values({ key: 'stock.lowOilMl', value: 100 });
+    // 190 g is at or under the 300 g default: «Мало масла»
+    const row = await fragranceRow(slug!);
+    expect(row).toMatchObject({ oilGrams: 190, oilLevel: 'low' });
+    expect(row).not.toHaveProperty('oilMl');
+    await t.db.insert(settings).values({ key: 'stock.lowOilGrams', value: 100 });
     expect((await fragranceRow(slug!)).oilLevel).toBe('ok');
   });
 
@@ -182,11 +183,12 @@ describe('the rows', () => {
     const id = await fragranceIdOf(t, slug!);
     await setConcentrateMl(t, id, 100);
     await t.db.update(fragrances).set({ oilPrice: 3950 }).where(eq(fragrances.id, id));
-    // 100 ml at (3 950 × 0.91 × 1.03 × 30 % + 150 × 70 %) = 1 215.7005 so'm per ml
+    // 100 ml weigh 85.3 g at 0.853 g/ml: 25.59 g of oil at 3 702.335 so'm/g = 94 742.8, and
+    // 59.71 g of spirit ÷ 0.807 g/ml = 73.99 ml at 150 so'm/ml = 11 098.5: 105 841
     expect((await fragranceRow(slug!, owner)).value).toEqual({
       oil: 0,
-      concentrate: 121_570,
-      total: 121_570,
+      concentrate: 105_841,
+      total: 105_841,
     });
     expect((await fragranceRow(slug!, manager)).value).toBeNull();
     // without an oil price the concentrate has no value, and neither has the total

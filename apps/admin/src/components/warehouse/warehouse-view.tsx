@@ -267,11 +267,9 @@ function OilSection({
             />
           )}
         </p>
-        <p className="font-medium tabular-nums" data-testid="oil-ml">
-          {fill(w.mlValue, { ml: num(stock.oilMl) })}
-        </p>
         <p className="max-w-[60ch] text-small text-pretty text-muted-foreground">
-          {w.oilHint} {fill(w.lowHint, { n: num(data.lowConcentrateMl), oil: num(data.lowOilMl) })}
+          {w.oilHint}{' '}
+          {fill(w.lowHint, { n: num(data.lowConcentrateMl), oil: num(data.lowOilGrams) })}
         </p>
       </div>
       {edit ? (

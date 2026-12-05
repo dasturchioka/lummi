@@ -35,6 +35,7 @@ import {
   setConcentrateMl,
 } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
+import { useCalculatorDensities } from './harness/calculator';
 import type { TestUser } from './harness/sign-init-data';
 
 /** The two first sets' keys by vial ml (ADR 0044). */
@@ -59,6 +60,7 @@ beforeEach(async () => {
   t.edges.clock.set(new Date('2026-11-19T10:00:00Z'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
   await importBtsPoints(t.db, snapshot);
   owner = await t.ownerSession();
   // no samples unless a test pours concentrate (ADR 0043): every 5 ml is a fill of it

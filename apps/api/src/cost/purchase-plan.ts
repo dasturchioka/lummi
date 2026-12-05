@@ -60,8 +60,13 @@ export function planPurchase(
   withoutOilPrice: PurchasePlan['withoutOilPrice'] = [],
 ): PurchasePlan {
   const { liquid: l, order: o } = s;
-  /** Ml of perfume one kg of oil makes, the filling loss taken off. */
-  const perfumeMlPerKgOfOil = l.oilPercent > 0 ? (1000 / (l.oilPercent / 100)) * l.oilDensity : 0;
+  /**
+   * Ml of perfume one kg of oil makes (ADR 0046): the oil is `oilPercent` of the perfume by weight,
+   * so 1 kg of it makes 1 000 / 0.30 g of perfume, and a ml weighs the default density. The filling
+   * loss is taken off below.
+   */
+  const perfumeGramsPerKgOfOil = l.oilPercent > 0 ? 1000 / (l.oilPercent / 100) : 0;
+  const perfumeMlPerKgOfOil = l.defaultDensity > 0 ? perfumeGramsPerKgOfOil / l.defaultDensity : 0;
   const perfumeMlPerKg = perfumeMlPerKgOfOil * (1 - l.fillingLossPercent / 100);
   const shareSum = p.shares[10] + p.shares[30] + p.shares[50] || 1;
   const n = fragrances.length;
@@ -84,9 +89,14 @@ export function planPurchase(
     const oilCost = landedOilPrice(f.oilPrice, l) * 1000 * f.oilKg;
     oilInvestment += oilCost;
     perfumeMl += perfumeMlPerKg * f.oilKg;
-    // ethanol is bought for the perfume's whole volume, before the filling loss
+    // ethanol is bought for the perfume's whole volume, before the filling loss: its share by
+    // weight, in ml at the ethanol's density, at the price per litre
     ethanolInvestment +=
-      (perfumeMlPerKgOfOil * f.oilKg * (l.ethanolPercent / 100) * l.ethanolPerLitre) / 1000;
+      l.ethanolDensity > 0
+        ? (((perfumeGramsPerKgOfOil * f.oilKg * (l.ethanolPercent / 100)) / l.ethanolDensity) *
+            l.ethanolPerLitre) /
+          1000
+        : 0;
     const fillable = Math.max(0, perfumeMlPerKg * f.oilKg - giftPerFragranceMl);
     let rowBottles = 0;
     let rowRevenue = 0;

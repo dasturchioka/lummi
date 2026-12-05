@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { orderCostSnapshot } from '../src/cost/freeze-order-costs';
 import { costSnapshot, lineUnitCost, saleProfit } from '../src/cost/order-costs';
-import { defaultCostSettings, type CostSettings } from '../src/cost/unit-cost';
+import { type CostSettings } from '../src/cost/unit-cost';
+import { calculatorP0 } from './harness/calculator';
 
 /**
  * Seam 2 (ADR 0028): an order's costs and profit (#77), the customer's calculator's `orderCosts`.
@@ -10,7 +11,7 @@ import { defaultCostSettings, type CostSettings } from '../src/cost/unit-cost';
  * so'm here, as an order freezes them (the unit cost's total, ADR 0040).
  */
 
-const P0 = defaultCostSettings();
+const P0 = calculatorP0();
 const OTHER: CostSettings = {
   ...P0,
   order: {
@@ -136,7 +137,7 @@ describe("an order's costs (the cost model's `orderCosts`, with the order's own 
 });
 
 describe("a line's unit cost (the order's goods)", () => {
-  const s = defaultCostSettings();
+  const s = calculatorP0();
   const oil = new Map([
     [1, 3950],
     [2, 2150],
@@ -175,7 +176,7 @@ describe("a line's unit cost (the order's goods)", () => {
 });
 
 describe("a first order's gift sample in the cost snapshot (#79, ADR 0042)", () => {
-  const s = defaultCostSettings();
+  const s = calculatorP0();
   const oil = new Map([
     [1, { name: 'Guidance', oilPrice: 3950 }],
     [2, { name: 'Tygar', oilPrice: null }],
@@ -234,7 +235,7 @@ describe("a first order's gift sample in the cost snapshot (#79, ADR 0042)", () 
 });
 
 describe("a sale's cost snapshot (the one builder of an order's and an Uzum sale's, #80)", () => {
-  const s = defaultCostSettings();
+  const s = calculatorP0();
   const oil = new Map([
     [1, { name: 'A', oilPrice: 3950 }],
     [2, { name: 'B', oilPrice: 2150 }],

@@ -139,7 +139,7 @@ export class StockAdminService {
       shown: { default: shownDefault, max: shownMax, own },
       lowThreshold,
       lowConcentrateMl: ctx.lowConcentrateMl,
-      lowOilMl: ctx.lowOilMl,
+      lowOilGrams: ctx.lowOilGrams,
       fragrances: page,
       sets,
       total: matching.length,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SalesChannel } from '@lummi/contracts';
 import { costSale, type SaleContext, type SaleLine } from '../src/profitability/cost-sale';
-import { bottleCost, defaultCostSettings, giftSampleCost, setCost } from '../src/cost/unit-cost';
+import { bottleCost, giftSampleCost, setCost } from '../src/cost/unit-cost';
+import { calculatorP0 } from './harness/calculator';
 import type { PricingSettings } from '../src/pricing/quote';
 
 /**
@@ -10,7 +11,7 @@ import type { PricingSettings } from '../src/pricing/quote';
  * (`single(scent, volume, channel, gift, coupon)`, and its set), rounded to whole so'm as it shows
  * it, for the made-up oil prices below; the prices and delivery are the calculator's `P0`.
  */
-const S = defaultCostSettings();
+const S = calculatorP0();
 /** Made-up oil prices, so'm per gram before the supplier discount (A, B, C: the unit table's). */
 const OIL = { A: 3950, B: 2150, C: 9150, D: 2650, E: 2750 } as const;
 type Scent = keyof typeof OIL;
