@@ -386,6 +386,16 @@ describe('filters and search', () => {
     expect(zero.map((r) => r.fragranceId)).toEqual([fb]);
   });
 
+  it('«Пересчитайте» lists only the fragrances still to weigh, never a set (the weighing day)', async () => {
+    const { fa, fb } = await arrange();
+    await t.db.update(fragrances).set({ needsWeighing: false });
+    await t.db.update(fragrances).set({ needsWeighing: true }).where(eq(fragrances.id, fb));
+    const res = await list(manager, { filter: 'needsWeighing' });
+    expect(res.fragrances.map((r) => r.fragranceId)).toEqual([fb]);
+    expect(res.fragrances.map((r) => r.fragranceId)).not.toContain(fa);
+    expect(res.sets).toEqual([]);
+  });
+
   it('«Мало масла» reads the oil: none and low, a fragrance with plenty left out', async () => {
     const { fa } = await arrange();
     const oilLow = await list(manager, { filter: 'oilLow' });

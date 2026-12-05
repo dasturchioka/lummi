@@ -40,9 +40,10 @@ export const stockQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   /**
    * `low`: concentrate (or a set's boxes) at or under its threshold, none included; `zero`: none;
-   * `oilLow`: fragrances whose oil is running low or gone (the Discovery sets never match).
+   * `oilLow`: fragrances whose oil is running low or gone (the Discovery sets never match);
+   * `needsWeighing`: fragrances whose count still waits to be weighed (the sets never match).
    */
-  filter: z.enum(['low', 'zero', 'oilLow']).optional(),
+  filter: z.enum(['low', 'zero', 'oilLow', 'needsWeighing']).optional(),
   /** Fragrances hidden from the catalog; the Discovery sets count as visible. */
   visibility: z.enum(['visible', 'hidden']).optional(),
   page: z.coerce.number().int().min(1).default(1),

@@ -87,10 +87,11 @@ export async function stockRows(
  * boxes; «Мало масла» the oil (a set has none).
  */
 export function matchesStockQuery(
-  r: { level: StockLevel; hidden?: boolean; oilLevel?: StockLevel },
+  r: { level: StockLevel; hidden?: boolean; oilLevel?: StockLevel; needsWeighing?: boolean },
   query: Pick<StockQuery, 'filter' | 'visibility'>,
 ): boolean {
   if (query.filter === 'oilLow' && (r.oilLevel === undefined || r.oilLevel === 'ok')) return false;
+  if (query.filter === 'needsWeighing' && !r.needsWeighing) return false;
   if (query.filter === 'zero' && r.level !== 'zero') return false;
   if (query.filter === 'low' && r.level === 'ok') return false;
   if (query.visibility === 'hidden' && !r.hidden) return false;

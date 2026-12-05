@@ -85,6 +85,7 @@ export function StockView({
               <option value="low">{s.showLow}</option>
               <option value="zero">{s.showZero}</option>
               <option value="oilLow">{s.showOilLow}</option>
+              <option value="needsWeighing">{s.showNeedsWeighing}</option>
             </Select>
           </Field>
           <Field id="f-visibility" label={s.fragrances}>
