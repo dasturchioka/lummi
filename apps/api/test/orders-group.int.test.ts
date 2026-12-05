@@ -31,7 +31,7 @@ import { WorkerRuntime } from '../src/worker/runtime';
 import { plainText, type SentMessage } from './fakes';
 import { payWithCredit, uniqueReceiptImage } from './harness/payments';
 import type { TestUser } from './harness/sign-init-data';
-import { concentrateUl, FILL_UL, type FillMl } from './harness/stock';
+import { concentrateMg, FILL_MG, type FillMl } from './harness/stock';
 import { giftSampleOff } from './harness/gift-sample';
 import { createTestApp, TEST_BOT_TOKEN, TEST_MINIAPP_URL, type TestApp } from './harness/test-app';
 
@@ -340,7 +340,7 @@ async function availableOf(orderId: number) {
  */
 async function onHandOf(orderId: number) {
   const [line] = await t.db.select().from(orderLines).where(eq(orderLines.orderId, orderId));
-  return Math.floor((await concentrateUl(t, line!.fragranceId!)) / FILL_UL[line!.ml as FillMl]);
+  return Math.floor((await concentrateMg(t, line!.fragranceId!)) / FILL_MG[line!.ml as FillMl]);
 }
 
 describe('the card in «Заказы» (spec Changes 2026-11-07)', () => {

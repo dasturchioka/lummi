@@ -94,6 +94,8 @@ export const fragranceInputSchema = z
      */
     concentrateMl: concentrateMlSchema.optional(),
     loadedConcentrateMl: concentrateMlSchema.nullable().optional(),
+    /** The same check on the milligrams the form loaded (`concentrateMg`); wins over `loadedConcentrateMl`. */
+    loadedConcentrateMg: z.number().int().min(0).nullable().optional(),
   })
   .superRefine((v, ctx) => {
     const mls = v.volumes.map((x) => x.ml);
@@ -174,6 +176,9 @@ export const fragranceAdminSchema = z.object({
     concentrateMl: z.number(),
     reservedMl: z.number(),
     belowReserve: z.boolean(),
+    /** The concentrate in whole mg and the density that turns it into ml (ADR 0046). */
+    concentrateMg: z.number().int(),
+    densityMgPerMl: z.number().int(),
   }),
 });
 export type FragranceAdmin = z.infer<typeof fragranceAdminSchema>;

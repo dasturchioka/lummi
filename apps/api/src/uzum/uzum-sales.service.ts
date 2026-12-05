@@ -40,7 +40,14 @@ import { listDiscoverySets, loadDiscovery, withState, type DiscoveryState } from
 import { isOwner } from '../staff/staff.guard';
 import { DB, EDGES } from '../tokens';
 import { retryOrTryAgain, uniqueViolation } from '../util/transient';
-import { applyStock, linksOf, lockStock, type LockedStock } from '../warehouse/stock-changes';
+import {
+  applyStock,
+  linksOf,
+  lockStock,
+  recordedFills,
+  type LockedStock,
+} from '../warehouse/stock-changes';
+import type { FillSpec } from '../cost/grams';
 
 export type UzumFailure =
   | { ok: false; reason: 'not_found' | 'voided' | 'duplicate_order' | 'try_again' }
@@ -175,13 +182,27 @@ export class UzumSalesService {
           .where(eq(uzumSales.id, id))
           .returning();
         const actorRef = { type: 'staff' as const, id: actor.id };
-        await moveShelves(tx, locked, lines, +1, now, {
-          kind: 'uzum_sale_voided',
-          actor: actorRef,
-          uzumSaleId: id,
-          reason,
-          details: { uzumOrder: sale.uzumOrder },
-        });
+        // a void puts back the mg the sale took, at the density it recorded (ADR 0046)
+        const fillAs = await recordedFills(
+          tx,
+          { uzumSaleId: id },
+          lines.flatMap((l) => (l.fragranceId === null ? [] : [l.fragranceId])),
+        );
+        await moveShelves(
+          tx,
+          locked,
+          lines,
+          +1,
+          now,
+          {
+            kind: 'uzum_sale_voided',
+            actor: actorRef,
+            uzumSaleId: id,
+            reason,
+            details: { uzumOrder: sale.uzumOrder },
+          },
+          fillAs,
+        );
         await this.audit.record(tx, {
           actor: actorRef,
           action: 'uzum.sale_voided',
@@ -444,7 +465,7 @@ export function shortLines(
     }
     const v = volumes.get(key);
     if (!v) continue;
-    const fill = stock.fill(v.ml);
+    const fill = stock.fill(v.fragranceId, v.ml);
     const has = free.get(v.fragranceId) ?? stock.free(v.fragranceId);
     const left = bottlesOf(has, fill);
     if (want > left)
@@ -492,6 +513,7 @@ async function moveShelves(
   sign: 1 | -1,
   now: Date,
   move: Parameters<typeof applyStock>[2]['move'],
+  fillAs?: ReadonlyMap<number, FillSpec>,
 ) {
   const bySet = new Map<string, number>();
   for (const l of lines)
@@ -507,6 +529,7 @@ async function moveShelves(
     sign,
     sets: [...bySet].map(([key, qty]) => ({ key, change: sign * qty })),
     move,
+    fillAs,
     now,
   });
 }

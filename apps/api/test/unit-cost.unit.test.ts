@@ -466,7 +466,7 @@ describe("the registry defaults are the calculator's P0", () => {
         oilDiscountPercent: 9,
         ethanolPerLitre: 150_000,
         oilDensity: 1,
-        ethanolDensity: 0.789,
+        ethanolDensity: 0.807,
         fixativePerMl: 0,
         fillingLossPercent: 3,
         oilImportPercent: 3,

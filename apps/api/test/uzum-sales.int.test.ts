@@ -20,7 +20,7 @@ import { readLiquidStock } from '../src/catalog/catalog.service';
 import { fulfilTo, orderRow, pay, placeOrder, tashkent } from './harness/fulfilment';
 import { orderBody, samarkandPoint, shopper, slugs, untilWaitingOnLocks } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
-import { concentrateUl, consumable, FILL_UL, setConsumable, stockBottles } from './harness/stock';
+import { concentrateMg, consumable, FILL_MG, setConsumable, stockBottles } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 /** The two first sets' keys by vial ml (ADR 0044). */
@@ -113,7 +113,7 @@ async function page(id: number): Promise<WarehouseFragrance> {
   return res.body;
 }
 /** A fragrance's ready concentrate, in 10 ml fills (206 ml = 20). */
-const tens = async (fragranceId: number) => (await concentrateUl(t, fragranceId)) / FILL_UL[10];
+const tens = async (fragranceId: number) => (await concentrateMg(t, fragranceId)) / FILL_MG[10];
 const items = async (use: 'flacon' | 'box', ml: number) => (await consumable(t, use, ml)).onHand;
 const setOnHand = async (vialMl: number) =>
   (
@@ -386,7 +386,7 @@ describe('recording an Uzum sale', () => {
       }),
     );
     expect(two.units).toBe(3);
-    expect(await concentrateUl(t, A.id)).toBe(0);
+    expect(await concentrateMg(t, A.id)).toBe(0);
     expect([await items('flacon', 30), await items('flacon', 10)]).toEqual([99, 98]);
   });
 
@@ -434,8 +434,8 @@ describe('voiding an Uzum sale', () => {
     const s = await recorded(
       sale({ lines: [{ kind: 'volume', volumeId: A.vol[30]!, qty: 3, price: 189_000 }] }),
     );
-    // 206 − 3 × 30.9 = 113.3 ml
-    expect(await concentrateUl(t, A.id)).toBe(113_300);
+    // twenty 10 ml fills − 3 × a 30 ml fill
+    expect(await concentrateMg(t, A.id)).toBe(20 * FILL_MG[10] - 3 * FILL_MG[30]);
     expect(await items('box', 30)).toBe(97);
 
     const res = await voidSale(s.id, 'Возврат на Uzum');
@@ -449,7 +449,7 @@ describe('voiding an Uzum sale', () => {
     expect([await items('flacon', 30), await items('box', 30)]).toEqual([100, 100]);
     expect((await page(A.id)).history[0]).toMatchObject({
       kind: 'uzum_sale_voided',
-      concentrateMl: 92.7,
+      concentrateMl: 92.701,
       bottles: [{ ml: 30, change: 3 }],
       reason: 'Возврат на Uzum',
       uzumOrder: 'UZ-1001',
@@ -510,9 +510,9 @@ describe('an Uzum sale and a Mini App order at once', () => {
 
   /** Nothing overdrawn: the concentrate covers what open orders reserve, to the microlitre. */
   async function expectNoOverdraw(left: number) {
-    const reserved = (await readLiquidStock(t.db, [A.id])).of(A.id).reservedUl;
+    const reserved = (await readLiquidStock(t.db, [A.id])).of(A.id).reservedMg;
     expect(await tens(A.id)).toBe(left);
-    expect(left * FILL_UL[10] - reserved).toBe(0);
+    expect(left * FILL_MG[10] - reserved).toBe(0);
   }
 
   it('refuses the sale when the order took the last bottle first', async () => {

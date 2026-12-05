@@ -102,6 +102,15 @@ export const UL_PER_ML = 1000;
 /** Ml as the API and the panel speak it, from whole µl, and back (rounded to the µl). */
 export const mlFromUl = (ul: number) => ul / UL_PER_ML;
 export const ulFromMl = (ml: number) => Math.round(ml * UL_PER_ML);
+/**
+ * Ml from whole mg of finished perfume and its density, mg per ml (ADR 0046), and back (half up).
+ * The panel and the API speak ml; the shop keeps grams.
+ */
+export const mlFromMg = (mg: number, densityMgPerMl: number) =>
+  densityMgPerMl > 0 ? mg / densityMgPerMl : 0;
+export const mgFromMl = (ml: number, densityMgPerMl: number) => Math.round(ml * densityMgPerMl);
+/** Where a fragrance's density came from: the table's estimate, or measured by staff. */
+export const DENSITY_SOURCES = ['estimate', 'measured'] as const;
 /** Grams and ml go out to three decimals: a milligram, a microlitre. */
 export const round3 = (x: number) => Math.round(x * 1000) / 1000;
 
@@ -165,6 +174,8 @@ export const concentrateCountBodySchema = z.object({
   ml: concentrateMlSchema,
   /** The ml the editor was looking at: when the stored count moved, 409 `changed` with it. */
   expectedMl: z.number().min(0).optional(),
+  /** The same check on the milligrams the editor was shown (`concentrateMg`); wins over `expectedMl`. */
+  expectedMg: z.number().int().min(0).optional(),
   reason: stockReasonSchema,
 });
 export type ConcentrateCountBody = z.infer<typeof concentrateCountBodySchema>;
@@ -202,8 +213,15 @@ export const volumeBottlesSchema = z.object({
 export const fragranceStockSchema = z.object({
   fragranceId: z.number().int(),
   concentrateMl: z.number(),
-  /** The same concentrate in grams: its oil and ethanol by the liquid settings and their densities. */
+  /** The same concentrate in grams (ADR 0046: the truth; `concentrateMg ÷ 1000`). */
   concentrateGrams: z.number(),
+  /** The concentrate in whole milligrams: what the shop keeps; ml are `mg ÷ density`. */
+  concentrateMg: z.number().int(),
+  /** This fragrance's finished density, mg per ml (852 = 0.852 g/ml), and where it came from. */
+  densityMgPerMl: z.number().int(),
+  densitySource: z.enum(DENSITY_SOURCES),
+  /** The count predates the gram ledger: weigh it («Пересчитайте»); cleared by a saved count. */
+  needsWeighing: z.boolean(),
   /** Held by orders not yet handed to BTS: their bottles' fills. */
   reservedMl: z.number(),
   /** Concentrate less the reserve, never below zero. */
@@ -251,6 +269,8 @@ export const stockMoveSchema = z.object({
   oilGrams: z.number(),
   /** The ready concentrate's change. */
   concentrateMl: z.number(),
+  /** The same change in whole milligrams (ADR 0046: the truth); grams are `mg ÷ 1000`. */
+  concentrateMg: z.number().int(),
   /** Bottles filled, handed over or returned (before ADR 0043: bottles on hand), by ml. */
   bottles: z.array(z.object({ ml: z.number().int(), change: z.number().int() })),
   consumables: z.array(consumableChangeSchema),
@@ -261,6 +281,7 @@ export const stockMoveSchema = z.object({
   short: z
     .object({
       concentrateMl: z.number().optional(),
+      concentrateMg: z.number().int().optional(),
       consumables: z.array(consumableChangeSchema).optional(),
     })
     .nullable(),

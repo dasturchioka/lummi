@@ -76,14 +76,16 @@ describe('the low-oil warning', () => {
 
 describe('the low-concentrate warning', () => {
   it('says none while it can not fill the smallest bottle, low at or under the setting, else ok', () => {
-    // the smallest bottle sold is 10 ml: 10 300 µl at the default loss
-    expect(concentrateLevel(0, 10_300, 300)).toBe('zero');
-    expect(concentrateLevel(10_299, 10_300, 300)).toBe('zero');
-    expect(concentrateLevel(10_300, 10_300, 300)).toBe('low');
-    expect(concentrateLevel(300_000, 10_300, 300)).toBe('low');
-    expect(concentrateLevel(300_001, 10_300, 300)).toBe('ok');
+    // the smallest bottle sold is 10 ml: 8 786 mg at density 853 and the default loss
+    const fill = 8_786;
+    const ml = (mg: number) => mg / 853;
+    expect(concentrateLevel(0, fill, ml(0), 300)).toBe('zero');
+    expect(concentrateLevel(8_785, fill, ml(8_785), 300)).toBe('zero');
+    expect(concentrateLevel(8_786, fill, ml(8_786), 300)).toBe('low');
+    expect(concentrateLevel(255_900, fill, 300, 300)).toBe('low');
+    expect(concentrateLevel(256_000, fill, 300.1, 300)).toBe('ok');
     // a threshold of 0 warns only when a bottle can't be filled
-    expect(concentrateLevel(10_300, 10_300, 0)).toBe('ok');
+    expect(concentrateLevel(8_786, fill, ml(8_786), 0)).toBe('ok');
   });
 });
 

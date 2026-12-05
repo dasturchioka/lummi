@@ -25,7 +25,7 @@ import { ReceiptsService } from '../src/receipts/receipts.service';
 import { payWithCredit } from './harness/payments';
 import type { TestUser } from './harness/sign-init-data';
 import { giftSampleOff } from './harness/gift-sample';
-import { concentrateUl, FILL_UL, stockBottles, type FillMl } from './harness/stock';
+import { concentrateMg, FILL_MG, stockBottles, type FillMl } from './harness/stock';
 import { createTestApp, TEST_BOT_TOKEN, type StaffSession, type TestApp } from './harness/test-app';
 
 /**
@@ -103,7 +103,7 @@ async function createGift(over: Partial<PromoCodeInput> = {}) {
 const setOnHand = (slug: string, ml: FillMl, bottles: number) => stockBottles(t, slug, ml, bottles);
 /** Bottles of `ml` the fragrance's concentrate fills, reserve aside: the shelf's count of them. */
 const onHandOf = async (slug: string, ml: FillMl) =>
-  Math.floor((await concentrateUl(t, slug)) / FILL_UL[ml]);
+  Math.floor((await concentrateMg(t, slug)) / FILL_MG[ml]);
 
 async function shopper(user: TestUser = ali, phone = '998901234567') {
   const { client } = await t.signIn(user);

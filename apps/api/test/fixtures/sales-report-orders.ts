@@ -27,7 +27,7 @@ import {
 } from '../harness/fulfilment';
 import { giftSampleOff } from '../harness/gift-sample';
 import { shopper, slugs } from '../harness/orders';
-import { FILL_UL, setConcentrateUl } from '../harness/stock';
+import { FILL_MG, setConcentrateMg } from '../harness/stock';
 import type { TestUser } from '../harness/sign-init-data';
 import type { TestApp } from '../harness/test-app';
 
@@ -973,7 +973,7 @@ async function setUpShop(t: TestApp): Promise<FixtureCatalog> {
       catalog.volumeId[`${letter}${ml}`] = v!.id;
     }
     // twenty bottles of each volume in ready concentrate (ADR 0043), as the shelf held before
-    await setConcentrateUl(t, f!.id, 20 * (FILL_UL[10] + FILL_UL[30] + FILL_UL[50]));
+    await setConcentrateMg(t, f!.id, 20 * (FILL_MG[10] + FILL_MG[30] + FILL_MG[50]));
   }
   // the hand calculation above has no gift samples: the seed's concentrate would give one
   await giftSampleOff(t);

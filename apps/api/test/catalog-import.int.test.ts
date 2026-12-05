@@ -32,7 +32,12 @@ beforeEach(async () => {
   manager = await t.managerSession();
 });
 
-const call = (path: string, as: StaffSession, body?: Buffer | string, method = body ? 'POST' : 'GET') =>
+const call = (
+  path: string,
+  as: StaffSession,
+  body?: Buffer | string,
+  method = body ? 'POST' : 'GET',
+) =>
   fetch(`${t.baseUrl}/admin/catalog/${path}`, {
     method,
     headers: { cookie: as.cookie, ...(body ? { 'content-type': XLSX } : {}) },
@@ -49,7 +54,10 @@ const apply = (file: Buffer, token: string, as = owner) =>
 /** Opens an export, lets the test edit it, writes it back. */
 async function edit(
   bytes: Buffer,
-  fn: (sheets: { fragrances: ExcelJS.Worksheet; volumes: ExcelJS.Worksheet }, wb: ExcelJS.Workbook) => void,
+  fn: (
+    sheets: { fragrances: ExcelJS.Worksheet; volumes: ExcelJS.Worksheet },
+    wb: ExcelJS.Workbook,
+  ) => void,
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
@@ -75,7 +83,7 @@ function lastData(ws: ExcelJS.Worksheet): number {
 /** Every volume's price and every fragrance's ready concentrate (ADR 0043): what an import may write. */
 const volState = async () => [
   ...(await t.db.select().from(volumes)).map((v) => [v.id, v.price]).sort(),
-  ...(await t.db.select().from(fragrances)).map((f) => ['f', f.id, f.concentrateUl]).sort(),
+  ...(await t.db.select().from(fragrances)).map((f) => ['f', f.id, f.concentrateMg]).sort(),
 ];
 const CONCENTRATE = 'Концентрат, мл';
 
@@ -117,7 +125,12 @@ describe('dry run', () => {
     expect(report.errors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ sheet: 'volumes', row: 3, column: 'Цена, сум' }),
-        expect.objectContaining({ sheet: 'fragrances', row: 4, column: CONCENTRATE, code: 'bad_number' }),
+        expect.objectContaining({
+          sheet: 'fragrances',
+          row: 4,
+          column: CONCENTRATE,
+          code: 'bad_number',
+        }),
       ]),
     );
   });
@@ -134,10 +147,10 @@ describe('dry run', () => {
         row: 2,
         code: first!.code,
         name: first!.name,
-        concentrateMl: first!.concentrateUl / 1000,
+        concentrateMl: Math.round((first!.concentrateMg / 853) * 1000) / 1000,
         newConcentrateMl: 7.5,
         reservedMl: 0,
-        availableMl: 7.5,
+        availableMl: 7.501,
         negative: false,
       },
     ]);
@@ -156,7 +169,12 @@ describe('dry run', () => {
       f.getRow(3).getCell(colOf(f, CONCENTRATE)).value = '12.3456';
     });
     expect((await dryRun(fine)).report.errors).toEqual([
-      expect.objectContaining({ sheet: 'fragrances', row: 3, column: CONCENTRATE, code: 'bad_number' }),
+      expect.objectContaining({
+        sheet: 'fragrances',
+        row: 3,
+        column: CONCENTRATE,
+        code: 'bad_number',
+      }),
     ]);
   });
 
@@ -198,7 +216,12 @@ describe('what the dry run says it will change', () => {
     const { report } = await dryRun(file);
     expect(report.errors).toEqual([]);
     const kinds = report.changes.map((c) => c.group);
-    expect(kinds).toEqual([...kinds].sort((a, b) => ['price', 'stock', 'content'].indexOf(a) - ['price', 'stock', 'content'].indexOf(b)));
+    expect(kinds).toEqual(
+      [...kinds].sort(
+        (a, b) =>
+          ['price', 'stock', 'content'].indexOf(a) - ['price', 'stock', 'content'].indexOf(b),
+      ),
+    );
     const price = report.changes.find((c) => c.fields.some((f) => f.field === 'price'))!;
     expect(price).toMatchObject({ kind: 'changed', group: 'price', ml: v2!.ml });
     expect(price.name).toBeTruthy();
@@ -214,7 +237,11 @@ describe('what the dry run says it will change', () => {
     const stock = report.changes.find((c) => c.group === 'stock')!;
     expect(stock).toMatchObject({ kind: 'changed', row: 2, ml: null, name: first!.name });
     expect(stock.fields).toEqual([
-      { field: 'concentrateMl', before: first!.concentrateUl / 1000, after: 9 },
+      {
+        field: 'concentrateMl',
+        before: Math.round((first!.concentrateMg / 853) * 1000) / 1000,
+        after: 9,
+      },
     ]);
     const content = report.changes.find((c) => c.group === 'content')!;
     expect(content.fields).toEqual([
@@ -244,7 +271,10 @@ describe('what the dry run says it will change', () => {
     ]);
     const news = report.changes.filter((c) => c.kind === 'new');
     expect(news.map((c) => [c.group, c.name, c.ml])).toEqual(
-      expect.arrayContaining([['price', 'Nuit Neuf', 30], ['content', 'Nuit Neuf', null]]),
+      expect.arrayContaining([
+        ['price', 'Nuit Neuf', 30],
+        ['content', 'Nuit Neuf', null],
+      ]),
     );
     expect(news.find((c) => c.ml === 30)!.fields).toEqual(
       expect.arrayContaining([{ field: 'price', before: null, after: 150_000 }]),
@@ -256,7 +286,12 @@ describe('round trip', () => {
   it('an export re-imports as zero changes', async () => {
     const { report } = await dryRun(await exportBytes());
     expect(report.errors).toEqual([]);
-    expect(report.counts.fragrances).toMatchObject({ new: 0, changed: 0, unchanged: 6, notInFile: 0 });
+    expect(report.counts.fragrances).toMatchObject({
+      new: 0,
+      changed: 0,
+      unchanged: 6,
+      notInFile: 0,
+    });
     expect(report.counts.volumes).toMatchObject({ new: 0, changed: 0, unchanged: 18 });
     expect(report.counts.families).toMatchObject({ new: 0, changed: 0 });
     expect(report.counts.notes).toMatchObject({ new: 0, changed: 0 });
@@ -298,7 +333,12 @@ describe('notes', () => {
       f.getRow(2).getCell(colOf(f, 'Ноты сердца')).value = `${name}, ${name}`;
     });
     expect((await dryRun(bad)).report.errors).toEqual([
-      expect.objectContaining({ sheet: 'fragrances', row: 2, column: 'Ноты сердца', code: 'duplicate_note' }),
+      expect.objectContaining({
+        sheet: 'fragrances',
+        row: 2,
+        column: 'Ноты сердца',
+        code: 'duplicate_note',
+      }),
     ]);
   });
 });
@@ -312,8 +352,18 @@ describe('cells that cannot be trusted', () => {
     const { report } = await dryRun(file);
     expect(report.errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ sheet: 'volumes', row: 2, column: 'Цена, сум', code: 'formula_cell' }),
-        expect.objectContaining({ sheet: 'fragrances', row: 3, column: CONCENTRATE, code: 'error_cell' }),
+        expect.objectContaining({
+          sheet: 'volumes',
+          row: 2,
+          column: 'Цена, сум',
+          code: 'formula_cell',
+        }),
+        expect.objectContaining({
+          sheet: 'fragrances',
+          row: 3,
+          column: CONCENTRATE,
+          code: 'error_cell',
+        }),
       ]),
     );
     expect(report.token).toBeNull();
@@ -338,13 +388,17 @@ describe('yes / no cells', () => {
     });
     const a = await dryRun(hide);
     expect((await apply(hide, a.report.token!)).status).toBe(201);
-    expect((await t.db.select().from(fragrances).where(eq(fragrances.id, f0!.id)))[0]!.hidden).toBe(true);
+    expect((await t.db.select().from(fragrances).where(eq(fragrances.id, f0!.id)))[0]!.hidden).toBe(
+      true,
+    );
     const show = await edit(await exportBytes(), ({ fragrances: f }) => {
       f.getRow(2).getCell(colOf(f, 'Скрыт')).value = "yo'q";
     });
     const b = await dryRun(show);
     expect((await apply(show, b.report.token!)).status).toBe(201);
-    expect((await t.db.select().from(fragrances).where(eq(fragrances.id, f0!.id)))[0]!.hidden).toBe(false);
+    expect((await t.db.select().from(fragrances).where(eq(fragrances.id, f0!.id)))[0]!.hidden).toBe(
+      false,
+    );
   });
 });
 
@@ -353,7 +407,8 @@ describe('Uzbek text', () => {
     const raw = "O'zbek g'oya o‘ylar";
     const file = await edit(await exportBytes(), ({ fragrances: f }, wb) => {
       const row = f.getRow(2);
-      for (const h of ['Описание UZ', 'Когда носить UZ', 'Стойкость UZ']) row.getCell(colOf(f, h)).value = raw;
+      for (const h of ['Описание UZ', 'Когда носить UZ', 'Стойкость UZ'])
+        row.getCell(colOf(f, h)).value = raw;
       row.getCell(colOf(f, 'Ключевые ноты UZ')).value = "O'rik · g'ulob · to'q";
       row.getCell(colOf(f, 'Псевдонимы')).value = "o'rik";
       const d = wb.getWorksheet('Справочник')!;
@@ -368,7 +423,9 @@ describe('Uzbek text', () => {
     expect(f0!.longevityUz).toBe(normalizeUzbek(raw));
     expect(f0!.keyNotesUz).toEqual(["O'rik", "g'ulob", "to'q"].map(normalizeUzbek));
     expect(f0!.aliases).toContain(normalizeUzbek("o'rik"));
-    expect((await t.db.select().from(notes)).some((n) => n.nameUz === normalizeUzbek("yo'q nota"))).toBe(true);
+    expect(
+      (await t.db.select().from(notes)).some((n) => n.nameUz === normalizeUzbek("yo'q nota")),
+    ).toBe(true);
   });
 });
 
@@ -384,7 +441,9 @@ describe('limits', () => {
     const bomb = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
     expect(bomb.length).toBeLessThan(100_000);
     const { report } = await dryRun(bomb);
-    expect(report.errors).toEqual([expect.objectContaining({ sheet: 'file', code: 'too_unpacked' })]);
+    expect(report.errors).toEqual([
+      expect.objectContaining({ sheet: 'file', code: 'too_unpacked' }),
+    ]);
   });
 
   it('rejects a file with more rows than the setting allows', async () => {
@@ -425,7 +484,10 @@ describe('apply', () => {
     expect(((await res.json()) as ImportApplied).counts.volumes.changed).toBe(1);
     expect(await t.db.select().from(fragrances)).toHaveLength(6);
     expect((await volState()).some((r) => r[1] === 123_000)).toBe(true);
-    const log = await t.db.select().from(auditLog).where(eq(auditLog.action, 'catalog.import_applied'));
+    const log = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'catalog.import_applied'));
     expect(log).toHaveLength(1);
     expect(log[0]!.actorType).toBe('staff');
   });
@@ -438,12 +500,12 @@ describe('apply', () => {
     const { report } = await dryRun(file);
     expect((await apply(file, report.token!)).status).toBe(201);
     const [after] = await t.db.select().from(fragrances).where(eq(fragrances.id, first!.id));
-    expect(after!.concentrateUl).toBe(123_400);
+    expect(after!.concentrateMg).toBe(Math.round(123.4 * 853));
     const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, first!.id));
     expect(moves).toEqual([
       expect.objectContaining({
         kind: 'correction',
-        concentrateUl: 123_400 - first!.concentrateUl,
+        concentrateMg: Math.round(123.4 * 853) - first!.concentrateMg,
         details: { source: 'import' },
         actorType: 'staff',
       }),
@@ -451,7 +513,7 @@ describe('apply', () => {
     // the seed over a loaded catalog keeps the owner's count
     await seedCatalog(t.db, { materialsDir, limit: 6 });
     const [again] = await t.db.select().from(fragrances).where(eq(fragrances.id, first!.id));
-    expect(again!.concentrateUl).toBe(123_400);
+    expect(again!.concentrateMg).toBe(Math.round(123.4 * 853));
   });
 
   it('is all or nothing: a file with one good and one bad row changes nothing', async () => {
@@ -473,7 +535,12 @@ describe('apply', () => {
     });
     const { report } = await dryRun(file);
     // another admin edit lands in between
-    const [other] = await t.db.select().from(volumes).orderBy(volumes.id).limit(1 as number).offset(5);
+    const [other] = await t.db
+      .select()
+      .from(volumes)
+      .orderBy(volumes.id)
+      .limit(1 as number)
+      .offset(5);
     await t.db.update(volumes).set({ price: 55_555 }).where(eq(volumes.id, other!.id));
     const after = await volState();
     const res = await apply(file, report.token!);
@@ -541,7 +608,9 @@ describe('apply, under pressure', () => {
     }
     expect(await volState()).toEqual(before);
     expect(await t.db.select().from(fragrances)).toEqual(fragBefore);
-    expect(await t.db.select().from(auditLog).where(eq(auditLog.action, 'catalog.import_applied'))).toHaveLength(0);
+    expect(
+      await t.db.select().from(auditLog).where(eq(auditLog.action, 'catalog.import_applied')),
+    ).toHaveLength(0);
   });
 
   describe('with an open order holding stock', () => {
@@ -553,7 +622,11 @@ describe('apply, under pressure', () => {
       await importBtsPoints(t.db, snapshot);
       const [slug] = await slugs(t, 1);
       const [first] = await t.db.select().from(fragrances).orderBy(fragrances.id).limit(1);
-      const client = await shopper(t, { id: 51, first_name: 'Ali', language_code: 'ru' }, '998901234567');
+      const client = await shopper(
+        t,
+        { id: 51, first_name: 'Ali', language_code: 'ru' },
+        '998901234567',
+      );
       const slugOfFirst = first!.slug ?? slug!;
       const add = await client.cart.addLine({ body: { slug: slugOfFirst, ml: 10, qty } });
       if (add.status !== 200) throw new Error(`add ${add.status}`);
@@ -561,7 +634,9 @@ describe('apply, under pressure', () => {
       const region = point.regionId;
       const checkout = await client.checkout.get({ query: { regionId: region } });
       if (checkout.status !== 200) throw new Error(`checkout ${checkout.status}`);
-      const res = await client.orders.create({ body: orderBody(point.id, checkout.body.quote.total) });
+      const res = await client.orders.create({
+        body: orderBody(point.id, checkout.body.quote.total),
+      });
       if (res.status !== 201) throw new Error(`order ${res.status}`);
     }
 
@@ -575,8 +650,8 @@ describe('apply, under pressure', () => {
       // five 10 ml fills hold 51.5 ml
       expect(row).toMatchObject({
         newConcentrateMl: 30,
-        reservedMl: 51.5,
-        availableMl: -21.5,
+        reservedMl: 51.501,
+        availableMl: -21.501,
         negative: true,
       });
       expect(report.warnings).toEqual([
@@ -599,12 +674,15 @@ describe('apply, under pressure', () => {
       expect(body.warnings).toEqual([
         expect.objectContaining({
           code: 'below_reserve',
-          params: expect.objectContaining({ onHand: 60, reserved: 82.4 }),
+          params: expect.objectContaining({ onHand: 60, reserved: 82.401 }),
         }),
       ]);
       const [first] = await t.db.select().from(fragrances).orderBy(fragrances.code).limit(1);
-      expect(first!.concentrateUl).toBe(60_000);
-      const [log] = await t.db.select().from(auditLog).where(eq(auditLog.action, 'catalog.import_applied'));
+      expect(first!.concentrateMg).toBe(Math.round(60 * 853));
+      const [log] = await t.db
+        .select()
+        .from(auditLog)
+        .where(eq(auditLog.action, 'catalog.import_applied'));
       expect(JSON.stringify(log!.payload)).toContain('belowReserve');
     });
   });

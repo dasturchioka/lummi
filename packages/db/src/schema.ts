@@ -631,6 +631,20 @@ export const fragrances = pgTable(
      * stock move.
      */
     concentrateUl: bigint('concentrate_ul', { mode: 'number' }).notNull().default(0),
+    /**
+     * The ready concentrate in whole milligrams (ADR 0046): the truth; ml are only shown, as
+     * `mg ÷ density`. Release N writes `concentrate_ul` beside it (a rollback reads µl); N+1 drops it.
+     */
+    concentrateMg: bigint('concentrate_mg', { mode: 'number' }).notNull().default(0),
+    /** This fragrance's finished density, whole mg per ml (852 = 0.852 g/ml; ADR 0046). */
+    densityMgPerMl: integer('density_mg_per_ml').notNull().default(853),
+    /** `estimate` (the table's value) or `measured` (staff saved it). */
+    densitySource: text('density_source')
+      .$type<'estimate' | 'measured'>()
+      .notNull()
+      .default('estimate'),
+    /** The count predates the gram ledger: weigh it («Пересчитайте»); cleared by a saved count. */
+    needsWeighing: boolean('needs_weighing').notNull().default(false),
     isHit: boolean('is_hit').notNull().default(false),
     isNew: boolean('is_new').notNull().default(false),
     hidden: boolean('hidden').notNull().default(false),
@@ -652,6 +666,9 @@ export const fragrances = pgTable(
     check('fragrances_oil_price_check', sql`${t.oilPrice} is null or ${t.oilPrice} > 0`),
     check('fragrances_oil_mg_check', sql`${t.oilMg} >= 0`),
     check('fragrances_concentrate_ul_check', sql`${t.concentrateUl} >= 0`),
+    check('fragrances_concentrate_mg_check', sql`${t.concentrateMg} >= 0`),
+    check('fragrances_density_check', sql`${t.densityMgPerMl} between 700 and 1100`),
+    check('fragrances_density_source_check', sql`${t.densitySource} in ('estimate', 'measured')`),
   ],
 );
 
@@ -2254,6 +2271,8 @@ export const stockMoves = pgTable(
     kind: stockMoveKindEnum('kind').notNull(),
     oilMg: integer('oil_mg').notNull().default(0),
     concentrateUl: bigint('concentrate_ul', { mode: 'number' }).notNull().default(0),
+    /** The same change in milligrams (ADR 0046); both are written in release N. */
+    concentrateMg: bigint('concentrate_mg', { mode: 'number' }).notNull().default(0),
     bottles: jsonb('bottles').$type<Record<string, number>>().notNull().default({}),
     consumables: jsonb('consumables').$type<Record<string, number>>().notNull().default({}),
     oilReceiptId: bigint('oil_receipt_id', { mode: 'number' }).references(() => oilReceipts.id, {

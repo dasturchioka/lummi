@@ -4,7 +4,7 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { tashkent } from './harness/fulfilment';
 import { slugs } from './harness/orders';
-import { concentrateUl, FILL_UL, stockBottles } from './harness/stock';
+import { concentrateMg, FILL_MG, stockBottles } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 /**
@@ -80,7 +80,7 @@ async function file(rows: (string | number | null)[][], headers = HEADERS): Prom
   return Buffer.from(await wb.xlsx.writeBuffer());
 }
 /** A fragrance's ready concentrate in 10 ml fills. */
-const tens = async (fragranceId: number) => (await concentrateUl(t, fragranceId)) / FILL_UL[10];
+const tens = async (fragranceId: number) => (await concentrateMg(t, fragranceId)) / FILL_MG[10];
 
 describe('the template', () => {
   it('holds the sales sheet and every fragrance with its volumes', async () => {
@@ -232,7 +232,7 @@ describe('applying a file', () => {
     });
     expect(await tens(A.id)).toBe(18);
     // 206 − 30.9 ml
-    expect(await concentrateUl(t, B.id)).toBe(175_100);
+    expect(await concentrateMg(t, B.id)).toBe(20 * FILL_MG[10] - FILL_MG[30]);
     const sets = await t.db.select().from(discoverySet).orderBy(discoverySet.vialMl);
     expect(sets.map((x) => [x.vialMl, x.onHand])).toEqual([
       [5, 4],

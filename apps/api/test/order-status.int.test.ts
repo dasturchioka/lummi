@@ -31,7 +31,7 @@ import { WorkerRuntime } from '../src/worker/runtime';
 import { payWithCredit, recordCredit } from './harness/payments';
 import type { TestUser } from './harness/sign-init-data';
 import { giftSampleOff } from './harness/gift-sample';
-import { concentrateUl, consumable, FILL_UL, stockBottles, type FillMl } from './harness/stock';
+import { concentrateMg, consumable, FILL_MG, stockBottles, type FillMl } from './harness/stock';
 import { createTestApp, TEST_BOT_TOKEN, type TestApp } from './harness/test-app';
 
 const snapshot = JSON.parse(
@@ -97,7 +97,7 @@ async function volumeOf(slug: string, ml: number) {
 const setOnHand = (slug: string, ml: FillMl, bottles: number) => stockBottles(t, slug, ml, bottles);
 /** Bottles of `ml` the fragrance's concentrate fills, reserve aside: the shelf's count of them. */
 const onHandOf = async (slug: string, ml: FillMl) =>
-  Math.floor((await concentrateUl(t, slug)) / FILL_UL[ml]);
+  Math.floor((await concentrateMg(t, slug)) / FILL_MG[ml]);
 
 /** What a shopper sees as available for that volume on the fragrance card. */
 async function available(client: Client, slug: string, ml: number) {
@@ -650,7 +650,7 @@ describe('transition(): one door for every caller (ADR 0011, 0006, 0010)', () =>
     expect(events[4]!.payload).toEqual({
       trackingNumber: 'BTS 4471 0098',
       stock: {
-        fragrances: [{ id: fragranceId, from: 5 * FILL_UL[10], to: 3 * FILL_UL[10] }],
+        fragrances: [{ id: fragranceId, from: 5 * FILL_MG[10], to: 3 * FILL_MG[10] }],
         sets: [],
         consumables: [
           { id: flacon.id, from: flacon.onHand, to: flacon.onHand - 2 },
@@ -662,7 +662,7 @@ describe('transition(): one door for every caller (ADR 0011, 0006, 0010)', () =>
       reason: 'Не подошёл аромат',
       payload: {
         lines: [{ position: 0, backToStock: true }],
-        stock: { fragrances: [{ id: fragranceId, from: 3 * FILL_UL[10], to: 5 * FILL_UL[10] }] },
+        stock: { fragrances: [{ id: fragranceId, from: 3 * FILL_MG[10], to: 5 * FILL_MG[10] }] },
       },
     });
     const audit = await t.db.select().from(auditLog).orderBy(asc(auditLog.id));
@@ -677,7 +677,7 @@ describe('transition(): one door for every caller (ADR 0011, 0006, 0010)', () =>
       'order.returned',
     ]);
     expect(audit.find((a) => a.action === 'order.handed_to_bts')!.payload).toMatchObject({
-      stock: { fragrances: [{ id: fragranceId, from: 5 * FILL_UL[10], to: 3 * FILL_UL[10] }] },
+      stock: { fragrances: [{ id: fragranceId, from: 5 * FILL_MG[10], to: 3 * FILL_MG[10] }] },
     });
     // a message for each step but «Принят» and the return
     expect((await messages()).map((m) => m.text.split('\n')[0])).toEqual([
@@ -790,7 +790,7 @@ describe('transition(): one door for every caller (ADR 0011, 0006, 0010)', () =>
       reason: 'not_collected_at_bts',
       payload: {
         note: 'Посылка вернулась в Термез',
-        stock: { fragrances: [{ from: FILL_UL[10], to: 4 * FILL_UL[10] }] },
+        stock: { fragrances: [{ from: FILL_MG[10], to: 4 * FILL_MG[10] }] },
       },
     });
     expect((await cancelMessages()).at(-1)!.text).toBe(

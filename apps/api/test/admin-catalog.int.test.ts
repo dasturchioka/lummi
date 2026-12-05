@@ -109,7 +109,7 @@ describe('create and edit a fragrance', () => {
       actorId: owner.staff.id,
       targetType: 'fragrance',
       targetId: String(f.id),
-      payload: { concentrateMl: 51.5 },
+      payload: { concentrateMl: 51.501 },
     });
   });
 
@@ -182,8 +182,12 @@ describe('create and edit a fragrance', () => {
     );
     expect(payload.changed).not.toContain('stock');
     expect(payload.volumes).toEqual([{ ml: 10, price: [70_000, 80_000] }]);
-    expect(payload.concentrateMl).toEqual([51.5, 30.9]);
-    expect(res.body.stock).toEqual({ concentrateMl: 30.9, reservedMl: 0, belowReserve: false });
+    expect(payload.concentrateMl).toEqual([51.501, 30.9]);
+    expect(res.body.stock).toMatchObject({
+      concentrateMl: 30.9,
+      reservedMl: 0,
+      belowReserve: false,
+    });
   });
 
   it('adds a volume that did not exist yet', async () => {
@@ -478,14 +482,14 @@ describe('permissions (ADR 0017)', () => {
     const f = await created();
     const res = await manager.client.admin.warehouse.countConcentrate({
       params: { id: f.id },
-      body: { ml: 123.6, reason: 'Пересчёт' },
+      body: { ml: 123.7, reason: 'Пересчёт' },
     });
     expect(res.status === 200 && res.body.stock).toMatchObject({
-      concentrateMl: 123.6,
+      concentrateMl: 123.7,
       reservedMl: 0,
-      availableMl: 123.6,
+      availableMl: 123.7,
     });
-    // 123.6 ml = twelve 10 ml fills
+    // 123.7 ml = twelve 10 ml fills
     const c = await card('nuit-blanche');
     expect(c.status === 200 && c.body.volumes[0]?.available).toBe(12);
     const [row] = await audits('warehouse.concentrate_corrected');
@@ -495,7 +499,7 @@ describe('permissions (ADR 0017)', () => {
       targetType: 'fragrance',
       targetId: String(f.id),
     });
-    expect(row?.payload).toMatchObject({ concentrateMl: [51.5, 123.6], reason: 'Пересчёт' });
+    expect(row?.payload).toMatchObject({ concentrateMl: [51.501, 123.7], reason: 'Пересчёт' });
 
     const ownerRes = await owner.client.admin.warehouse.countConcentrate({
       params: { id: f.id },
@@ -534,8 +538,8 @@ describe('permissions (ADR 0017)', () => {
     expect(res.status === 200 && res.body.fragrances).toEqual([
       expect.objectContaining({
         name: 'Nuit Blanche',
-        concentrateMl: 51.5,
-        availableMl: 51.5,
+        concentrateMl: 51.501,
+        availableMl: 51.501,
         // the form's volumes only; the 5 ml (ADR 0042) is filled for samples and sets, never sold
         bottles: [
           { ml: 10, available: 5 },
@@ -738,7 +742,7 @@ describe('the concentrate and a stale form (ADR 0010, 0043)', () => {
   const editBody = (concentrateMl: number, loaded: number) =>
     baseInput({ name: 'Nuit Blanche Edit', concentrateMl, loadedConcentrateMl: loaded });
   const stored = async (id: number) =>
-    (await t.db.select().from(fragrances).where(eq(fragrances.id, id)))[0]!.concentrateUl;
+    (await t.db.select().from(fragrances).where(eq(fragrances.id, id)))[0]!.concentrateMg;
   const count = (id: number, ml: number) =>
     manager.client.admin.warehouse.countConcentrate({
       params: { id },
@@ -754,7 +758,7 @@ describe('the concentrate and a stale form (ADR 0010, 0043)', () => {
       body: editBody(51.5, 51.5),
     });
     expect(res.status).toBe(200);
-    expect(await stored(f.id)).toBe(123_600);
+    expect(await stored(f.id)).toBe(Math.round(123.6 * 853));
     expect(res.status === 200 && res.body.stock.concentrateMl).toBe(123.6);
     const [row] = await audits('catalog.fragrance_updated');
     expect(row?.payload).not.toHaveProperty('concentrateMl');
@@ -772,7 +776,7 @@ describe('the concentrate and a stale form (ADR 0010, 0043)', () => {
       code: 'concentrate_changed',
       fields: ['concentrateMl'],
     });
-    expect(await stored(f.id)).toBe(123_600);
+    expect(await stored(f.id)).toBe(Math.round(123.6 * 853));
     // nothing else of that save went through either
     const [name] = await t.db
       .select({ n: fragrances.name })
@@ -788,12 +792,12 @@ describe('the concentrate and a stale form (ADR 0010, 0043)', () => {
       body: editBody(92.7, 51.5),
     });
     expect(res.status).toBe(200);
-    expect(await stored(f.id)).toBe(92_700);
+    expect(await stored(f.id)).toBe(Math.round(92.7 * 853));
     const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, f.id));
     // the create's first count, then the edit's
-    expect(moves.map((m) => [m.kind, m.concentrateUl, m.details])).toEqual([
-      ['correction', 51_500, { source: 'form' }],
-      ['correction', 41_200, { source: 'form' }],
+    expect(moves.map((m) => [m.kind, m.concentrateMg, m.details])).toEqual([
+      ['correction', Math.round(51.5 * 853), { source: 'form' }],
+      ['correction', Math.round(92.7 * 853) - Math.round(51.5 * 853), { source: 'form' }],
     ]);
   });
 
@@ -812,7 +816,7 @@ describe('the concentrate and a stale form (ADR 0010, 0043)', () => {
       [30, 1],
       [50, 1],
     ]);
-    expect(await stored(f.id)).toBe(51_500);
+    expect(await stored(f.id)).toBe(Math.round(51.5 * 853));
     // none counted: none in the history
     const bare = await created({ name: 'Bare', concentrateMl: undefined });
     expect(await stored(bare.id)).toBe(0);

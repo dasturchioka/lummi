@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { beforeEach, afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PLACEHOLDER_CONCENTRATE_ML, seedCatalog } from '../src/catalog/seed';
-import { FILL_UL, setConcentrateUl } from './harness/stock';
+import { FILL_MG, setConcentrateMg } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 
 const materialsDir = fileURLToPath(new URL('../../../materials', import.meta.url));
@@ -43,7 +43,7 @@ describe('seed', () => {
     expect(vols.every((v) => v.isPlaceholder)).toBe(true);
     // the stock is each fragrance's ready concentrate (ADR 0043): ours, 1 000 ml
     const frs = await t.db.select().from(fragrances);
-    expect(frs.every((f) => f.concentrateUl === PLACEHOLDER_CONCENTRATE_ML * 1000)).toBe(true);
+    expect(frs.every((f) => f.concentrateMg === PLACEHOLDER_CONCENTRATE_ML * 853)).toBe(true);
     expect(vols.filter((v) => v.ml === 30).every((v) => v.price === 149_000)).toBe(true);
   });
 
@@ -55,14 +55,14 @@ describe('seed', () => {
 
   it('is idempotent and keeps prices and concentrate someone has since changed', async () => {
     await t.db.update(volumes).set({ price: 123_000 }).where(eq(volumes.ml, 10));
-    await t.db.update(fragrances).set({ concentrateUl: 5_000 }).where(eq(fragrances.slug, 'tygar'));
+    await t.db.update(fragrances).set({ concentrateMg: 5_000 }).where(eq(fragrances.slug, 'tygar'));
     // the real seed again: this is what is tested, not the harness's copy
     await seedCatalog(t.db, { materialsDir });
     expect(await t.db.select().from(fragrances)).toHaveLength(82);
     const [v] = await t.db.select().from(volumes).where(eq(volumes.ml, 10)).limit(1);
     expect(v?.price).toBe(123_000);
     const [f] = await t.db.select().from(fragrances).where(eq(fragrances.slug, 'tygar'));
-    expect(f?.concentrateUl).toBe(5_000);
+    expect(f?.concentrateMg).toBe(5_000);
   });
 });
 
@@ -115,7 +115,7 @@ describe('GET /catalog/fragrances/:slug', () => {
       { fromMl: 10, toMl: 30, saving: 58_000 },
       { fromMl: 30, toMl: 50, saving: 29_000 },
     ]);
-    await setConcentrateUl(t, 'symphony', FILL_UL[50] - 1);
+    await setConcentrateMg(t, 'symphony', FILL_MG[50] - 1);
     expect(await stepsOf('symphony')).toEqual([{ fromMl: 10, toMl: 30, saving: 58_000 }]);
     await set('catalog.stepUp.enabled', false);
     expect(await stepsOf('symphony')).toEqual([]);
@@ -207,7 +207,7 @@ describe('GET /catalog/fragrances/:slug', () => {
 
   it('marks a sold-out volume with zero available, the others with the fills left (ADR 0043)', async () => {
     // just under one 50 ml fill: four 10 ml and one 30 ml still fill from it
-    await setConcentrateUl(t, 'tygar', FILL_UL[50] - 1);
+    await setConcentrateMg(t, 'tygar', FILL_MG[50] - 1);
     const res = await card('tygar');
     expect(
       res.status === 200 && Object.fromEntries(res.body.volumes.map((v) => [v.ml, v.available])),

@@ -10,7 +10,7 @@ import {
 } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { moveCartData } from '../src/cart/move-cart';
-import { concentrateUl, FILL_UL, stockBottles } from './harness/stock';
+import { concentrateMg, FILL_MG, stockBottles } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 const MAIN_NAME = { ru: 'Discovery set', uz: 'Discovery set' };
@@ -42,7 +42,7 @@ async function slugs(n = 8) {
 const setTenMl = (slug: string, bottles: number) => stockBottles(t, slug, 10, bottles);
 /** 10 ml bottles the fragrance's concentrate fills, reserve aside: the shelf's count of them. */
 const tenMlOnHand = async (slug: string) =>
-  Math.floor((await concentrateUl(t, slug)) / FILL_UL[10]);
+  Math.floor((await concentrateMg(t, slug)) / FILL_MG[10]);
 const setOnHand = (onHand: number) => t.db.update(discoverySet).set({ onHand });
 
 /** Raw POST: the contract does not list the 400 a schema failure answers with. */
@@ -485,7 +485,7 @@ describe('admin: the not-for-sale rule and the placeholder flag', () => {
 describe('relink keeps the per-line ceiling', () => {
   it('caps volume and set lines at 99 when two carts of 60 merge', async () => {
     const five = await slugs(5);
-    await t.db.update(fragrances).set({ concentrateUl: 500 * FILL_UL[10] });
+    await t.db.update(fragrances).set({ concentrateMg: 500 * FILL_MG[10] });
     await t.db.update(discoverySet).set({ onHand: 500 });
     const a = await t.signIn(ali);
     const b = await t.signIn({ id: 53, first_name: 'Sam', language_code: 'ru' });

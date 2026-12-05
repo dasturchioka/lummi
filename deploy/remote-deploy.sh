@@ -75,6 +75,9 @@ dc run --rm -T api node --import tsx ../../packages/db/src/migrate-cli.ts </dev/
 dc run --rm -T api node --import tsx src/cli/seed-staging.ts </dev/null
 # The API sets the webhook and the menu button itself when it boots (BotService.start).
 dc up -d --wait --remove-orphans
+# The gram ledger's mg and the previous release's µl are brought back in line, and the TZ's
+# densities set where still an estimate (ADR 0046); safe to repeat, and it matters after a rollback.
+dc exec -T api node --import tsx ../../packages/db/src/resync-cli.ts </dev/null
 
 [ -f .deploy.env ] && cp .deploy.env .deploy.env.prev
 printf 'IMAGE_TAG=%s\nGHCR_OWNER=%s\n' "$TAG" "$OWNER" > .deploy.env

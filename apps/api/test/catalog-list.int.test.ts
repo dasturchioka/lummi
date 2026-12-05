@@ -3,7 +3,7 @@ import type { CatalogQuery } from '@lummi/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuditService } from '../src/audit/audit.service';
 import { SettingsService } from '../src/settings/settings.service';
-import { FILL_UL, setConcentrateUl } from './harness/stock';
+import { FILL_MG, setConcentrateMg } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 
 let t: TestApp;
@@ -40,7 +40,7 @@ async function setPrice(slug: string, ml: number, price: number) {
  * while the smaller ones still fill from the same liquid (ADR 0043).
  */
 async function sellOut(slug: string, ml?: 30 | 50) {
-  await setConcentrateUl(t, slug, ml ? FILL_UL[ml] - 1 : 0);
+  await setConcentrateMg(t, slug, ml ? FILL_MG[ml] - 1 : 0);
 }
 
 describe('GET /catalog/fragrances: the list', () => {

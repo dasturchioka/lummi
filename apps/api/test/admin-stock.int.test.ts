@@ -8,11 +8,12 @@ import { readLiquidStock } from '../src/catalog/catalog.service';
 import { reservedDiscovery } from '../src/sets/sets';
 import { orderBody, samarkandPoint, shopper, slugs as slugsOf } from './harness/orders';
 import {
-  concentrateUl,
-  FILL_UL,
+  concentrateMg,
+  FILL_MG,
   fragranceIdOf,
-  setConcentrateUl,
+  setConcentrateMg,
   stockBottles,
+  setConcentrateMl,
 } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 import type { TestUser } from './harness/sign-init-data';
@@ -131,7 +132,9 @@ describe('the rows', () => {
       all.map((f) => f.id),
     );
     for (const r of rows) {
-      expect(r.reservedMl * 1000).toBe(stock.of(r.fragranceId).reservedUl);
+      expect(r.reservedMl).toBe(
+        Math.round((stock.of(r.fragranceId).reservedMg / 853) * 1000) / 1000,
+      );
       expect(r.availableMl).toBe(Math.max(0, r.concentrateMl - r.reservedMl));
     }
     const id = await fragranceIdOf(t, slug!);
@@ -177,7 +180,7 @@ describe('the rows', () => {
   it('values the stock at cost for the owner only: the oil at its receipts, the concentrate at its oil price', async () => {
     const [slug] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, slug!);
-    await setConcentrateUl(t, id, 100_000);
+    await setConcentrateMl(t, id, 100);
     await t.db.update(fragrances).set({ oilPrice: 3950 }).where(eq(fragrances.id, id));
     // 100 ml at (3 950 × 0.91 × 1.03 × 30 % + 150 × 70 %) = 1 215.7005 so'm per ml
     expect((await fragranceRow(slug!, owner)).value).toEqual({
@@ -268,7 +271,7 @@ describe('a concentrate count', () => {
     expect((await count(id, 1000)).status).toBe(200);
     expect(await audits('warehouse.concentrate_corrected')).toHaveLength(0);
     expect((await count(id, 4)).status).toBe(200);
-    expect(await concentrateUl(t, id)).toBe(4000);
+    expect(await concentrateMg(t, id)).toBe(Math.round(4 * 853));
   });
 });
 
@@ -333,7 +336,7 @@ describe('paging (by fragrance)', () => {
       .from(fragrances)
       .orderBy(sql`lower(${fragrances.name})`);
     const spread = [all[0]!.id, all[30]!.id, all[60]!.id];
-    for (const id of spread) await setConcentrateUl(t, id, 100_000);
+    for (const id of spread) await setConcentrateMl(t, id, 100);
     const one = await page(manager, { filter: 'low', pageSize: '2' });
     expect(one.total).toBe(3);
     expect(ids(one.fragrances)).toEqual([spread[0], spread[1]]);
@@ -361,7 +364,7 @@ describe('filters and search', () => {
     const fa = await fragranceIdOf(t, a!);
     const fb = await fragranceIdOf(t, b!);
     const fc = await fragranceIdOf(t, c!);
-    await setConcentrateUl(t, fa, 250_000); // low: at or under 300 ml
+    await setConcentrateMl(t, fa, 250); // low: at or under 300 ml
     await stockBottles(t, fb, 5, 1); // zero: a 5 ml fill can't fill a 10 ml bottle
     await t.db.update(fragrances).set({ hidden: true }).where(eq(fragrances.id, fc));
     await t.db.update(fragrances).set({ oilMg: 0 });
@@ -470,7 +473,7 @@ describe('the bottles a fragrance still fills', () => {
       { ml: 30, available: 1 },
       { ml: 50, available: 1 },
     ]);
-    await setConcentrateUl(t, slug!, FILL_UL[50] - 1);
+    await setConcentrateMg(t, slug!, FILL_MG[50] - 1);
     expect((await fragranceRow(slug!)).bottles.map((b) => b.available)).toEqual([4, 1, 0]);
   });
 });

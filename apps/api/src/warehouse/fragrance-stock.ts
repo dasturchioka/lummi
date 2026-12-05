@@ -11,13 +11,14 @@ import {
   type DbOrTx,
 } from '@lummi/db';
 import { available, belowReserve, bottlesOf, readLiquidStock } from '../catalog/catalog.service';
-import { concentrateCost, concentrateGrams, fillUl, type CostSettings } from '../cost/unit-cost';
+import { fillMg } from '../cost/grams';
+import { concentrateCost, type CostSettings } from '../cost/unit-cost';
 import { readCostSettings } from '../cost/cost-settings';
 import { readSettings } from '../settings/settings.service';
 import {
   concentrateLevel,
   gramsFromMg,
-  mlFromUl,
+  mlFromMg,
   stockLevelOf,
   oilMlOf,
   oilValue,
@@ -55,8 +56,16 @@ const SMALLEST_SOLD_ML = Math.min(...VOLUMES_ML);
  * receipts, the concentrate at the cost model's liquid per ml (unknown without an oil price).
  */
 export function fragranceStock(
-  f: { id: number; oilMg: number; oilPrice: number | null; concentrateUl: number },
-  reservedUl: number,
+  f: {
+    id: number;
+    oilMg: number;
+    oilPrice: number | null;
+    concentrateMg: number;
+    densityMgPerMl: number;
+    densitySource: 'estimate' | 'measured';
+    needsWeighing: boolean;
+  },
+  reservedMg: number,
   soldMls: readonly number[],
   receipts: readonly OilReceiptPrice[],
   ctx: StockContext,
@@ -64,30 +73,41 @@ export function fragranceStock(
   drafts = 0,
 ): FragranceStock {
   const l = ctx.costs.liquid;
-  const freeUl = available(f.concentrateUl, reservedUl);
+  const freeMg = available(f.concentrateMg, reservedMg);
+  const d = f.densityMgPerMl;
+  const fill = (ml: number) => fillMg(ml, d, l.fillingLossPercent);
   const oilMl = oilMlOf(gramsFromMg(f.oilMg), l);
   let value: FragranceStock['value'] = null;
   if (ctx.withValue) {
     const oil = oilValue(f.oilMg, receipts);
     const concentrate =
-      f.concentrateUl === 0
+      f.concentrateMg === 0
         ? 0
         : f.oilPrice === null
           ? null
-          : Math.round(concentrateCost(f.oilPrice, mlFromUl(f.concentrateUl), ctx.costs));
+          : Math.round(concentrateCost(f.oilPrice, mlFromMg(f.concentrateMg, d), ctx.costs));
     value = { oil, concentrate, total: concentrate === null ? null : oil + concentrate };
   }
   return {
     fragranceId: f.id,
-    concentrateMl: mlFromUl(f.concentrateUl),
-    concentrateGrams: round3(concentrateGrams(mlFromUl(f.concentrateUl), l)),
-    reservedMl: mlFromUl(reservedUl),
-    availableMl: mlFromUl(freeUl),
-    belowReserve: belowReserve(f.concentrateUl, reservedUl),
-    level: concentrateLevel(freeUl, fillUl(SMALLEST_SOLD_ML, l), ctx.lowConcentrateMl),
+    concentrateMl: round3(mlFromMg(f.concentrateMg, d)),
+    concentrateGrams: round3(gramsFromMg(f.concentrateMg)),
+    concentrateMg: f.concentrateMg,
+    densityMgPerMl: d,
+    densitySource: f.densitySource,
+    needsWeighing: f.needsWeighing,
+    reservedMl: round3(mlFromMg(reservedMg, d)),
+    availableMl: round3(mlFromMg(freeMg, d)),
+    belowReserve: belowReserve(f.concentrateMg, reservedMg),
+    level: concentrateLevel(
+      freeMg,
+      fill(SMALLEST_SOLD_ML),
+      mlFromMg(freeMg, d),
+      ctx.lowConcentrateMl,
+    ),
     bottles: [...soldMls]
       .sort((a, b) => a - b)
-      .map((ml) => ({ ml, available: bottlesOf(freeUl, fillUl(ml, l)) })),
+      .map((ml) => ({ ml, available: bottlesOf(freeMg, fill(ml)) })),
     oilGrams: gramsFromMg(f.oilMg),
     oilMl: round3(oilMl),
     oilLevel: stockLevelOf(oilMl, ctx.lowOilMl),
@@ -109,7 +129,10 @@ export async function fragranceStocks(
       id: fragrances.id,
       oilMg: fragrances.oilMg,
       oilPrice: fragrances.oilPrice,
-      concentrateUl: fragrances.concentrateUl,
+      concentrateMg: fragrances.concentrateMg,
+      densityMgPerMl: fragrances.densityMgPerMl,
+      densitySource: fragrances.densitySource,
+      needsWeighing: fragrances.needsWeighing,
     })
     .from(fragrances)
     .where(inArray(fragrances.id, list));
@@ -134,7 +157,7 @@ export async function fragranceStocks(
       f.id,
       fragranceStock(
         f,
-        stock.of(f.id).reservedUl,
+        stock.of(f.id).reservedMg,
         vols.filter((v) => v.fragranceId === f.id).map((v) => v.ml),
         ctx.withValue ? live.filter((r) => r.fragranceId === f.id && !r.draft) : [],
         ctx,

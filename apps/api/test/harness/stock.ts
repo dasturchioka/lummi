@@ -6,9 +6,13 @@ import type { TestApp } from './test-app';
  * seeded consumables. Fills are worked out at the cost settings' defaults (filling loss 3 %).
  */
 
-/** One bottle's fill in µl at the default filling loss: ml × 1.03 × 1000. */
-export const FILL_UL = { 5: 5_150, 10: 10_300, 30: 30_900, 50: 51_500 } as const;
-export type FillMl = keyof typeof FILL_UL;
+/**
+ * One bottle's fill in mg at the default density (853 mg/ml) and filling loss (3 %): ml × 1.03 ×
+ * 853, half up (ADR 0046).
+ */
+export const DENSITY = 853;
+export const FILL_MG = { 5: 4_393, 10: 8_786, 30: 26_358, 50: 43_930 } as const;
+export type FillMl = keyof typeof FILL_MG;
 
 /** The fragrance's id by slug. */
 export async function fragranceIdOf(t: TestApp, slug: string): Promise<number> {
@@ -20,14 +24,26 @@ export async function fragranceIdOf(t: TestApp, slug: string): Promise<number> {
   return f.id;
 }
 
-/** Sets a fragrance's ready concentrate, in µl (by slug or id). */
-export async function setConcentrateUl(
+/** Sets a fragrance's ready concentrate, in mg (by slug or id); the previous release's µl column follows. */
+export async function setConcentrateMg(
   t: TestApp,
   fragrance: string | number,
-  ul: number,
+  mg: number,
 ): Promise<void> {
   const id = typeof fragrance === 'number' ? fragrance : await fragranceIdOf(t, fragrance);
-  await t.db.update(fragrances).set({ concentrateUl: ul }).where(eq(fragrances.id, id));
+  await t.db
+    .update(fragrances)
+    .set({ concentrateMg: mg, concentrateUl: Math.round((mg * 1000) / DENSITY) })
+    .where(eq(fragrances.id, id));
+}
+
+/** Sets a fragrance's ready concentrate to `ml` of finished perfume at the default density. */
+export async function setConcentrateMl(
+  t: TestApp,
+  fragrance: string | number,
+  ml: number,
+): Promise<void> {
+  await setConcentrateMg(t, fragrance, Math.round(ml * DENSITY));
 }
 
 /**
@@ -40,17 +56,17 @@ export async function stockBottles(
   ml: FillMl,
   bottles: number,
 ): Promise<void> {
-  await setConcentrateUl(t, fragrance, bottles * FILL_UL[ml]);
+  await setConcentrateMg(t, fragrance, bottles * FILL_MG[ml]);
 }
 
-/** The fragrance's ready concentrate, µl. */
-export async function concentrateUl(t: TestApp, fragrance: string | number): Promise<number> {
+/** The fragrance's ready concentrate, mg. */
+export async function concentrateMg(t: TestApp, fragrance: string | number): Promise<number> {
   const id = typeof fragrance === 'number' ? fragrance : await fragranceIdOf(t, fragrance);
   const [f] = await t.db
-    .select({ ul: fragrances.concentrateUl })
+    .select({ mg: fragrances.concentrateMg })
     .from(fragrances)
     .where(eq(fragrances.id, id));
-  return f!.ul;
+  return f!.mg;
 }
 
 /** The active consumable with this use (and ml): the seeded flacons, boxes and ethanol. */

@@ -7,7 +7,7 @@ import type {
   AdminFragranceListItem,
   VolumeInput,
 } from '@lummi/contracts';
-import { tashkentToUtc, utcToTashkent } from '@lummi/contracts';
+import { round3, tashkentToUtc, utcToTashkent } from '@lummi/contracts';
 import { NOT_SOLD_ALONE_ML } from '@lummi/contracts/constants';
 import {
   and,
@@ -40,7 +40,8 @@ import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
 import { apostropheLike, withoutApostrophes } from '../util/apostrophe-match';
 import { retryOrTryAgain } from '../util/transient';
-import { mlFromUl, ulFromMl } from '../warehouse/oil';
+import { mgFromMl, mlFromMg } from '../warehouse/oil';
+import { concentrateColumns, mlMatchesMg, ulFromMg } from '../cost/grams';
 import { recordStockMove } from '../warehouse/stock-moves';
 
 export type Failure = {
@@ -179,7 +180,9 @@ export class CatalogAdminService {
           available: stock.bottles(r.id, v.ml),
           photo: v.photoHash,
         })),
-        concentrateMl: mlFromUl(stock.of(r.id).concentrateUl),
+        concentrateMl: round3(
+          mlFromMg(stock.of(r.id).concentrateMg, stock.of(r.id).densityMgPerMl),
+        ),
       };
     });
   }
@@ -254,9 +257,11 @@ export class CatalogAdminService {
         isPlaceholder: v.isPlaceholder,
       })),
       stock: {
-        concentrateMl: mlFromUl(liquid.concentrateUl),
-        reservedMl: mlFromUl(liquid.reservedUl),
-        belowReserve: belowReserve(liquid.concentrateUl, liquid.reservedUl),
+        concentrateMl: round3(mlFromMg(liquid.concentrateMg, liquid.densityMgPerMl)),
+        reservedMl: round3(mlFromMg(liquid.reservedMg, liquid.densityMgPerMl)),
+        belowReserve: belowReserve(liquid.concentrateMg, liquid.reservedMg),
+        concentrateMg: liquid.concentrateMg,
+        densityMgPerMl: liquid.densityMgPerMl,
       },
     };
   }
@@ -274,7 +279,12 @@ export class CatalogAdminService {
       // price against cost: the 5 ml has no price (ADR 0042)
       .where(and(eq(volumes.fragranceId, id), sellableVolume()))
       .orderBy(asc(volumes.ml));
-    return fragranceCosts(f.oilPrice, vols, await readCostSettings(this.db), this.edges.clock.now());
+    return fragranceCosts(
+      f.oilPrice,
+      vols,
+      await readCostSettings(this.db),
+      this.edges.clock.now(),
+    );
   }
 
   async create(actor: StaffRow, raw: FragranceInput): Promise<Outcome<FragranceAdmin>> {
@@ -313,10 +323,20 @@ export class CatalogAdminService {
       ).rows as [{ next: number }];
       code = String(next).padStart(3, '0');
     }
-    const concentrateUl = ulFromMl(input.concentrateMl ?? 0);
+    // a new fragrance starts at the default density setting (ADR 0046)
+    const density = Math.round(
+      (await readSettings(tx, ['cost.liquid.defaultDensity']))['cost.liquid.defaultDensity'] * 1000,
+    );
+    const concentrateMg = mgFromMl(input.concentrateMl ?? 0, density);
     const [row] = await tx
       .insert(fragrances)
-      .values({ ...this.columns(input), slug, code, concentrateUl })
+      .values({
+        ...this.columns(input),
+        slug,
+        code,
+        densityMgPerMl: density,
+        ...concentrateColumns(concentrateMg, density),
+      })
       .returning({ id: fragrances.id });
     const id = row!.id;
     await this.writeLinks(tx, id, input);
@@ -325,7 +345,7 @@ export class CatalogAdminService {
     // it has no price and no place in the form
     await tx.insert(volumes).values({ fragranceId: id, ml: NOT_SOLD_ALONE_ML, price: 0 });
     // the first count is a correction from the form or the import (#76, #82); the seed writes none
-    if (actor) await this.recordFormCount(tx, actor, id, 0, concentrateUl, opts.source);
+    if (actor) await this.recordFormCount(tx, actor, id, 0, concentrateMg, density, opts.source);
     await reindexFragrances(tx, [id]);
     if (actor) {
       await this.audit.record(tx, {
@@ -339,7 +359,7 @@ export class CatalogAdminService {
           code,
           hidden: input.hidden,
           // the starting count of its ready concentrate (ADR 0043), as the form or the file set it
-          concentrateMl: mlFromUl(concentrateUl),
+          concentrateMl: round3(mlFromMg(concentrateMg, density)),
           ...(opts.source ? { source: opts.source } : {}),
         },
       });
@@ -363,7 +383,11 @@ export class CatalogAdminService {
     // The fragrance row is locked before its concentrate is read: a count made meanwhile (a
     // manager's, a mixing, the BTS handover's) is either seen here or waits for this save.
     const [locked] = await tx
-      .select({ id: fragrances.id, concentrateUl: fragrances.concentrateUl })
+      .select({
+        id: fragrances.id,
+        concentrateMg: fragrances.concentrateMg,
+        densityMgPerMl: fragrances.densityMgPerMl,
+      })
       .from(fragrances)
       .where(eq(fragrances.id, id))
       .for('update');
@@ -373,15 +397,15 @@ export class CatalogAdminService {
     const before = (await this.get(id, tx))!;
     // The concentrate is compare-and-set (ADR 0043): the owner's form carries the count it loaded;
     // a changed count is written only if the stored one still equals it. Nothing is written otherwise.
-    const counted = this.concentrateEdited(input);
-    if (counted !== null && locked.concentrateUl !== ulFromMl(input.loadedConcentrateMl!))
+    const counted = this.concentrateEdited(input, locked);
+    if (counted !== null && !this.concentrateUnmoved(input, locked))
       return fail('concentrate_changed', ['concentrateMl']);
 
     await tx
       .update(fragrances)
       .set({
         ...this.columns(input),
-        ...(counted !== null ? { concentrateUl: counted } : {}),
+        ...(counted !== null ? concentrateColumns(counted, locked.densityMgPerMl) : {}),
         updatedAt: this.edges.clock.now(),
       })
       .where(eq(fragrances.id, id));
@@ -410,7 +434,15 @@ export class CatalogAdminService {
       if (diff) volumeChanges.push({ ml: v.ml, ...diff });
     }
     if (actor && counted !== null)
-      await this.recordFormCount(tx, actor, id, locked.concentrateUl, counted, opts.source);
+      await this.recordFormCount(
+        tx,
+        actor,
+        id,
+        locked.concentrateMg,
+        counted,
+        locked.densityMgPerMl,
+        opts.source,
+      );
 
     await reindexFragrances(tx, [id]);
     const after = (await this.get(id, tx))!;
@@ -428,8 +460,13 @@ export class CatalogAdminService {
           name: after.name,
           changed,
           volumes: volumeChanges,
-          ...(counted !== null && counted !== locked.concentrateUl
-            ? { concentrateMl: [mlFromUl(locked.concentrateUl), mlFromUl(counted)] }
+          ...(counted !== null && counted !== locked.concentrateMg
+            ? {
+                concentrateMl: [
+                  round3(mlFromMg(locked.concentrateMg, locked.densityMgPerMl)),
+                  round3(mlFromMg(counted, locked.densityMgPerMl)),
+                ],
+              }
             : {}),
           ...(opts.source ? { source: opts.source } : {}),
         },
@@ -579,28 +616,44 @@ export class CatalogAdminService {
     tx: DbOrTx,
     actor: StaffRow,
     fragranceId: number,
-    fromUl: number,
-    toUl: number,
+    fromMg: number,
+    toMg: number,
+    densityMgPerMl: number,
     source: 'import' | undefined,
   ) {
-    if (fromUl === toUl) return;
+    if (fromMg === toMg) return;
     await recordStockMove(tx, {
       fragranceId,
       kind: 'correction',
       actor: { type: 'staff', id: actor.id },
-      concentrateUl: toUl - fromUl,
+      concentrateMg: toMg - fromMg,
+      concentrateUl: ulFromMg(toMg, densityMgPerMl) - ulFromMg(fromMg, densityMgPerMl),
       details: { source: source ?? 'form' },
     });
   }
 
   /**
-   * The concentrate the owner typed, µl, when it differs from the one the form loaded (on an
-   * existing fragrance); null: not written.
+   * The concentrate the owner typed, mg at the fragrance's density, when it differs from the one
+   * the form loaded (on an existing fragrance); null: not written (ADR 0046). Typing the ml the
+   * form showed is no change, so a saved form never rewrites grams through the ml rounding.
    */
-  private concentrateEdited(input: FragranceInput): number | null {
+  private concentrateEdited(
+    input: FragranceInput,
+    stored: { concentrateMg: number; densityMgPerMl: number },
+  ): number | null {
     if (input.concentrateMl === undefined || input.loadedConcentrateMl == null) return null;
-    const typed = ulFromMl(input.concentrateMl);
-    return typed === ulFromMl(input.loadedConcentrateMl) ? null : typed;
+    if (round3(input.concentrateMl) === round3(input.loadedConcentrateMl)) return null;
+    return mgFromMl(input.concentrateMl, stored.densityMgPerMl);
+  }
+
+  /** The stored count still equals the one the form loaded: by mg when it sent them, else by the ml shown. */
+  private concentrateUnmoved(
+    input: FragranceInput,
+    stored: { concentrateMg: number; densityMgPerMl: number },
+  ): boolean {
+    if (input.loadedConcentrateMg != null)
+      return stored.concentrateMg === input.loadedConcentrateMg;
+    return mlMatchesMg(input.loadedConcentrateMl ?? 0, stored.concentrateMg, stored.densityMgPerMl);
   }
 
   private volumeDiff(old: FragranceAdmin['volumes'][number], v: VolumeInput) {

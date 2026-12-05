@@ -979,13 +979,27 @@ export const settingDefinitions = {
   },
   'cost.liquid.ethanolDensity': {
     schema: z.number().gt(0).max(3),
-    default: 0.789,
+    default: 0.807,
     area: 'costLiquid',
     unit: 'none',
     label: { ru: 'Плотность спирта, г/мл', uz: 'Spirt zichligi, g/ml' },
     hint: {
-      ru: 'Сколько граммов весит 1 мл спирта (0,789 при 20 °C). Нужна, чтобы показать готовую концентрацию в граммах.',
-      uz: '1 ml spirt necha gramm keladi (20 °C da 0,789). Tayyor konsentratsiyani grammda koʻrsatish uchun kerak.',
+      ru: 'Сколько граммов весит 1 мл парфюмерного спирта 96 % (0,807: 1 л = 807 г). Спирт в складе считается в граммах.',
+      uz: '1 ml parfyumeriya spirti 96 % necha gramm keladi (0,807: 1 l = 807 g). Ombordagi spirt grammda hisoblanadi.',
+    },
+  },
+  'cost.liquid.defaultDensity': {
+    schema: z.number().min(0.7).max(1.1),
+    default: 0.853,
+    area: 'costLiquid',
+    unit: 'none',
+    label: {
+      ru: 'Плотность готового по умолчанию, г/мл',
+      uz: 'Tayyor atirning standart zichligi, g/ml',
+    },
+    hint: {
+      ru: 'С какой плотностью начинается новый аромат (у каждого аромата она своя, в его карточке). 0,853 — оценка для 30 % масла и 70 % спирта по весу.',
+      uz: 'Yangi xushboʻy shu zichlik bilan boshlanadi (har birining oʻzi bor, kartochkasida). 0,853 — vazn boʻyicha 30 % moy va 70 % spirt uchun taxmin.',
     },
   },
   'cost.liquid.fixativePerMl': costSom('costLiquid', 0, {

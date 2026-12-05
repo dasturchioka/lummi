@@ -3,17 +3,20 @@ import {
   and,
   asc,
   consumables,
+  desc,
   discoverySet,
   eq,
   fragrances,
   inArray,
   sql,
+  stockMoves,
   type ConsumableRow,
   type DbOrTx,
   type DiscoverySetRow,
 } from '@lummi/db';
 import { readCostSettings } from '../cost/cost-settings';
-import { fillUl, type LiquidSettings } from '../cost/unit-cost';
+import { concentrateColumns, fillMg, ulFromMg, type FillSpec } from '../cost/grams';
+import type { LiquidSettings } from '../cost/unit-cost';
 import { lockDiscoverySets } from '../sets/sets';
 import { recordStockMove, type StockMoveInput } from './stock-moves';
 
@@ -74,7 +77,9 @@ export function linksOf(fills: readonly FillLine[]): ConsumableLink[] {
 export interface LockedFragrance {
   name: string;
   oilMg: number;
-  concentrateUl: number;
+  /** The ready concentrate, mg (ADR 0046), and the density that turns it into ml. */
+  concentrateMg: number;
+  densityMgPerMl: number;
 }
 
 /**
@@ -93,7 +98,8 @@ export async function lockFragrances(
       id: fragrances.id,
       name: fragrances.name,
       oilMg: fragrances.oilMg,
-      concentrateUl: fragrances.concentrateUl,
+      concentrateMg: fragrances.concentrateMg,
+      densityMgPerMl: fragrances.densityMgPerMl,
     })
     .from(fragrances)
     .where(inArray(fragrances.id, ids))
@@ -171,8 +177,14 @@ export async function applyStock(
     sets?: readonly { key: string; change: number }[];
     move: Omit<
       StockMoveInput,
-      'fragranceId' | 'concentrateUl' | 'bottles' | 'consumables' | 'oilMg'
+      'fragranceId' | 'concentrateUl' | 'concentrateMg' | 'bottles' | 'consumables' | 'oilMg'
     >;
+    /**
+     * Bottles coming back (`sign` +1) put back what left: the density and filling loss their
+     * handover or sale recorded (`recordedFills`), so a density edited in between never leaves a
+     * different number of mg behind (ADR 0046). A fragrance with none falls back to now's.
+     */
+    fillAs?: ReadonlyMap<number, FillSpec>;
     /** The Clock edge's now (ADR 0028): when the consumables' counts moved. */
     now: Date;
   },
@@ -201,18 +213,26 @@ export async function applyStock(
     const f = locked.fragrances.get(fragranceId);
     if (!f) throw new Error(`fragrance ${fragranceId} is not locked`);
     const bottles: Record<number, number> = {};
+    const spec: FillSpec = (sign > 0 ? change.fillAs?.get(fragranceId) : undefined) ?? {
+      densityMgPerMl: f.densityMgPerMl,
+      lossPercent: locked.liquid.fillingLossPercent,
+    };
     let need = 0;
     const uses = new Map<ConsumableLink, number>();
     for (const l of fills) {
       bottles[l.ml] = (bottles[l.ml] ?? 0) + sign * l.qty;
-      need += l.qty * fillUl(l.ml, locked.liquid);
+      need += l.qty * fillMg(l.ml, spec.densityMgPerMl, spec.lossPercent);
       for (const link of linksOf([l])) uses.set(link, (uses.get(link) ?? 0) + l.qty);
     }
-    const from = f.concentrateUl;
+    const from = f.concentrateMg;
     const to = Math.max(0, from + sign * need);
-    const shortUl = sign < 0 ? need - (from - to) : 0;
-    f.concentrateUl = to;
-    await tx.update(fragrances).set({ concentrateUl: to }).where(eq(fragrances.id, fragranceId));
+    const shortMg = sign < 0 ? need - (from - to) : 0;
+    f.concentrateMg = to;
+    // release N writes the previous release's µl beside the mg (ADR 0046)
+    await tx
+      .update(fragrances)
+      .set(concentrateColumns(to, f.densityMgPerMl))
+      .where(eq(fragrances.id, fragranceId));
     out.fragrances.push({ id: fragranceId, from, to });
 
     const moved: Record<number, number> = {};
@@ -231,10 +251,10 @@ export async function applyStock(
       counted.set(c.id, seen);
     }
     const shortOf =
-      shortUl > 0 || Object.keys(short).length > 0
+      shortMg > 0 || Object.keys(short).length > 0
         ? {
             short: {
-              ...(shortUl > 0 ? { concentrateUl: shortUl } : {}),
+              ...(shortMg > 0 ? { concentrateMg: shortMg } : {}),
               ...(Object.keys(short).length > 0 ? { consumables: short } : {}),
             },
           }
@@ -242,10 +262,16 @@ export async function applyStock(
     await recordStockMove(tx, {
       ...change.move,
       fragranceId,
-      concentrateUl: to - from,
+      concentrateMg: to - from,
+      concentrateUl: ulFromMg(to, f.densityMgPerMl) - ulFromMg(from, f.densityMgPerMl),
       bottles,
       consumables: moved,
-      details: { ...change.move.details, ...shortOf },
+      details: {
+        ...change.move.details,
+        // what this move's fills were computed at: a return or a void puts back the same mg
+        fill: { densityMgPerMl: spec.densityMgPerMl, lossPercent: spec.lossPercent },
+        ...shortOf,
+      },
     });
   }
 
@@ -256,6 +282,45 @@ export async function applyStock(
       .where(eq(consumables.id, id));
     if (short) row.needsRecount = true;
     if (row.onHand !== from) out.consumables.push({ id, from, to: row.onHand });
+  }
+  return out;
+}
+
+/**
+ * What each fragrance's bottles were filled at when they left (ADR 0046): the density and filling
+ * loss recorded on the stock moves of the order (`orderId`) or the Uzum sale (`uzumSaleId`) that
+ * took them, the newest move per fragrance. A return, a parcel that came back or a void passes
+ * these to `applyStock` as `fillAs`. A fragrance with no such move is absent.
+ */
+export async function recordedFills(
+  tx: DbOrTx,
+  of: { orderId: number } | { uzumSaleId: number },
+  fragranceIds: readonly number[],
+): Promise<Map<number, FillSpec>> {
+  const out = new Map<number, FillSpec>();
+  if (fragranceIds.length === 0) return out;
+  const owner =
+    'orderId' in of ? eq(stockMoves.orderId, of.orderId) : eq(stockMoves.uzumSaleId, of.uzumSaleId);
+  const rows = await tx
+    .select({ fragranceId: stockMoves.fragranceId, details: stockMoves.details })
+    .from(stockMoves)
+    .where(
+      and(
+        owner,
+        inArray(stockMoves.fragranceId, [...new Set(fragranceIds)]),
+        sql`${stockMoves.concentrateMg} < 0`,
+        sql`${stockMoves.details} ? 'fill'`,
+      ),
+    )
+    .orderBy(desc(stockMoves.id));
+  for (const r of rows) {
+    if (r.fragranceId === null || out.has(r.fragranceId)) continue;
+    const fill = r.details.fill as Partial<FillSpec> | undefined;
+    if (fill && typeof fill.densityMgPerMl === 'number' && typeof fill.lossPercent === 'number')
+      out.set(r.fragranceId, {
+        densityMgPerMl: fill.densityMgPerMl,
+        lossPercent: fill.lossPercent,
+      });
   }
   return out;
 }

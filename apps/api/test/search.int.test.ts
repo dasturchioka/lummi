@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AuditService } from '../src/audit/audit.service';
 import { reindexFragrances, syncSearchIndex } from '../src/search/search-index';
 import { SettingsService } from '../src/settings/settings.service';
-import { setConcentrateUl } from './harness/stock';
+import { setConcentrateMg } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 
 let t: TestApp;
@@ -128,7 +128,7 @@ describe('search', () => {
       from: { price: 69_000, ml: 10, regularPrice: null },
     });
     // no concentrate left: no volume fills (ADR 0043)
-    await setConcentrateUl(t, 'aventus', 0);
+    await setConcentrateMg(t, 'aventus', 0);
     const [hit] = await search('aventus');
     expect(hit).toMatchObject({ soldOut: true, from: null });
   });
