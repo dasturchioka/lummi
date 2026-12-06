@@ -194,6 +194,13 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 
 ## Gram ledger (V2 TZ, 2026-12-03; ADR 0046)
 
+**Customer's answers, 2026-12-06 (project chat, reply to our five questions):**
+- Spirit and oil were both measured in grams in the mixings already made: the «weighed» assumption holds, no recalculation of the spirit store.
+- Weighing day 2026-12-11: confirmed.
+- Low-oil threshold: 300 g stays for now, **but it must become individual per fragrance** (to build: a per-fragrance threshold that falls back to `stock.lowOilGrams`).
+- He will type the measured densities on the cards himself.
+- Net weight with a tare: **not needed** («the calculation is done during the weighing»). Dropped from the TZ scope.
+
 - **Was the spirit weighed in grams or measured in ml in the mixings already made?** (the TZ's own question). We assumed «weighed»: the old concentrate counts stay as the grams the panel showed and are flagged «Пересчитайте». If it was measured in ml, the spirit store must be recalculated. Answer due 2026-12-08.
 - **Transition (weighing) date.** Proposed 2026-12-11; editable by the team, not a setting.
 - **The low-oil threshold of 300 g** is the TZ's figure; an admin setting (`stock.lowOilGrams`).
