@@ -172,3 +172,26 @@ describe('deliveryEta', () => {
     expect(deliveryEta('uz', 48)).toBe('48 soatgacha');
   });
 });
+
+describe('the bot profile (description, about, commands)', () => {
+  const langs = ['ru', 'uz'] as const;
+  it('fits Telegram’s limits: description 512, about 120, a command line 3 to 256', () => {
+    for (const l of langs) {
+      const p = dictionaries[l].bot.profile;
+      expect([...p.description].length).toBeLessThanOrEqual(512);
+      expect([...p.about].length).toBeLessThanOrEqual(120);
+      expect([...p.commandStart].length).toBeGreaterThanOrEqual(3);
+      expect([...p.commandStart].length).toBeLessThanOrEqual(256);
+    }
+  });
+  it('keeps to the brand’s word rules and at most 2 emoji', () => {
+    const banned = /копи[яию]|реплик|оригинал|oil perfume|масляные духи|nusxa|replika|original/i;
+    for (const l of langs) {
+      const p = dictionaries[l].bot.profile;
+      for (const text of [p.description, p.about, p.commandStart]) {
+        expect(text).not.toMatch(banned);
+        expect(text.match(/\p{Extended_Pictographic}/gu) ?? []).toHaveLength(0);
+      }
+    }
+  });
+});

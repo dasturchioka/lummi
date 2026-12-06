@@ -163,6 +163,7 @@ Then add `COMPOSE_PROFILES=userbot` to `.env` and `$dc up -d userbot`. Deploys k
 
 - `/setdomain` for the staging bot = `admin.<DOMAIN>` (the admin Login Widget).
 - Bot Settings > Configure Mini App > set `https://<DOMAIN>/` as the bot's main Mini App (needed for `?startapp=` links).
+- Not needed in BotFather: the description, the about line and the commands menu (RU + UZ). The bot sets them at every start (`BotService.setProfile`); a hand-set value is overwritten. The bot's name and photo are set by hand here.
 
 ## Production now (shared VPS 185.209.228.62, since 2026-11-23)
 

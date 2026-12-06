@@ -86,6 +86,7 @@ export class BotService implements OnApplicationShutdown {
     } else {
       this.log.warn('MINIAPP_URL is not set: no menu button and no web_app button on /start');
     }
+    await this.setProfile();
     if (this.env.BOT_MODE === 'polling') {
       await this.bot.api.deleteWebhook(); // getUpdates refuses to run while a webhook is set
       this.bot
@@ -100,6 +101,31 @@ export class BotService implements OnApplicationShutdown {
         allowed_updates: [...ALLOWED_UPDATES],
       });
       this.log.log('webhook set');
+    }
+  }
+
+  /**
+   * The bot's own profile in Telegram: description, about line and the commands menu, in both
+   * languages, so a deploy keeps them current and nobody sets them by hand in BotFather. The
+   * default (a language we have no text for) is Russian, like the menu button. Best effort: a
+   * failure is logged, and the bot starts anyway. Name and photo stay the owner's (BotFather).
+   */
+  async setProfile(): Promise<void> {
+    const targets: { language_code?: 'ru' | 'uz'; language: Language }[] = [
+      { language: 'ru' }, // no language_code: the default for every other language
+      { language_code: 'ru', language: 'ru' },
+      { language_code: 'uz', language: 'uz' },
+    ];
+    for (const { language_code, language } of targets) {
+      const p = dictionaries[language].bot.profile;
+      const opts = language_code ? { language_code } : {};
+      try {
+        await this.bot.api.setMyDescription(p.description, opts);
+        await this.bot.api.setMyShortDescription(p.about, opts);
+        await this.bot.api.setMyCommands([{ command: 'start', description: p.commandStart }], opts);
+      } catch (e) {
+        this.log.warn(`bot profile (${language_code ?? 'default'}) not set: ${describeError(e)}`);
+      }
     }
   }
 
