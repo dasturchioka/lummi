@@ -191,3 +191,13 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 - **Returns give back a flacon and a box** with the liquid (the bottle is back on the shelf). Confirm, or say if a returned bottle is thrown away.
 - **Spirit for mixing is required:** mixing is refused while the «Спирт» count is short, so the owner first receives his spirit on the stock page. Confirm, or say if mixing should go on and ask for a recount, as flacons do.
 - **The fold of bottles into concentrate** counts each bottle on hand as its fill (10 ml at 3 % loss = 10.3 ml) and its flacon and box as in stock. If his shelf holds bottles that stay bottles (not poured back), he may keep them as concentrate (the next sale «fills» one) or recount.
+
+## Gram ledger (V2 TZ, 2026-12-03; ADR 0046)
+
+- **Was the spirit weighed in grams or measured in ml in the mixings already made?** (the TZ's own question). We assumed «weighed»: the old concentrate counts stay as the grams the panel showed and are flagged «Пересчитайте». If it was measured in ml, the spirit store must be recalculated. Answer due 2026-12-08.
+- **Transition (weighing) date.** Proposed 2026-12-11; editable by the team, not a setting.
+- **The low-oil threshold of 300 g** is the TZ's figure; an admin setting (`stock.lowOilGrams`).
+- **Densities:** all 82 start as the TZ's estimates; the owner measures 100 ml of the best sellers (10 to 15 first) and types them on the card.
+- **Spirit receipt in litres or kg, and net weight with a tare** are in the TZ and not built yet. Ask the customer whether they are needed before the deadline or can follow.
+- **Cost uses the default density** for every fragrance (the TZ writes the fragrance's own). Confirm that the ≤ 1.3 % difference is acceptable or ask for per-fragrance cost.
+
