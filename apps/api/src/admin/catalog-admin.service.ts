@@ -242,6 +242,7 @@ export class CatalogAdminService {
       isNew: f.isNew,
       hidden: f.hidden,
       notes: { top: level('top'), heart: level('heart'), base: level('base') },
+      lowOilGrams: f.lowOilGrams,
       shownCount: f.shownCount,
       shownDefault: shownCfg['stock.shownDefault'],
       shownMax: shownCfg['stock.shownMax'],
@@ -335,6 +336,7 @@ export class CatalogAdminService {
         ...this.columns(input),
         slug,
         code,
+        lowOilGrams: input.lowOilGrams ?? null,
         densityMgPerMl: density,
         ...concentrateColumns(concentrateMg, density),
       })
@@ -415,6 +417,8 @@ export class CatalogAdminService {
       .update(fragrances)
       .set({
         ...this.columns(input),
+        // omitted: not touched; null: back to the setting (the import and older forms omit it)
+        ...(input.lowOilGrams !== undefined ? { lowOilGrams: input.lowOilGrams } : {}),
         // a count saved from the form is a weighed one: it clears «Пересчитайте» (ADR 0046)
         ...(counted !== null
           ? { ...concentrateColumns(counted, locked.densityMgPerMl), needsWeighing: false }

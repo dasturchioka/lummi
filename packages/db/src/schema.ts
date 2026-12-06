@@ -645,6 +645,8 @@ export const fragrances = pgTable(
       .default('estimate'),
     /** The count predates the gram ledger: weigh it («Пересчитайте»); cleared by a saved count. */
     needsWeighing: boolean('needs_weighing').notNull().default(false),
+    /** This fragrance's own «Мало масла» threshold in whole grams; null = the setting `stock.lowOilGrams`. */
+    lowOilGrams: integer('low_oil_grams'),
     isHit: boolean('is_hit').notNull().default(false),
     isNew: boolean('is_new').notNull().default(false),
     hidden: boolean('hidden').notNull().default(false),
@@ -667,6 +669,7 @@ export const fragrances = pgTable(
     check('fragrances_oil_mg_check', sql`${t.oilMg} >= 0`),
     check('fragrances_concentrate_ul_check', sql`${t.concentrateUl} >= 0`),
     check('fragrances_concentrate_mg_check', sql`${t.concentrateMg} >= 0`),
+    check('fragrances_low_oil_check', sql`${t.lowOilGrams} is null or ${t.lowOilGrams} >= 1`),
     check('fragrances_density_check', sql`${t.densityMgPerMl} between 700 and 1100`),
     check('fragrances_density_source_check', sql`${t.densitySource} in ('estimate', 'measured')`),
   ],

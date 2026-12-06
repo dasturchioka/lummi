@@ -274,7 +274,8 @@ export const fragranceStockSchema = z.object({
   bottles: z.array(volumeBottlesSchema),
   /** The oil balance. */
   oilGrams: z.number(),
-  /** From `stock.lowOilGrams`. */
+  /** The threshold the level is read against: the fragrance's own, else `stock.lowOilGrams`. */
+  lowOilGrams: z.number(),
   oilLevel: z.enum(OIL_LEVELS),
   /**
    * Stock at cost, whole so'm, for the owner only (null for a manager): the oil at the average

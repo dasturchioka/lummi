@@ -879,6 +879,52 @@ describe('the weighing day (V2 TZ, ADR 0046)', () => {
   });
 });
 
+describe("a fragrance's own low-oil threshold (the customer, 2026-12-06)", () => {
+  const create = async () => {
+    const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(0) });
+    if (created.status !== 201) throw new Error(`create ${created.status}`);
+    await t.db.update(fragrances).set({ oilMg: 100_000 }).where(eq(fragrances.id, created.body.id));
+    return created.body;
+  };
+  const save = (id: number, lowOilGrams?: number | null) =>
+    owner.client.admin.catalog.fragrances.update({
+      params: { id },
+      body: { ...formInput(0, 0), ...(lowOilGrams === undefined ? {} : { lowOilGrams }) },
+    });
+
+  it('overrides the setting for that fragrance only, null goes back to the setting, and it is audited', async () => {
+    const f = await create();
+    // no threshold of its own: the setting's 300 g, so 100 g is low
+    expect((await page(f.id)).stock).toMatchObject({
+      oilGrams: 100,
+      lowOilGrams: 300,
+      oilLevel: 'low',
+    });
+    expect(f.lowOilGrams).toBeNull();
+
+    const res = await save(f.id, 50);
+    expect(res.status === 200 && res.body.lowOilGrams).toBe(50);
+    expect((await page(f.id)).stock).toMatchObject({ lowOilGrams: 50, oilLevel: 'ok' });
+    const [changed] = await audits('catalog.fragrance_updated');
+    expect(changed?.payload).toMatchObject({ changed: expect.arrayContaining(['lowOilGrams']) });
+
+    // a save that does not carry it leaves it alone (the import, an older form)
+    await save(f.id);
+    expect((await page(f.id)).stock.lowOilGrams).toBe(50);
+
+    await save(f.id, null);
+    expect((await page(f.id)).stock).toMatchObject({ lowOilGrams: 300, oilLevel: 'low' });
+  });
+
+  it('refuses a threshold under 1 g or with a fraction, and writes nothing', async () => {
+    const f = await create();
+    for (const lowOilGrams of [0, -5, 1.5]) {
+      await expect(save(f.id, lowOilGrams), String(lowOilGrams)).rejects.toThrow(/got: 400/);
+    }
+    expect((await page(f.id)).stock.lowOilGrams).toBe(300);
+  });
+});
+
 describe("a fragrance's measured density (V2 TZ, ADR 0046)", () => {
   const create = async () => {
     // a new fragrance starts at the default density setting: the real 0.853 here

@@ -126,7 +126,7 @@ $dc up -d --wait
 
 ## The gram ledger: deploy and weighing day (ADR 0046)
 
-**Before the deploy.** The release carries migrations 0047 to 0050. Take a backup first (see "Backups and restore"). Rehearse on a restored copy of the newest dump in a throwaway postgres, never on the live database: `npm run db:migrate`, then check that for every fragrance `concentrate_mg` is not null, that Σ stock moves = the balance, and that the ethanol consumable reads unit `g`. The deploy script runs the migrations and the resync itself. A failed resync does not abort the deploy: the script prints a warning and the command (repeatable by hand).
+**Before the deploy.** The release carries migrations 0047 to 0051 (0051 adds the nullable per-fragrance low-oil threshold). Take a backup first (see "Backups and restore"). Rehearse on a restored copy of the newest dump in a throwaway postgres, never on the live database: `npm run db:migrate`, then check that for every fragrance `concentrate_mg` is not null, that Σ stock moves = the balance, and that the ethanol consumable reads unit `g`. The deploy script runs the migrations and the resync itself. A failed resync does not abort the deploy: the script prints a warning and the command (repeatable by hand).
 
 **Rolling back past 0048 (the spirit).** 0048 turns the spirit consumable's unit to `g` and its balance, threshold and history deltas from ml into grams (× 0.807), and replaces the unit check. The release before it reads that balance as ml (about 24 % less than the real litres) and cannot link a spirit item in `ml`. After a rollback, set the spirit row back by hand (`unit = 'ml'`, balance and threshold ÷ 0.807) from the pre-deploy dump's figures, and count it again on the stock page. Prefer rolling forward with a fix.
 

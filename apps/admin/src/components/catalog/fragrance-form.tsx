@@ -114,6 +114,8 @@ function toForm(f: FragranceAdmin | null): FragranceInput {
     loadedConcentrateMl: f.stock.concentrateMl,
     // the density now, g/ml: the server writes it only when it differs (ADR 0046)
     densityGPerMl: f.stock.densityMgPerMl / 1000,
+    // this fragrance's own low-oil threshold; empty = the setting
+    lowOilGrams: f.lowOilGrams,
   };
 }
 
@@ -754,6 +756,20 @@ export function FragranceForm({
               inputMode="decimal"
               className="max-w-48 tabular-nums"
               {...reg('concentrateMl', { setValueAs: decimal })}
+            />
+          </Field>
+          <Field
+            id="f-low-oil"
+            label={c.lowOil}
+            hint={c.lowOilHint}
+            error={err(errors.lowOilGrams)}
+          >
+            <Input
+              inputMode="numeric"
+              className="max-w-48 tabular-nums"
+              {...reg('lowOilGrams', {
+                setValueAs: (x) => (x === '' || x == null ? null : Number(x)),
+              })}
             />
           </Field>
           {initial && (

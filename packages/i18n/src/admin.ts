@@ -1081,6 +1081,7 @@ export const adminMessages = defineMessages(
           keyNotesRu: 'ключевые ноты (RU)',
           keyNotesUz: 'ключевые ноты (UZ)',
           internalRemark: 'заметка для команды',
+          lowOilGrams: 'порог «Мало масла»',
           uzumUrl: 'ссылка Uzum',
           oilPrice: 'цена масла',
           tier: 'категория масла',
@@ -1386,6 +1387,9 @@ export const adminMessages = defineMessages(
         concentrateHint:
           'Из неё наполняются флаконы всех объёмов при передаче в BTS. Изменение записывается в историю склада.',
         reservedMl: 'В резерве: {n} мл',
+        lowOil: 'Порог «Мало масла», г',
+        lowOilHint:
+          'Пусто — общий порог из настроек. Задайте число, если для этого аромата нужен свой.',
         density: 'Плотность готового, г/мл',
         densityHint:
           'Сейчас: {source}. Взвесьте 100 мл и введите вес: отметка станет «измерено». Граммы остатка не меняются, пересчитываются «≈ мл» и доступные флаконы. Изменение пишется в журнал.',
@@ -4714,6 +4718,7 @@ export const adminMessages = defineMessages(
           keyNotesRu: 'asosiy notalar (RU)',
           keyNotesUz: 'asosiy notalar (UZ)',
           internalRemark: 'jamoa uchun eslatma',
+          lowOilGrams: 'moy chegarasi',
           uzumUrl: 'Uzum havolasi',
           oilPrice: 'moy narxi',
           tier: 'moy toifasi',
@@ -5021,6 +5026,9 @@ export const adminMessages = defineMessages(
         concentrateHint:
           'Undan BTSga topshirishda barcha hajmdagi flakonlar toʻldiriladi. Oʻzgarish ombor tarixiga yoziladi.',
         reservedMl: 'Zaxirada: {n} ml',
+        lowOil: 'Moy chegarasi («Moy kam»), g',
+        lowOilHint:
+          'Boʻsh qoldirilsa, sozlamalardagi umumiy chegara ishlaydi. Bu atirga alohida chegara kerak boʻlsa, raqam yozing.',
         density: 'Tayyor atir zichligi, g/ml',
         densityHint:
           'Hozir: {source}. 100 ml ni torting va vaznini kiriting: belgi «oʻlchangan» boʻladi. Qoldiq grammi oʻzgarmaydi, «≈ ml» va mavjud flakonlar qayta hisoblanadi. Oʻzgarish jurnalga yoziladi.',

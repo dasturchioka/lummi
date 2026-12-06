@@ -63,6 +63,7 @@ export function fragranceStock(
     densityMgPerMl: number;
     densitySource: 'estimate' | 'measured';
     needsWeighing: boolean;
+    lowOilGrams: number | null;
   },
   reservedMg: number,
   soldMls: readonly number[],
@@ -76,6 +77,8 @@ export function fragranceStock(
   const d = f.densityMgPerMl;
   const fill = (ml: number) => fillMg(ml, d, l.fillingLossPercent);
   const oilGrams = gramsFromMg(f.oilMg);
+  // the fragrance's own threshold, else the setting
+  const oilThreshold = f.lowOilGrams ?? ctx.lowOilGrams;
   let value: FragranceStock['value'] = null;
   if (ctx.withValue) {
     const oil = oilValue(f.oilMg, receipts);
@@ -109,7 +112,8 @@ export function fragranceStock(
       .sort((a, b) => a - b)
       .map((ml) => ({ ml, available: bottlesOf(freeMg, fill(ml)) })),
     oilGrams,
-    oilLevel: stockLevelOf(oilGrams, ctx.lowOilGrams),
+    lowOilGrams: oilThreshold,
+    oilLevel: stockLevelOf(oilGrams, oilThreshold),
     value,
     drafts,
   };
@@ -132,6 +136,7 @@ export async function fragranceStocks(
       densityMgPerMl: fragrances.densityMgPerMl,
       densitySource: fragrances.densitySource,
       needsWeighing: fragrances.needsWeighing,
+      lowOilGrams: fragrances.lowOilGrams,
     })
     .from(fragrances)
     .where(inArray(fragrances.id, list));
