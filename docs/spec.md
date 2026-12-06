@@ -457,3 +457,5 @@ Customer decisions from the project chat. They override the TZ sections they nam
 
 ## Appendix — app texts (drafts)
 About, FAQ, Returns, Delivery & payment drafts in RU + UZ are in the TZ appendix (last page of the txt dump). Public offer comes from the customer's lawyer. Returns draft: damaged / leaking / wrong item → contact within `[3]` days with a photo → replacement or refund; opened perfume of proper quality is not returnable.
+
+- **2026-12-06 — Discovery sets of 2 to 9 fragrances (§3.4; ADR 0047, owner's request).** A set the owner adds in the panel holds 2 to 9 different fragrances (it is saved with its own count; an edit may change it). The main Discovery set, the 5 × 5 ml set and the builder stay at five. A set short of its size is not for sale. Price, photo, stock, Uzum link and the set discount right work as for any set; the right covers the set's fragrances. **To confirm with the customer:** whether a 2–9 set earns the 20% upgrade right like a five-set (built so: it does).

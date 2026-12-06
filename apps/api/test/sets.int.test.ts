@@ -336,7 +336,9 @@ describe('admin: the Discovery set', () => {
         })
       ).status;
     expect(await send([ids[0]!, ids[0]!, ids[1]!, ids[2]!, ids[3]!])).toBe(400);
-    expect(await send(ids.slice(0, 4))).toBe(400);
+    // the main set takes exactly five (ADR 0047); the schema allows 2 to 9, the service holds it to five
+    expect(await send(ids.slice(0, 4))).toBe(422);
+    expect(await send(ids.slice(0, 1))).toBe(400);
     expect(await send([...ids.slice(0, 4), 999_999])).toBe(422);
   });
 

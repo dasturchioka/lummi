@@ -26,6 +26,8 @@ export const setsMessages = defineMessages(
           line: 'Discovery set 5 × 5 мл',
         },
       },
+      /** The line under a set the owner added with its own count of vials (ADR 0047): the count is the list below. */
+      leadAny: 'Ароматы по {ml} мл в одной коробке',
       inside: 'Что внутри',
       toCart: 'В корзину',
       soldOut: 'Нет в наличии',
@@ -58,6 +60,7 @@ export const setsMessages = defineMessages(
   {
     sets: {
       setsLabel: 'Toʻplamlar',
+      leadAny: 'Bitta qutida {ml} ml’dan iforlar',
       discovery: {
         10: {
           title: 'Discovery set',
