@@ -12,6 +12,8 @@ function failure(f: ConsumableFailure) {
       return { status: 404 as const, body: { code: 'not_found' as const } };
     case 'link_taken':
       return { status: 409 as const, body: { code: 'link_taken' as const, fields: ['ml'] } };
+    case 'wrong_unit':
+      return { status: 409 as const, body: { code: 'wrong_unit' as const } };
     case 'changed':
       return { status: 409 as const, body: { code: 'changed' as const, current: f.current } };
     case 'try_again':
@@ -56,6 +58,8 @@ export class ConsumablesController {
     return tsRestHandler(adminContract.consumables.receive, async ({ params, body }) => {
       const res = await this.items.receive(actor, params.id, body);
       if (res.ok) return { status: 201 as const, body: res.value };
+      if (res.reason === 'wrong_unit')
+        return { status: 409 as const, body: { code: 'wrong_unit' as const } };
       return { status: 404 as const, body: { code: 'not_found' as const } };
     });
   }

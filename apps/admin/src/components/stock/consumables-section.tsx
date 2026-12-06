@@ -43,6 +43,16 @@ type C = AdminMessages['stock']['consumables'];
 type Open = { kind: 'receive' | 'edit' | 'history'; item: Consumable } | { kind: 'add' };
 
 /** A typed whole count (the stock page's one parser), at least `min`. */
+/** A kilogram or litre figure: above zero, up to three decimals, a comma or a dot. */
+const decimal3 = (text: string): number | null => {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,6}(\.\d{1,3})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? n : null;
+};
+/** The spirit's litres beside its grams (the TZ's 1 l = 807 g; the server converts by the setting). */
+const litresOf = (grams: number) => Math.round((grams / 807) * 10) / 10;
+
 const whole = (text: string, min: number): number | null => {
   const n = parseCount(text, 'pcs', MAX_CONSUMABLE_COUNT);
   return n !== null && n >= min ? n : null;
@@ -71,7 +81,11 @@ export function ConsumablesSection({
   const archived = items.filter((i) => i.archived);
   const shown = showArchived ? [...active, ...archived] : active;
   const nameOf = (i: Consumable) => (language === 'uz' ? i.nameUz : i.nameRu);
-  const amount = (i: Consumable, n: number) => fill(c.amount, { n: num(n), unit: c.units[i.unit] });
+  const amount = (i: Consumable, n: number) =>
+    fill(c.amount, { n: num(n), unit: c.units[i.unit] }) +
+    (i.use === 'ethanol' && i.unit === 'g'
+      ? ` (${fill(c.approxLitres, { n: num(litresOf(n)) })})`
+      : '');
   const useOf = (i: Consumable) =>
     i.use === 'other'
       ? null
@@ -340,21 +354,26 @@ function ReceiveForm({
   onCancel: () => void;
 }) {
   const [quantity, setQuantity] = useState('');
+  // the spirit comes in grams, kilograms or litres (V2 TZ); everything else in its own unit
+  const spirit = item.use === 'ethanol' && item.unit === 'g';
+  const [unit, setUnit] = useState<'g' | 'kg' | 'l'>('g');
   const [note, setNote] = useState('');
   const [bad, setBad] = useState(false);
   const submit = useSubmit();
+  const decimal = spirit && unit !== 'g';
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const n = whole(quantity, 1);
+        const n = decimal ? decimal3(quantity) : whole(quantity, 1);
         setBad(n === null);
         if (n === null) return;
+        const amountBody = !decimal ? { quantity: n } : unit === 'kg' ? { kg: n } : { litres: n };
         void submit.run(
           () =>
             browserApi.consumables.receive({
               params: { id: item.id },
-              body: { quantity: n, ...(note.trim() ? { note: note.trim() } : {}) },
+              body: { ...amountBody, ...(note.trim() ? { note: note.trim() } : {}) },
             }),
           (res) => (res.status === 201 ? (onDone(res.body), null) : 'failed'),
         );
@@ -365,14 +384,41 @@ function ReceiveForm({
         {fill(c.amount, { n: num(item.onHand), unit: c.units[item.unit] })}
       </DialogDescription>
       <div className="mt-5 grid gap-4">
+        {spirit && (
+          <Field
+            id="receive-unit"
+            label={c.receiveUnit}
+            hint={unit === 'l' ? c.litresHint : undefined}
+          >
+            <Select
+              value={unit}
+              onChange={(e) => {
+                setUnit(e.target.value as 'g' | 'kg' | 'l');
+                setBad(false);
+              }}
+            >
+              <option value="g">{c.units.g}</option>
+              <option value="kg">{c.kg}</option>
+              <option value="l">{c.litres}</option>
+            </Select>
+          </Field>
+        )}
         <Field
           id="receive-qty"
-          label={fill(c.quantity, { unit: c.units[item.unit] })}
-          error={bad ? fill(c.wholeNumber, { min: '1' }) : undefined}
+          label={fill(c.quantity, {
+            unit: spirit
+              ? unit === 'g'
+                ? c.units.g
+                : unit === 'kg'
+                  ? c.kg
+                  : c.litres
+              : c.units[item.unit],
+          })}
+          error={bad ? (decimal ? c.decimalNumber : fill(c.wholeNumber, { min: '1' })) : undefined}
         >
           <Input
             autoFocus
-            inputMode="numeric"
+            inputMode={decimal ? 'decimal' : 'numeric'}
             autoComplete="off"
             className="w-40 tabular-nums"
             value={quantity}

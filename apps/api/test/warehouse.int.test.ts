@@ -7,6 +7,7 @@ import {
   discoverySet,
   discoverySetItems,
   and,
+  desc,
   eq,
   fragrances,
   settings,
@@ -763,6 +764,44 @@ describe('the history', () => {
       ['correction', 'form', 30.899, owner.staff.name],
       ['correction', 'form', 51.501, owner.staff.name],
     ]);
+  });
+});
+
+describe('the spirit comes in litres or kilograms (V2 TZ, ADR 0046)', () => {
+  const spirit = () => consumable(t, 'ethanol');
+  const receive = async (id: number, body: object) =>
+    owner.client.admin.consumables.receive({ params: { id }, body: body as never });
+
+  beforeEach(async () => {
+    // the TZ's constant 0.807 g/ml, not the calculator's 1
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+    await t.db.update(consumables).set({ onHand: 0 }).where(eq(consumables.use, 'ethanol'));
+  });
+
+  it('takes litres at 0.807 g/ml: 10 l are 8 070 g, the history line carries the grams', async () => {
+    const { id } = await spirit();
+    expect((await receive(id, { litres: 10, note: 'Канистра' })).status).toBe(201);
+    expect((await spirit()).onHand).toBe(8070);
+    const [move] = await t.db.select().from(stockMoves).orderBy(desc(stockMoves.id)).limit(1);
+    expect(move?.consumables).toEqual({ [id]: 8070 });
+  });
+
+  it('takes kilograms as they are: 5 kg are 5 000 g', async () => {
+    const { id } = await spirit();
+    expect((await receive(id, { kg: 5 })).status).toBe(201);
+    expect((await spirit()).onHand).toBe(5000);
+  });
+
+  it('refuses litres on a piece item and two quantities at once, and writes nothing', async () => {
+    const flacon = await consumable(t, 'flacon', 10);
+    const before = flacon.onHand;
+    const piece = await receive(flacon.id, { litres: 1 });
+    expect(piece.status).toBe(409);
+    expect(piece.body).toMatchObject({ code: 'wrong_unit' });
+    expect((await consumable(t, 'flacon', 10)).onHand).toBe(before);
+    const { id } = await spirit();
+    await expect(receive(id, { quantity: 100, litres: 1 })).rejects.toThrow(/got: 400/);
+    expect((await spirit()).onHand).toBe(0);
   });
 });
 

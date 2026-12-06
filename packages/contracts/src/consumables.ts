@@ -61,10 +61,20 @@ export const consumableUpdateSchema = z.object({
 export type ConsumableUpdate = z.infer<typeof consumableUpdateSchema>;
 
 /** Received: how many units came in. */
-export const consumableReceiptBodySchema = z.object({
-  quantity: z.number().int().min(1).max(MAX_CONSUMABLE_COUNT),
-  note: z.string().trim().max(CONSUMABLE_NOTE_MAX).optional(),
-});
+export const consumableReceiptBodySchema = z
+  .object({
+    /** Pieces, or whole grams for an item counted in grams. */
+    quantity: z.number().int().min(1).max(MAX_CONSUMABLE_COUNT).optional(),
+    /** An item counted in grams (the spirit) may come in litres: 1 l = the ethanol density's grams (V2 TZ). */
+    litres: z.number().positive().max(MAX_CONSUMABLE_COUNT).optional(),
+    /** ... or in kilograms. */
+    kg: z.number().positive().max(MAX_CONSUMABLE_COUNT).optional(),
+    note: z.string().trim().max(CONSUMABLE_NOTE_MAX).optional(),
+  })
+  .refine((v) => [v.quantity, v.litres, v.kg].filter((x) => x !== undefined).length === 1, {
+    message: 'one_quantity',
+    path: ['quantity'],
+  });
 export type ConsumableReceiptBody = z.infer<typeof consumableReceiptBodySchema>;
 
 /** A count: compare-and-set against the count shown, with a reason. */
@@ -113,6 +123,8 @@ export const consumablesErrorSchema = z.object({
     'invalid',
     /** Another active item already has this use and ml. */
     'link_taken',
+    /** Litres or kilograms on an item that is not counted in grams. */
+    'wrong_unit',
     /** A count compared against one that moved meanwhile: nothing written. */
     'changed',
     'try_again',
