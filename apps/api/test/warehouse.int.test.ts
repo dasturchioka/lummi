@@ -836,6 +836,60 @@ describe('the weighing day (V2 TZ, ADR 0046)', () => {
     expect(history[0]).toMatchObject({ kind: 'correction', concentrateMg: 23_456 });
   });
 
+  it('counts the net of a weighing with a tare: gross 1000.5 g less 250.25 g is 750.25 g, and the history says how it was weighed', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 1000.5, tareGrams: 250.25, expectedMg: 100_000, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(200);
+    expect((await page(id)).stock.concentrateMg).toBe(750_250);
+    const [move] = await t.db
+      .select()
+      .from(stockMoves)
+      .where(and(eq(stockMoves.fragranceId, id), eq(stockMoves.kind, 'correction')));
+    expect(move).toMatchObject({ concentrateMg: 650_250 });
+    expect(move?.details).toMatchObject({ source: 'stock', grossMg: 1_000_500, tareMg: 250_250 });
+    const [audit] = await audits('warehouse.concentrate_corrected');
+    expect(audit?.payload).toMatchObject({
+      concentrateMg: [100_000, 750_250],
+      grossMg: 1_000_500,
+      tareMg: 250_250,
+    });
+  });
+
+  it('counts a plain weighing as before: no tare, no gross or tare in the record', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 123.456, expectedMg: 100_000, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(200);
+    expect((await page(id)).stock.concentrateMg).toBe(123_456);
+    const [audit] = await audits('warehouse.concentrate_corrected');
+    expect(audit?.payload).not.toHaveProperty('tareMg');
+    expect(audit?.payload).not.toHaveProperty('grossMg');
+  });
+
+  it('refuses a tare above the weighed grams and a tare with ml, and writes nothing', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    for (const body of [
+      { grams: 100, tareGrams: 100.001 },
+      { ml: 10, tareGrams: 5 },
+    ]) {
+      await expect(
+        owner.client.admin.warehouse.countConcentrate({
+          params: { id },
+          body: { ...body, reason: 'Взвешивание' } as never,
+        }),
+      ).rejects.toThrow(/got: 400/);
+    }
+    expect((await page(id)).stock.concentrateMg).toBe(100_000);
+  });
+
   it('answers a stale count with the milligrams as they are now, so the editor can retry exactly', async () => {
     const id = await fragranceId();
     await setConcentrateMg(t, id, 100_000);

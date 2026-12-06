@@ -206,6 +206,16 @@ export const concentrateCountBodySchema = z
       .max(MAX_CONCENTRATE_ML)
       .refine(hasAtMostDecimals(3), 'at most 3 decimals')
       .optional(),
+    /**
+     * The container's own weight, grams (V2 TZ «вес нетто»): with `grams` the count is the weighed
+     * gross less this tare. Only with `grams`; never above it.
+     */
+    tareGrams: z
+      .number()
+      .min(0)
+      .max(MAX_CONCENTRATE_ML)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
     /** The ml the editor was looking at: when the stored count moved, 409 `changed` with it. */
     expectedMl: z.number().min(0).optional(),
     /** The same check on the milligrams the editor was shown (`concentrateMg`); wins over `expectedMl`. */
@@ -215,6 +225,10 @@ export const concentrateCountBodySchema = z
   .refine((v) => (v.ml === undefined) !== (v.grams === undefined), {
     message: 'ml_or_grams',
     path: ['ml'],
+  })
+  .refine((v) => v.tareGrams === undefined || (v.grams !== undefined && v.tareGrams <= v.grams), {
+    message: 'tare_needs_grams',
+    path: ['tareGrams'],
   });
 export type ConcentrateCountBody = z.infer<typeof concentrateCountBodySchema>;
 

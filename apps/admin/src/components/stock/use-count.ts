@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { countText, parseCount, type CountEdit, type CountUnit } from './count-editor';
+import { countText, netOf, parseCount, type CountEdit, type CountUnit } from './count-editor';
 
 /** What a count's request came back with. */
 export type CountAnswer =
@@ -15,27 +15,47 @@ export interface CountRow {
   reserved: number;
   unit: CountUnit;
   max: number;
+  /** The row may be weighed in its container: a tare field next to the count (concentrate). */
+  tare?: boolean;
 }
 
 /**
  * The stock page's count flow, one for every counted row (a fragrance's concentrate, a Discovery
  * set's boxes): open, type with a reason, ask first below the reserve, compare-and-set against the
  * count the row showed (or the one a 409 returned), refresh the page on success.
+ *
+ * A row with `tare` may also take the container's weight: then the typed count is the gross, the
+ * counted value is the net (gross − tare), and `send` gets the gross and the tare (V2 TZ).
  */
 export function useCount(
-  send: (key: string, value: number, expected: number, reason: string) => Promise<CountAnswer>,
+  send: (
+    key: string,
+    value: number,
+    expected: number,
+    reason: string,
+    tareGrams?: number,
+  ) => Promise<CountAnswer>,
 ) {
   const router = useRouter();
   const [editing, setEditing] = useState<{ key: string; edit: CountEdit } | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [savedKey, setSavedKey] = useState<string | null>(null);
+  const [tareText, setTareText] = useState('');
   const set = (key: string, edit: CountEdit) => setEditing({ key, edit });
-  const close = () => setEditing(null);
+  const close = () => {
+    setEditing(null);
+    setTareText('');
+  };
 
   async function save(r: CountRow, value: number, expected: number, reason: string) {
     setSaving(r.key);
+    // the tare as typed when the count was submitted; value is the net, so the gross is net + tare
+    const tare = r.tare && tareText.trim() !== '' ? parseCount(tareText, 'ml', r.max) : null;
     try {
-      const res = await send(r.key, value, expected, reason);
+      const res =
+        tare === null
+          ? await send(r.key, value, expected, reason)
+          : await send(r.key, Math.round((value + tare) * 1000) / 1000, expected, reason, tare);
       if (res.kind === 'saved') {
         close();
         setSavedKey(r.key);
@@ -61,6 +81,8 @@ export function useCount(
     editing,
     saving,
     savedKey,
+    tareText,
+    setTareText,
     editOf: (key: string) => (editing?.key === key ? editing.edit : null),
     open(r: CountRow) {
       setSavedKey(null);
@@ -72,9 +94,18 @@ export function useCount(
         onChange: (value: string, reason: string) => set(r.key, { step: 'typing', value, reason }),
         onSubmit: (value: string, typed: string) => {
           const reason = typed.trim();
-          const next = parseCount(value, r.unit, r.max);
-          if (next === null)
+          const gross = parseCount(value, r.unit, r.max);
+          if (gross === null)
             return set(r.key, { step: 'typing', value, reason: typed, error: 'invalid' });
+          let next = gross;
+          if (r.tare && tareText.trim() !== '') {
+            const tare = parseCount(tareText, 'ml', r.max);
+            if (tare === null)
+              return set(r.key, { step: 'typing', value, reason: typed, error: 'invalid' });
+            if (tare > gross)
+              return set(r.key, { step: 'typing', value, reason: typed, error: 'tare' });
+            next = netOf(value, tareText, r.max) ?? gross;
+          }
           if (next === r.onHand) return close();
           if (!reason) return set(r.key, { step: 'typing', value, reason: typed, error: 'reason' });
           if (next < r.reserved) set(r.key, { step: 'below', value: next, reason });

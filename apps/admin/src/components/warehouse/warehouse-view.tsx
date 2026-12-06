@@ -126,11 +126,17 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
     reserved: stock.reservedGrams,
     unit: 'ml' as const,
     max: MAX_CONCENTRATE_ML,
+    tare: true,
   };
-  const count = useCount(async (_key, value, expected, reason) => {
+  const count = useCount(async (_key, value, expected, reason, tareGrams) => {
     const res = await browserApi.warehouse.countConcentrate({
       params: { id: data.fragranceId },
-      body: { grams: value, expectedMg: Math.round(expected * 1000), reason },
+      body: {
+        grams: value,
+        ...(tareGrams !== undefined ? { tareGrams } : {}),
+        expectedMg: Math.round(expected * 1000),
+        reason,
+      },
     });
     if (res.status === 200) return { kind: 'saved' };
     if (res.status === 409 && res.body.code === 'changed' && res.body.currentMg !== undefined)
@@ -199,6 +205,11 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
           unitLabel={t.stock.consumables.units.g}
           edit={edit}
           reserved={stock.reservedGrams}
+          tare={{
+            value: count.tareText,
+            onChange: count.setTareText,
+            densityMgPerMl: stock.densityMgPerMl,
+          }}
           saving={count.saving === 'concentrate'}
           t={t}
           {...count.handlers(row)}

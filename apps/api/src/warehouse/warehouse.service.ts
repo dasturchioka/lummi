@@ -652,9 +652,15 @@ export class WarehouseService {
           } as const;
         // typing the figure the page shows is no change; any other ml becomes whole mg at the density
         // grams weighed are the truth as typed (whole mg); the ml are converted at the density
+        // with a tare (V2 TZ «вес нетто») `grams` is the gross: the count is gross less tare, in whole mg
+        const grossMg = body.grams !== undefined ? mgFromGrams(body.grams) : undefined;
+        const tareMg = body.tareGrams !== undefined ? mgFromGrams(body.tareGrams) : undefined;
+        const weighed = {
+          ...(grossMg !== undefined && tareMg !== undefined ? { grossMg, tareMg } : {}),
+        };
         const to =
-          body.grams !== undefined
-            ? Math.round(body.grams * 1000)
+          grossMg !== undefined
+            ? grossMg - (tareMg ?? 0)
             : mlMatchesMg(body.ml!, f.concentrateMg, d)
               ? f.concentrateMg
               : mgFromMl(body.ml!, d);
@@ -670,7 +676,7 @@ export class WarehouseService {
             concentrateMg: to - f.concentrateMg,
             concentrateUl: ulFromMg(to, d) - ulFromMg(f.concentrateMg, d),
             reason: body.reason,
-            details: { source: 'stock' },
+            details: { source: 'stock', ...weighed },
           });
           await this.audit.record(tx, {
             actor: actorRef,
@@ -681,6 +687,7 @@ export class WarehouseService {
               fragrance: f.name,
               concentrateMl: [shownMl, round3(mlFromMg(to, d))],
               concentrateMg: [f.concentrateMg, to],
+              ...weighed,
               reason: body.reason,
             },
           });

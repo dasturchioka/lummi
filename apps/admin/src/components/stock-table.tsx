@@ -87,11 +87,17 @@ export function StockTable({
     reserved: r.reservedGrams,
     unit: 'ml',
     max: MAX_CONCENTRATE_ML,
+    tare: true,
   });
-  const count = useCount(async (key, value, expected, reason) => {
+  const count = useCount(async (key, value, expected, reason, tareGrams) => {
     const res = await browserApi.warehouse.countConcentrate({
       params: { id: Number(key.slice(1)) },
-      body: { grams: value, expectedMg: Math.round(expected * 1000), reason },
+      body: {
+        grams: value,
+        ...(tareGrams !== undefined ? { tareGrams } : {}),
+        expectedMg: Math.round(expected * 1000),
+        reason,
+      },
     });
     if (res.status === 200) return { kind: 'saved' };
     if (res.status === 409 && res.body.code === 'changed' && res.body.currentMg !== undefined)
@@ -109,6 +115,11 @@ export function StockTable({
         unitLabel={s.consumables.units.g}
         edit={edit}
         reserved={r.reservedGrams}
+        tare={{
+          value: count.tareText,
+          onChange: count.setTareText,
+          densityMgPerMl: r.densityMgPerMl,
+        }}
         saving={count.saving === keyOf(r)}
         t={t}
         {...count.handlers(countRow(r))}

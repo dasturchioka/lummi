@@ -205,6 +205,6 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 - **Transition (weighing) date.** Proposed 2026-12-11; editable by the team, not a setting.
 - **The low-oil threshold of 300 g** is the TZ's figure; an admin setting (`stock.lowOilGrams`).
 - **Densities:** all 82 start as the TZ's estimates; the owner measures 100 ml of the best sellers (10 to 15 first) and types them on the card.
-- **Net weight with a tare** (container minus tare, in a count) is in the TZ and not built yet. Ask the customer whether it is needed before the deadline or can follow. (The spirit's receipt in litres or kg is built.)
+- **Net weight with a tare** (container minus tare, in a count): built on the owner's instruction (2026-12-06) although the customer said the same day it was not needed. It is an optional field: `tareGrams` on the concentrate count, valid only with `grams` (then the gross), never above it; the count is gross less tare, exact to the milligram, and the history records `grossMg` and `tareMg`. A count without it behaves as before. (The spirit's receipt in litres or kg is built.)
 - **Cost uses each fragrance's own density** (done 2026-12-06, as the TZ writes). New costs move by up to 1.3 % against the default-density figures; order costs already frozen keep theirs.
 

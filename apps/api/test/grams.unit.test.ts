@@ -10,6 +10,7 @@ import {
   mgFromMl,
   ETHANOL_DENSITY_MG_PER_ML,
 } from '../src/cost/grams';
+import { mgFromGrams } from '../src/warehouse/oil';
 
 /**
  * Seam 2 (ADR 0028), the gram ledger (V2 TZ «учёт в граммах и миллилитрах», 2026-12-03). Every
@@ -146,5 +147,16 @@ describe("a Discovery set takes each vial at its own fragrance's density", () =>
     const taken = densities.map((d) => fillMg(10, d, 3));
     expect(taken).toEqual([8683, 8755, 8776, 8848, 8910]);
     expect(new Set(taken).size).toBe(5);
+  });
+});
+
+describe('net weight with a tare (V2 TZ «вес нетто»)', () => {
+  it('is exact to the milligram: 1000.5 g gross less 250.25 g tare is 750 250 mg', () => {
+    expect(mgFromGrams(1000.5) - mgFromGrams(250.25)).toBe(750_250);
+  });
+
+  it('does not drift on figures that are not exact in binary', () => {
+    expect(mgFromGrams(1.005) - mgFromGrams(0.285)).toBe(720);
+    expect(mgFromGrams(0.3) - mgFromGrams(0.1)).toBe(200);
   });
 });

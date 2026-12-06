@@ -29,6 +29,8 @@ A handover that the old API takes between this migration and the new containers 
 
 **Done since (2026-12-06).** Mixing takes weighed grams (`oilGrams`, optional `ethanolGrams`, else the 30/70 shares by weight; a bare `ml` still works). The ethanol is kept in whole grams: migration 0050 turns `consumables.unit` into text, converts the spirit's balance, threshold and history deltas at `cost.liquid.ethanolDensity` (0.807) and sets its unit to `g`; the mixing takes the weighed grams off the store gram for gram (half up) and a shortfall is told in grams. The price per litre in the cost model stays per litre of spirit until the costs move to grams. Rolling back past 0050 needs the spirit row put back by hand (run guide).
 
+**Net weight (2026-12-06).** The concentrate count takes an optional `tareGrams` (V2 TZ «вес нетто: ёмкость минус тара»), valid only with `grams`, never above it. `grams` is then the weighed gross (container plus concentrate) and the counted concentrate is the net, `mgFromGrams(grams) - mgFromGrams(tareGrams)`, exact in whole milligrams. The `correction` move's details and the audit entry record `grossMg` and `tareMg` beside the net, so the history shows how it was weighed; without a tare nothing changes. The customer said on 2026-12-06 it was not needed; it is built on the owner's instruction and stays optional.
+
 ## Considered Options
 
 - **Keep µl and add a conversion factor per fragrance.** Rejected: ml would still be the stored truth, and a corrected density would silently change the weighed stock.
