@@ -73,7 +73,7 @@ export function CustomersView({
   };
   const pageText = fill(c.page, { page: num(data.page), pages: num(pages) });
   return (
-    <>
+    <div data-wide>
       <PageHeader title={c.title} description={c.description} />
       <Card className="mb-4 p-4 lg:p-5">
         <form
@@ -238,7 +238,7 @@ export function CustomersView({
           </PageLink>
         </nav>
       )}
-    </>
+    </div>
   );
 }
 
