@@ -17,6 +17,10 @@ BEGIN
     UPDATE "stock_moves"
       SET "consumables" = jsonb_set("consumables", ARRAY[e.id::text], to_jsonb(round(("consumables" ->> e.id::text)::numeric * d)::bigint))
       WHERE "consumables" ? e.id::text;
+    -- what a move found short is recorded on it (details.short.consumables, positive ml)
+    UPDATE "stock_moves"
+      SET "details" = jsonb_set("details", ARRAY['short', 'consumables', e.id::text], to_jsonb(round(("details" #>> ARRAY['short', 'consumables', e.id::text])::numeric * d)::bigint))
+      WHERE "details" #> ARRAY['short', 'consumables'] ? e.id::text;
   END LOOP;
   UPDATE "consumables" SET "on_hand" = round("on_hand" * d)::int, "low_threshold" = round("low_threshold" * d)::int, "unit" = 'g'
     WHERE "use" = 'ethanol' AND "unit" = 'ml';

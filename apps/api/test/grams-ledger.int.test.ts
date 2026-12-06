@@ -212,6 +212,15 @@ describe('migration 0048: the spirit in grams', () => {
          VALUES ('mixing', $1::jsonb, '{}', 'system'), ('correction', $2::jsonb, '{}', 'system')`,
         [JSON.stringify({ [spirit!]: -70 }), JSON.stringify({ [flacon!]: -3 })],
       );
+      // a sale that found the spirit 100 ml short and a flacon 2 short: the short is recorded on the move
+      await pool.query(
+        `INSERT INTO stock_moves (kind, consumables, details, actor_type)
+         VALUES ('sale', $1::jsonb, $2::jsonb, 'system')`,
+        [
+          JSON.stringify({ [flacon!]: -1 }),
+          JSON.stringify({ short: { consumables: { [spirit!]: 100, [flacon!]: 2 } } }),
+        ],
+      );
 
       await migrateDb(url);
 
@@ -225,12 +234,17 @@ describe('migration 0048: the spirit in grams', () => {
         { use: 'ethanol', unit: 'g', on_hand: 807, low: 404 },
       ]);
       const m = await pool.query<{ kind: string; consumables: Record<string, number> }>(
-        `SELECT kind, consumables FROM stock_moves ORDER BY id`,
+        `SELECT kind, consumables FROM stock_moves WHERE kind <> 'sale' ORDER BY id`,
       );
       expect(m.rows).toEqual([
         { kind: 'mixing', consumables: { [spirit!]: -56 } },
         { kind: 'correction', consumables: { [flacon!]: -3 } },
       ]);
+      // the short too: 100 ml of spirit → 81 g (80.7), the flacons stay 2
+      const h = await pool.query<{ details: { short: { consumables: Record<string, number> } } }>(
+        `SELECT details FROM stock_moves WHERE kind = 'sale'`,
+      );
+      expect(h.rows[0]!.details.short.consumables).toEqual({ [spirit!]: 81, [flacon!]: 2 });
     } finally {
       await pool.end();
     }
@@ -259,6 +273,7 @@ describe('migration 0049: the settings by weight', () => {
         ['cost.liquid.ethanolPercent', 70],
         ['cost.liquid.fillingLossPercent', 4], // not touched
         ['cost.liquid.oilPercent', 30],
+        ['stock.lowOilGrams', 490], // the owner's 500 ml at the oil density 0.98 he had set
       ]);
     } finally {
       await pool.end();

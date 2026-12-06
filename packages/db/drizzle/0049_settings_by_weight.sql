@@ -6,4 +6,14 @@ INSERT INTO "settings" ("key", "value") VALUES
   ('cost.liquid.ethanolPercent', to_jsonb(70::numeric))
 ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value", "updated_at" = now();
 --> statement-breakpoint
+-- an owner's low-oil threshold in ml becomes grams at the oil density he had set (default 1), so it
+-- is not lost to the 300 g default; a threshold already set in grams wins
+INSERT INTO "settings" ("key", "value")
+SELECT 'stock.lowOilGrams',
+  to_jsonb(round((l."value" #>> '{}')::numeric * coalesce((d."value" #>> '{}')::numeric, 1)))
+FROM "settings" l
+LEFT JOIN "settings" d ON d."key" = 'cost.liquid.oilDensity'
+WHERE l."key" = 'stock.lowOilMl'
+ON CONFLICT ("key") DO NOTHING;
+--> statement-breakpoint
 DELETE FROM "settings" WHERE "key" IN ('cost.liquid.oilDensity', 'stock.lowOilMl');

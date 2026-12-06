@@ -77,7 +77,12 @@ dc run --rm -T api node --import tsx src/cli/seed-staging.ts </dev/null
 dc up -d --wait --remove-orphans
 # The gram ledger's mg and the previous release's µl are brought back in line, and the TZ's
 # densities set where still an estimate (ADR 0046); safe to repeat, and it matters after a rollback.
-dc exec -T api node --import tsx ../../packages/db/src/resync-cli.ts </dev/null
+# It must not abort the deploy: the new containers already serve and `.deploy.env` below still has to
+# name this release. A failure is loud, and the command is repeatable by hand.
+if ! dc exec -T api node --import tsx ../../packages/db/src/resync-cli.ts </dev/null; then
+  echo "WARNING: the gram-ledger resync failed; the release is deployed. Run it again by hand:" >&2
+  echo "  dc exec -T api node --import tsx ../../packages/db/src/resync-cli.ts" >&2
+fi
 
 [ -f .deploy.env ] && cp .deploy.env .deploy.env.prev
 printf 'IMAGE_TAG=%s\nGHCR_OWNER=%s\n' "$TAG" "$OWNER" > .deploy.env
