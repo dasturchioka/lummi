@@ -13,7 +13,7 @@ import { fragranceListItemSchema } from './catalog';
 import { uzumUrlSchema } from './uzum';
 
 /**
- * Sets (ADR 0009, 0042, 0044). Each Discovery set (its 2 to 9 vials, 10 or 5 ml) is a product with
+ * Sets (ADR 0009, 0042, 0044). Each Discovery set (its 2 to 10 vials, 10 or 5 ml) is a product with
  * its own name, price, photo and stock, named by its key; the owner adds as many as he likes. A
  * builder set is any five different fragrances with 10 ml available, at the main set's price.
  * Money is integer so'm and comes from the server (ADR 0001).
@@ -134,7 +134,7 @@ export const discoverySetInputSchema = z.object({
   price: z.number().int().min(0).max(MAX_PRICE),
   /** Omitted keeps the link as it is; empty clears it. */
   uzumUrl: uzumUrlSchema.optional(),
-  /** 2 to 9 different fragrances; the main set and the 5 × 5 ml set take exactly five (the service judges that by key). */
+  /** 2 to 10 different fragrances; the main set and the 5 × 5 ml set take exactly five (the service judges that by key). */
   composition: z
     .array(z.number().int().positive())
     .min(SET_MIN_SIZE)
