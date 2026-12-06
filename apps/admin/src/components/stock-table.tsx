@@ -65,6 +65,7 @@ export function StockTable({
   lowOilGrams,
   total,
   language,
+  filterActive = false,
   t,
 }: {
   rows: StockFragranceRow[];
@@ -74,12 +75,15 @@ export function StockTable({
   lowOilGrams: number;
   total: number;
   language: Language;
+  /** The «needs weighing» filter is on already: no link to it. */
+  filterActive?: boolean;
   t: AdminMessages;
 }) {
   const s = t.stock;
   const ml = (n: number) => fill(s.mlValue, { ml: num(n) });
   const g = (n: number) => fill(s.oilLine, { grams: num(n) });
   const keyOf = (r: StockFragranceRow) => `f${r.fragranceId}`;
+  const needsWeighingCount = rows.filter((r) => r.needsWeighing).length;
   const countRow = (r: StockFragranceRow): CountRow => ({
     key: keyOf(r),
     // counted in grams, as it is weighed (V2 TZ, ADR 0046)
@@ -172,7 +176,7 @@ export function StockTable({
       )}
       <Link
         href={`/stock/${r.fragranceId}`}
-        className={cn(TEXT_LINK, 'text-small')}
+        className={cn(TEXT_LINK, 'text-small -my-2 inline-flex min-h-8 items-center py-2')}
         aria-label={fill(s.openLabel, { name: r.name })}
       >
         {s.open}
@@ -186,6 +190,19 @@ export function StockTable({
         {plural(language, total, s.total)} ·{' '}
         {fill(s.lowHint, { n: num(lowConcentrateMl), oil: num(lowOilGrams) })}
       </p>
+      {needsWeighingCount > 0 && (
+        <p
+          className="border-b border-border px-4 py-3 text-small text-muted-foreground @xl:px-5"
+          data-testid="needs-weighing-summary"
+        >
+          {plural(language, needsWeighingCount, s.needsWeighingSummary)}{' '}
+          {!filterActive && (
+            <Link href="/stock?filter=needsWeighing" className={TEXT_LINK}>
+              {s.needsWeighingShow}
+            </Link>
+          )}
+        </p>
+      )}
       {/* phones and narrow cards: a block per fragrance, its two figures side by side */}
       <ul className="divide-y divide-border @4xl:hidden">
         {rows.map((r) => {
@@ -202,6 +219,11 @@ export function StockTable({
                   {r.name}
                 </span>
                 <Tags r={r} t={t} />
+                {r.needsWeighing && (
+                  <span className="whitespace-nowrap text-small text-muted-foreground">
+                    {s.needsWeighing}
+                  </span>
+                )}
               </div>
               {r.hidden && (
                 <span className="-mt-2 text-small text-muted-foreground">{s.hiddenTag}</span>
@@ -338,7 +360,7 @@ export function StockTable({
                         </span>
                         {r.needsWeighing && (
                           <span
-                            className="max-w-[18rem] text-small text-muted-foreground"
+                            className="whitespace-nowrap text-small text-muted-foreground"
                             data-testid="needs-weighing"
                           >
                             {s.needsWeighing}

@@ -31,6 +31,8 @@ A handover that the old API takes between this migration and the new containers 
 
 **Net weight (2026-12-06).** The concentrate count takes an optional `tareGrams` (V2 TZ «вес нетто: ёмкость минус тара»), valid only with `grams`, never above it. `grams` is then the weighed gross (container plus concentrate) and the counted concentrate is the net, `mgFromGrams(grams) - mgFromGrams(tareGrams)`, exact in whole milligrams. The `correction` move's details and the audit entry record `grossMg` and `tareMg` beside the net, so the history shows how it was weighed; without a tare nothing changes. The customer said on 2026-12-06 it was not needed; it is built on the owner's instruction and stays optional.
 
+**Fragrance card in grams (2026-12-06).** The card's concentrate field is «Готовый концентрат, г» / «Tayyor konsentrat, g», shown as `concentrateMg ÷ 1000` (three decimals) with «≈ мл» under it at the density typed in the same form, else the loaded one. The form sends `concentrateGrams` (≥ 0, at most 3 decimals, same cap as the ml field) and `loadedConcentrateMg`; the server stores `round(grams × 1000)` mg with no density round-trip and runs the compare-and-set on mg (a stale count is 409 `concentrate_changed` on `concentrateGrams`). Typing the grams that were loaded changes nothing: no count, no move, `needs_weighing` stays; a changed count clears it and is audited as before. `concentrateGrams` and `concentrateMl` are mutually exclusive (400); `concentrateMl` stays for the Excel import and older clients.
+
 ## Considered Options
 
 - **Keep µl and add a conversion factor per fragrance.** Rejected: ml would still be the stored truth, and a corrected density would silently change the weighed stock.

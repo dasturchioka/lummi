@@ -139,6 +139,7 @@ export function StockView({
           lowOilGrams={data.lowOilGrams}
           total={data.total}
           language={language}
+          filterActive={query.filter === 'needsWeighing'}
           t={t}
         />
       )}
