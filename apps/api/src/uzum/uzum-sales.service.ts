@@ -1,6 +1,6 @@
 import {
   NOT_SOLD_ALONE_ML,
-  SET_SIZE,
+  isSetComplete,
   UZUM_SALES_PAGE_SIZE,
   asDiscoveryVialMl,
   type UzumSale,
@@ -267,13 +267,13 @@ export class UzumSalesService {
     if (standing.length) throw new Refused({ ok: false, reason: 'duplicate_order' });
 
     const costs = await readCostSettings(tx);
-    // each Discovery set's five as they are now; a set short of them has nothing to cost
+    // each Discovery set's fragrances as they are now; a set short of its size has nothing to cost
     const compositionOf = (key: string) => locked.sets.get(key)?.composition.map((f) => f.id) ?? [];
     const vialMlOf = (key: string) => asDiscoveryVialMl(locked.sets.get(key)!.row.vialMl);
     const setItem = (key: string): CostedItem | null => {
-      const five = compositionOf(key);
-      return five.length === SET_SIZE
-        ? { kind: 'set', ml: vialMlOf(key), fragranceIds: five }
+      const ids = compositionOf(key);
+      return isSetComplete(key, ids.length)
+        ? { kind: 'set', ml: vialMlOf(key), fragranceIds: ids }
         : null;
     };
     const fragranceIds = [

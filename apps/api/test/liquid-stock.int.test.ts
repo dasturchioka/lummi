@@ -576,8 +576,8 @@ describe('the migration folds the bottles on hand into concentrate and consumabl
         'SELECT id, concentrate_ul FROM fragrances ORDER BY id',
       );
       // 4 × 5.25 + 3 × 10.5 + 2 × 31.5 + 1 × 52.5 = 168 ml were poured (the move below says so). The
-      // whole chain has run, so the µl mirror is the grams of 0047 over the 0.853 default density
-      // (migration 0050): 168 000 µl × the settings' factor ÷ 0.853 = 167 862 µl
+      // whole chain has run, so the µl mirror is the grams of 0049 over the 0.853 default density
+      // (migration 0052): 168 000 µl × the settings' factor ÷ 0.853 = 167 862 µl
       expect(f.rows.map((r) => Number(r.concentrate_ul))).toEqual([167_862, 0]);
       const c = await pool.query<{ use: string; ml: number | null; unit: string; on_hand: number }>(
         'SELECT use, ml, unit, on_hand FROM consumables ORDER BY id',

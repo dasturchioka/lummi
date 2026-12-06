@@ -7,12 +7,12 @@ import pg from 'pg';
 import { describe, expect, inject, it } from 'vitest';
 
 /**
- * ADR 0046, migration 0047 and the resync the deploy runs after it: the ready concentrate becomes
+ * ADR 0046, migration 0049 and the resync the deploy runs after it: the ready concentrate becomes
  * milligrams, every non-zero count is flagged for weighing, the history adds up, and a rollback's
  * stray µl writes come back in line.
  */
 const drizzleDir = fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url));
-const LAST_BEFORE = '0046_mcp_file_links';
+const LAST_BEFORE = '0048_sets_up_to_ten';
 
 const fragrance = (slug: string, code: string) =>
   `('${slug}', '${code}', '${slug}', 'Maison', 'unisex', 'all_year', 'evening', 'до 24 часов',
@@ -45,7 +45,7 @@ async function freshDb() {
   return { url: url.toString(), pool: new pg.Pool({ connectionString: url.toString(), max: 1 }) };
 }
 
-describe('migration 0047: the concentrate in milligrams', () => {
+describe('migration 0049: the concentrate in milligrams', () => {
   it('converts at the settings of now, flags every count, keeps the history summing to the balance and sets the spirit to 0.807', async () => {
     const { url, pool } = await freshDb();
     try {
@@ -191,7 +191,7 @@ describe('the first resync after the backfill', () => {
   });
 });
 
-describe('migration 0048: the spirit in grams', () => {
+describe('migration 0050: the spirit in grams', () => {
   it('turns the balance, the threshold and the history deltas from ml into grams at 0.807 and leaves pieces alone', async () => {
     const { url, pool } = await freshDb();
     try {
@@ -251,7 +251,7 @@ describe('migration 0048: the spirit in grams', () => {
   });
 });
 
-describe('migration 0049: the settings by weight', () => {
+describe('migration 0051: the settings by weight', () => {
   it('puts the shares at 30 / 70 by weight, drops the oil density and the ml threshold, leaves the rest', async () => {
     const { url, pool } = await freshDb();
     try {
@@ -269,7 +269,7 @@ describe('migration 0049: the settings by weight', () => {
          ORDER BY key`,
       );
       expect(rows.map((r) => [r.key, Number(r.value)])).toEqual([
-        ['cost.liquid.ethanolDensity', 0.807], // set by 0047
+        ['cost.liquid.ethanolDensity', 0.807], // set by 0049
         ['cost.liquid.ethanolPercent', 70],
         ['cost.liquid.fillingLossPercent', 4], // not touched
         ['cost.liquid.oilPercent', 30],

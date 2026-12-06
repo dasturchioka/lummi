@@ -1,6 +1,6 @@
 {
-  "id": "3a37ea8f-b080-4803-ac6a-59feea53030c",
-  "prevId": "a629e688-4606-4c35-acbc-4bc151ae63fa",
+  "id": "fdf3737f-f149-46a2-842e-c1dbf71af05d",
+  "prevId": "e2644539-7bbc-4af0-8d14-1ee628bdee66",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1424,7 +1424,8 @@
         },
         "unit": {
           "name": "unit",
-          "type": "text",
+          "type": "consumable_unit",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
         },
@@ -1527,7 +1528,7 @@
         },
         "consumables_link_check": {
           "name": "consumables_link_check",
-          "value": "(\"consumables\".\"use\" = 'flacon' and \"consumables\".\"ml\" in (5, 10, 30, 50) and \"consumables\".\"unit\" = 'pcs')\n        or (\"consumables\".\"use\" = 'box' and \"consumables\".\"ml\" in (10, 30, 50) and \"consumables\".\"unit\" = 'pcs')\n        or (\"consumables\".\"use\" = 'ethanol' and \"consumables\".\"ml\" is null and \"consumables\".\"unit\" = 'g')\n        or (\"consumables\".\"use\" = 'other' and \"consumables\".\"ml\" is null)"
+          "value": "(\"consumables\".\"use\" = 'flacon' and \"consumables\".\"ml\" in (5, 10, 30, 50) and \"consumables\".\"unit\" = 'pcs')\n        or (\"consumables\".\"use\" = 'box' and \"consumables\".\"ml\" in (10, 30, 50) and \"consumables\".\"unit\" = 'pcs')\n        or (\"consumables\".\"use\" = 'ethanol' and \"consumables\".\"ml\" is null and \"consumables\".\"unit\" = 'ml')\n        or (\"consumables\".\"use\" = 'other' and \"consumables\".\"ml\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -2123,7 +2124,7 @@
       "checkConstraints": {
         "discovery_set_items_position": {
           "name": "discovery_set_items_position",
-          "value": "\"discovery_set_items\".\"position\" between 1 and 5"
+          "value": "\"discovery_set_items\".\"position\" between 1 and 10"
         }
       },
       "isRLSEnabled": false
@@ -2843,34 +2844,6 @@
           "notNull": true,
           "default": 0
         },
-        "concentrate_mg": {
-          "name": "concentrate_mg",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "density_mg_per_ml": {
-          "name": "density_mg_per_ml",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 853
-        },
-        "density_source": {
-          "name": "density_source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'estimate'"
-        },
-        "needs_weighing": {
-          "name": "needs_weighing",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "is_hit": {
           "name": "is_hit",
           "type": "boolean",
@@ -2967,18 +2940,6 @@
         "fragrances_concentrate_ul_check": {
           "name": "fragrances_concentrate_ul_check",
           "value": "\"fragrances\".\"concentrate_ul\" >= 0"
-        },
-        "fragrances_concentrate_mg_check": {
-          "name": "fragrances_concentrate_mg_check",
-          "value": "\"fragrances\".\"concentrate_mg\" >= 0"
-        },
-        "fragrances_density_check": {
-          "name": "fragrances_density_check",
-          "value": "\"fragrances\".\"density_mg_per_ml\" between 700 and 1100"
-        },
-        "fragrances_density_source_check": {
-          "name": "fragrances_density_source_check",
-          "value": "\"fragrances\".\"density_source\" in ('estimate', 'measured')"
         }
       },
       "isRLSEnabled": false
@@ -4557,7 +4518,7 @@
         },
         "order_lines_kind_check": {
           "name": "order_lines_kind_check",
-          "value": "(\"order_lines\".\"kind\"::text = 'volume' and \"order_lines\".\"volume_id\" is not null and \"order_lines\".\"set_volume_ids\" is null) or (\"order_lines\".\"kind\"::text = 'builder_set' and \"order_lines\".\"volume_id\" is null and cardinality(\"order_lines\".\"set_volume_ids\") = 5 and jsonb_array_length(\"order_lines\".\"set_composition\") = 5) or (\"order_lines\".\"kind\"::text = 'discovery_set' and \"order_lines\".\"volume_id\" is null and \"order_lines\".\"set_volume_ids\" is null and \"order_lines\".\"set_key\" is not null and jsonb_array_length(\"order_lines\".\"set_composition\") = 5)"
+          "value": "(\"order_lines\".\"kind\"::text = 'volume' and \"order_lines\".\"volume_id\" is not null and \"order_lines\".\"set_volume_ids\" is null) or (\"order_lines\".\"kind\"::text = 'builder_set' and \"order_lines\".\"volume_id\" is null and cardinality(\"order_lines\".\"set_volume_ids\") = 5 and jsonb_array_length(\"order_lines\".\"set_composition\") = 5) or (\"order_lines\".\"kind\"::text = 'discovery_set' and \"order_lines\".\"volume_id\" is null and \"order_lines\".\"set_volume_ids\" is null and \"order_lines\".\"set_key\" is not null and jsonb_array_length(\"order_lines\".\"set_composition\") between 2 and 10)"
         },
         "order_lines_money_check": {
           "name": "order_lines_money_check",
@@ -7237,13 +7198,6 @@
           "notNull": true,
           "default": 0
         },
-        "concentrate_mg": {
-          "name": "concentrate_mg",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
         "bottles": {
           "name": "bottles",
           "type": "jsonb",
@@ -7625,7 +7579,7 @@
       "checkConstraints": {
         "upgrade_rights_terms_check": {
           "name": "upgrade_rights_terms_check",
-          "value": "\"upgrade_rights\".\"percent\" between 1 and 100 and \"upgrade_rights\".\"expires_at\" > \"upgrade_rights\".\"opened_at\" and jsonb_array_length(\"upgrade_rights\".\"fragrances\") between 1 and 5 and \"upgrade_rights\".\"source_unit\" >= 0"
+          "value": "\"upgrade_rights\".\"percent\" between 1 and 100 and \"upgrade_rights\".\"expires_at\" > \"upgrade_rights\".\"opened_at\" and jsonb_array_length(\"upgrade_rights\".\"fragrances\") between 1 and 10 and \"upgrade_rights\".\"source_unit\" >= 0"
         }
       },
       "isRLSEnabled": false
@@ -8203,6 +8157,14 @@
         "volume",
         "builder_set",
         "discovery_set"
+      ]
+    },
+    "public.consumable_unit": {
+      "name": "consumable_unit",
+      "schema": "public",
+      "values": [
+        "pcs",
+        "ml"
       ]
     },
     "public.consumable_use": {

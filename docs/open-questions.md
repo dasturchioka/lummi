@@ -197,7 +197,7 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 **Customer's answers, 2026-12-06 (project chat, reply to our five questions):**
 - Spirit and oil were both measured in grams in the mixings already made: the «weighed» assumption holds, no recalculation of the spirit store.
 - Weighing day 2026-12-11: confirmed.
-- Low-oil threshold: 300 g stays for now, **but it must become individual per fragrance** (built: `fragrances.low_oil_grams`, migration 0051, a field on the fragrance card; empty falls back to `stock.lowOilGrams`).
+- Low-oil threshold: 300 g stays for now, **but it must become individual per fragrance** (built: `fragrances.low_oil_grams`, migration 0053, a field on the fragrance card; empty falls back to `stock.lowOilGrams`).
 - He will type the measured densities on the cards himself.
 - Net weight with a tare: **not needed** («the calculation is done during the weighing»). Dropped from the TZ scope.
 

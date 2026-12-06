@@ -318,13 +318,19 @@ describe('one 10 ml shared by several lines of one order (ADR 0010)', () => {
 
 describe("the owner's own Discovery sets (ADR 0044)", () => {
   const evening = { ru: 'Вечерний', uz: 'Kechki' };
-  async function newSet(hidden = false) {
+  async function newSet(hidden = false, count = 5) {
     const owner = await t.ownerSession();
     const ids = (await t.db.select({ id: fragrances.id }).from(fragrances).limit(10)).map(
       (f) => f.id,
     );
     const res = await owner.client.admin.sets.create({
-      body: { name: evening, vialMl: 10, price: 350_000, hidden, composition: ids.slice(5, 10) },
+      body: {
+        name: evening,
+        vialMl: 10,
+        price: 350_000,
+        hidden,
+        composition: count === 5 ? ids.slice(5, 10) : ids.slice(0, count),
+      },
     });
     if (res.status !== 201) throw new Error(`create: ${res.status}`);
     await owner.client.admin.sets.setOnHand({
@@ -349,6 +355,62 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
     expect(shop.status === 200 && shop.body.map((s) => s.key)).toContain('set-3');
     const one = await client.sets.discovery({ query: { key: 'set-3' } });
     expect(one.status === 200 && one.body).toMatchObject({ name: evening, available: 4 });
+  });
+
+  it.each([2, 3, 10])('sells and orders a set of %i fragrances (ADR 0047)', async (count) => {
+    const point = await samarkandPoint();
+    const { owner, set } = await newSet(false, count);
+    expect(set.composition).toHaveLength(count);
+    const client = await signedUp(ali, '998901234567');
+    const shop = await client.sets.discovery({ query: { key: set.key } });
+    expect(shop.status === 200 && [shop.body.fragrances.length, shop.body.available]).toEqual([
+      count,
+      4,
+    ]);
+    const cart = await client.cart.addDiscovery({ body: { qty: 1, key: set.key } });
+    expect(cart.status === 200 && cart.body.lines).toMatchObject([
+      { kind: 'discovery_set', key: set.key },
+    ]);
+    const res = await client.orders.create({ body: orderBody(point.id, 350_000) });
+    expect(res.status).toBe(201);
+    const [line] = await t.db.select().from(orderLines);
+    expect(line!.setComposition).toHaveLength(count);
+    // editing it keeps its size within 2 to 9, and still sells
+    const ids = set.composition.map((c) => c.id);
+    const fewer = await owner.client.admin.sets.update({
+      query: { key: set.key },
+      body: { name: evening, price: 350_000, composition: ids.slice(0, 2) },
+    });
+    expect(fewer.status).toBe(200);
+    const after = await client.sets.discovery({ query: { key: set.key } });
+    expect(after.status === 200 && [after.body.fragrances.length, after.body.available]).toEqual([
+      2,
+      3, // 4 boxes, one of them in the order above
+    ]);
+  });
+
+  it('refuses a set of one or eleven, and a main set that is not five', async () => {
+    const owner = await t.ownerSession();
+    const ids = (await t.db.select({ id: fragrances.id }).from(fragrances).limit(12)).map(
+      (f) => f.id,
+    );
+    const create = async (composition: number[]) =>
+      (
+        await fetch(`${t.baseUrl}/admin/sets`, {
+          method: 'POST',
+          headers: { cookie: owner.cookie, 'content-type': 'application/json' },
+          body: JSON.stringify({ name: evening, vialMl: 10, price: 350_000, composition }),
+        })
+      ).status;
+    expect(await create(ids.slice(0, 1))).toBe(400);
+    expect(await create(ids.slice(0, 11))).toBe(400);
+    expect(await create(ids.slice(0, 2))).toBe(201);
+    const main = await owner.client.admin.sets.get();
+    if (main.status !== 200) throw new Error('main');
+    const res = await owner.client.admin.sets.update({
+      body: { name: main.body.name, price: main.body.price, composition: ids.slice(0, 3) },
+    });
+    expect(res.status).toBe(422);
   });
 
   it("orders it by its key and name, and its reserve is its own, never the main set's", async () => {

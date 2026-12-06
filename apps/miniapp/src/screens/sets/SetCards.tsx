@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { usePrefs } from '../../lib/prefs';
 import { useSetsText } from '../../sets/actions';
+import { setLead } from '../../sets/lead';
 import { useDiscoverySet, useDiscoverySets } from '../../sets/queries';
 import { HeartButton } from '../../ui/HeartButton';
 import { ChevronIcon } from '../../ui/icons';
@@ -35,7 +36,7 @@ export function DiscoveryCard({
   const extras = setKey === MAIN_SET_KEY;
   // the owner's name (ADR 0044); the lead says what its box holds
   const title = set?.name[language] ?? '';
-  const lead = s.discovery[set?.vialMl ?? 10].lead;
+  const lead = set ? setLead(s, set) : s.discovery[10].lead;
   return (
     <div className="relative">
       <button

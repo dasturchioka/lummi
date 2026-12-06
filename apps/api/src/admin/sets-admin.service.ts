@@ -1,5 +1,5 @@
 import type { AdminDiscoverySet, DiscoverySetInput, NewDiscoverySet } from '@lummi/contracts';
-import { asDiscoveryVialMl } from '@lummi/contracts/constants';
+import { asDiscoveryVialMl, fixedSetSize } from '@lummi/contracts/constants';
 import {
   discoverySet,
   discoverySetItems,
@@ -104,7 +104,7 @@ export class SetsAdminService {
     });
   }
 
-  /** The owner's edit: name, price, on sale or not, and the five fragrances in order. One audit entry with the old and new. */
+  /** The owner's edit: name, price, on sale or not, and the fragrances in order. One audit entry with the old and new. */
   async update(
     actor: StaffRow,
     key: string,
@@ -116,6 +116,11 @@ export class SetsAdminService {
       }
       const old = await findDiscoverySet(tx, key, true);
       if (!old) return { ok: false, reason: 'not_found' } as const;
+      // the main set and the 5 × 5 ml set stay at five; the owner's own take 2 to 10 (ADR 0047)
+      const fixed = fixedSetSize(key);
+      if (fixed !== null && input.composition.length !== fixed) {
+        return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
+      }
       const before = await readComposition(tx, key);
       await tx.delete(discoverySetItems).where(eq(discoverySetItems.setKey, key));
       await tx.insert(discoverySetItems).values(
@@ -234,7 +239,7 @@ function toAdmin({ row, composition, reserved, available }: DiscoveryState): Adm
     price: row.price,
     onHand: row.onHand,
     reserved,
-    // the same not-for-sale rule as the shop: fewer than five fragrances, or hidden, sells nothing
+    // the same not-for-sale rule as the shop: a composition short of its size, or hidden, sells nothing
     available,
     belowReserve: belowReserve(row.onHand, reserved),
     photo: row.photoHash,

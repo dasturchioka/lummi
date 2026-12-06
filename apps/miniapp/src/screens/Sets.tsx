@@ -3,6 +3,7 @@ import {
   DISCOVERY_FAVOURITE,
   FIVE_ML_SET_KEY,
   MAIN_SET_KEY,
+  isSetComplete,
   SET_SIZE,
 } from '@lummi/contracts/constants';
 import { buyNowParam } from '@lummi/contracts/buy-now';
@@ -30,6 +31,7 @@ import { NameLockup } from '../ui/NameLockup';
 import { DISC, EASE_OUT } from '../ui/photoDisc';
 import { AlertIcon, ArrowLeftIcon, BoxIcon, CheckIcon, ChevronIcon, PlusIcon } from '../ui/icons';
 import { Money } from '../ui/Money';
+import { setLead } from '../sets/lead';
 import { ReviewsBlock } from './reviews/ReviewsBlock';
 import { PhotoActions, UzumButton } from '../ui/ProductActions';
 import { Screen } from '../ui/Screen';
@@ -111,10 +113,10 @@ export function DiscoverySetView({
 }) {
   const { t, language } = usePrefs();
   const s = useSetsText();
-  const ready = set.fragrances.length === SET_SIZE;
+  const ready = isSetComplete(set.key, set.fragrances.length);
   // each set's own name (ADR 0044) and its box's lead (ADR 0042); the heart and the share link
   // are the main set's only for now
-  const text = { title: set.name[language], lead: s.discovery[set.vialMl].lead };
+  const text = { title: set.name[language], lead: setLead(s, set) };
   const extras = set.key === MAIN_SET_KEY;
   return (
     <Screen

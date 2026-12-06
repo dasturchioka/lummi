@@ -83,8 +83,15 @@ export const LINE_KINDS = ['volume', 'builder_set', 'discovery_set'] as const;
 export type LineKind = (typeof LINE_KINDS)[number];
 export type SetLineKind = Exclude<LineKind, 'volume'>;
 
-/** Every kind of set holds exactly this many different fragrances (ADR 0009). */
+/** A builder set, the main Discovery set and the 5 × 5 ml set hold exactly this many different fragrances (ADR 0009). */
 export const SET_SIZE = 5;
+/**
+ * A Discovery set the owner adds (`set-<n>`, ADR 0044) holds from this many to that many different
+ * fragrances (ADR 0047). The main set and the 5 × 5 ml set stay at `SET_SIZE`: the builder sells at
+ * the main set's price, and the 5 × 5 ml set is the five-by-five of ADR 0042.
+ */
+export const SET_MIN_SIZE = 2;
+export const SET_MAX_SIZE = 10;
 /** The ml of a builder set's vials and of the first Discovery set, «Discovery Set 5×10 мл» (ADR 0009). */
 export const SET_VIAL_ML = 10;
 /**
@@ -104,6 +111,14 @@ export const SET_KEY = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const MAIN_SET_KEY = 'discovery';
 /** The 5 × 5 ml set the migration found (ADR 0042); `discovery_set:5` still buys it. */
 export const FIVE_ML_SET_KEY = 'discovery-5';
+/** The count the set must hold to sell, or null for a range (`SET_MIN_SIZE`…`SET_MAX_SIZE`): ADR 0047. */
+export const fixedSetSize = (key: string): number | null =>
+  key === MAIN_SET_KEY || key === FIVE_ML_SET_KEY ? SET_SIZE : null;
+/** Whether `count` fragrances make the set `key` complete, so that it can be sold and assembled. */
+export const isSetComplete = (key: string, count: number): boolean => {
+  const fixed = fixedSetSize(key);
+  return fixed === null ? count >= SET_MIN_SIZE && count <= SET_MAX_SIZE : count === fixed;
+};
 /** A set's Mini App screen. */
 export const setRoute = (key: string): string => `/sets/${key}`;
 

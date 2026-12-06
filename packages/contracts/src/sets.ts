@@ -5,13 +5,15 @@ import {
   MAIN_SET_KEY,
   MAX_PRICE,
   SET_KEY,
+  SET_MAX_SIZE,
+  SET_MIN_SIZE,
   SET_SIZE,
 } from './constants';
 import { fragranceListItemSchema } from './catalog';
 import { uzumUrlSchema } from './uzum';
 
 /**
- * Sets (ADR 0009, 0042, 0044). Each Discovery set (its five vials 10 or 5 ml) is a product with
+ * Sets (ADR 0009, 0042, 0044). Each Discovery set (its 2 to 10 vials, 10 or 5 ml) is a product with
  * its own name, price, photo and stock, named by its key; the owner adds as many as he likes. A
  * builder set is any five different fragrances with 10 ml available, at the main set's price.
  * Money is integer so'm and comes from the server (ADR 0001).
@@ -55,7 +57,7 @@ export const discoverySetSchema = z.object({
   photo: z.string().nullable(),
   /** The set's page on Uzum Market; null hides the button. */
   uzumUrl: z.string().nullable(),
-  /** The five fragrances in the owner's order (fewer while the owner has not picked them). */
+  /** The set's fragrances in the owner's order. */
   fragrances: z.array(setFragranceSchema),
 });
 export type DiscoverySet = z.infer<typeof discoverySetSchema>;
@@ -112,14 +114,14 @@ export const adminDiscoverySetSchema = z.object({
   photo: z.string().nullable(),
   uzumUrl: z.string().nullable(),
   isPlaceholder: z.boolean(),
-  /** Ordered; its length is below five until the owner completes it. `hidden`: the catalog hides it (the box still sells). */
+  /** Ordered; below the set's size (`isSetComplete`) until the owner completes it. `hidden`: the catalog hides it (the box still sells). */
   composition: z.array(z.object({ id: z.number().int(), name: z.string(), hidden: z.boolean() })),
 });
 export type AdminDiscoverySet = z.infer<typeof adminDiscoverySetSchema>;
 
 const setNameText = z.string().trim().min(1).max(60);
 
-/** The owner's edit of one Discovery set: its name, price (the main one's is the builder's too), whether it is on sale, and its five fragrances, in order. */
+/** The owner's edit of one Discovery set: its name, price (the main one's is the builder's too), whether it is on sale, and its fragrances, in order. */
 export const discoverySetInputSchema = z.object({
   name: z.object({ ru: setNameText, uz: setNameText }),
   /** Takes it off sale; the main one too (the builder keeps its price). */
@@ -132,9 +134,11 @@ export const discoverySetInputSchema = z.object({
   price: z.number().int().min(0).max(MAX_PRICE),
   /** Omitted keeps the link as it is; empty clears it. */
   uzumUrl: uzumUrlSchema.optional(),
+  /** 2 to 10 different fragrances; the main set and the 5 × 5 ml set take exactly five (the service judges that by key). */
   composition: z
     .array(z.number().int().positive())
-    .length(SET_SIZE)
+    .min(SET_MIN_SIZE)
+    .max(SET_MAX_SIZE)
     .refine((s) => new Set(s).size === s.length, 'duplicate'),
 });
 export type DiscoverySetInput = z.infer<typeof discoverySetInputSchema>;

@@ -17,7 +17,7 @@ import { formatLocalDate, tashkentDay } from '@lummi/contracts';
 import {
   FIVE_ML_SET_KEY,
   MAIN_SET_KEY,
-  SET_SIZE,
+  isSetComplete,
   type ConsumableUnit,
 } from '@lummi/contracts/constants';
 import {
@@ -739,12 +739,12 @@ export class WarehouseService {
 
 /**
  * A set assembly (ADR 0043, replacing #79's set bottling): `quantity` boxes of a Discovery set
- * packed from its five fragrances' ready concentrate, one fill of the set's vial ml from each per
- * box, and a flacon of that ml per vial. In one transaction, in the one lock order: the five
+ * packed from its fragrances' ready concentrate, one fill of the set's vial ml from each per
+ * box, and a flacon of that ml per vial. In one transaction, in the one lock order: the
  * fragrances (ascending id), the set row, the flacon; each fragrance's free concentrate (less what
  * orders hold) must cover its fills, else refused naming the first short one in the set's order.
  * The flacons never refuse: a shortfall stops at zero and asks for a recount. A `set_assembly` move
- * per fragrance; the set's boxes on hand rise. Refused while the set is not five.
+ * per fragrance; the set's boxes on hand rise. Refused while the set is short of its size (ADR 0047).
  */
 export async function assembleDiscoverySet(
   tx: DbOrTx,
@@ -758,7 +758,7 @@ export async function assembleDiscoverySet(
   if (!set) return { ok: false, reason: 'not_found' } as const;
   const vialMl = set.vialMl;
   const composition = await readComposition(tx, key);
-  if (composition.length !== SET_SIZE)
+  if (!isSetComplete(key, composition.length))
     return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
   const ids = composition.map((f) => f.id);
   const locked = await lockStock(tx, {

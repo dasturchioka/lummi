@@ -3,12 +3,15 @@
 import { isUzumUrl, STOCK_REASON_MAX, type AdminDiscoverySet } from '@lummi/contracts';
 import {
   DISCOVERY_VIAL_MLS,
+  fixedSetSize,
+  isSetComplete,
   MAIN_SET_KEY,
-  SET_SIZE,
+  SET_MAX_SIZE,
+  SET_MIN_SIZE,
   type DiscoveryVialMl,
 } from '@lummi/contracts/constants';
 import { formatMoney, type Language } from '@lummi/i18n';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -190,7 +193,7 @@ function AssembleCard({
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const quantity = Number(value);
   const valid = /^\d{1,5}$/.test(value) && quantity > 0;
-  const complete = set.composition.length === SET_SIZE;
+  const complete = isSetComplete(set.key, set.composition.length);
   const id = `set-${set.key}-assemble`;
   return (
     <Section title={s.assembleTitle}>
@@ -482,7 +485,7 @@ function ReadOnly({
           <p className="mt-0.5 break-all">{set.uzumUrl}</p>
         </div>
       )}
-      {set.composition.length < SET_SIZE && <Notice title={s.notForSale} />}
+      {!isSetComplete(set.key, set.composition.length) && <Notice title={s.notForSale} />}
       <p className="text-xs text-muted-foreground">{s.priceOnly}</p>
     </div>
   );
@@ -521,8 +524,12 @@ export function SetForm({
   const [vialMl, setVialMl] = useState<DiscoveryVialMl>(set?.vialMl ?? 10);
   const [onSale, setOnSale] = useState(!(set?.hidden ?? false));
   const [price, setPrice] = useState(set ? String(set.price) : '');
+  // the main set and the 5 × 5 ml set hold five; the owner's own 2 to 10 (ADR 0047). A new set starts with five rows.
+  const fixed = fixedSetSize(set?.key ?? '');
   const [picks, setPicks] = useState<string[]>(() =>
-    Array.from({ length: SET_SIZE }, (_, i) => String(set?.composition[i]?.id ?? '')),
+    Array.from({ length: fixed ?? Math.max(set?.composition.length ?? 5, SET_MIN_SIZE) }, (_, i) =>
+      String(set?.composition[i]?.id ?? ''),
+    ),
   );
   const [uzumUrl, setUzumUrl] = useState(set?.uzumUrl ?? '');
   const [pending, setPending] = useState(false);
@@ -531,7 +538,7 @@ export function SetForm({
   const validNames = nameRu.trim() !== '' && nameUz.trim() !== '';
   const chosen = picks.filter(Boolean);
   const duplicate = new Set(chosen).size !== chosen.length;
-  const complete = chosen.length === SET_SIZE;
+  const complete = isSetComplete(set?.key ?? '', chosen.length);
   const validPrice = /^\d{1,9}$/.test(price);
   const ready = validNames && validPrice && complete && !duplicate && validUzum;
   const sorted = [...options].sort((a, b) => a.name.localeCompare(b.name));
@@ -552,7 +559,7 @@ export function SetForm({
           hidden: !onSale,
           price: Number(price),
           uzumUrl: uzumUrl.trim(),
-          composition: picks.map(Number),
+          composition: chosen.map(Number),
         };
         if (set) {
           const res = await browserApi.sets
@@ -691,7 +698,9 @@ export function SetForm({
       <fieldset className="grid gap-2">
         <legend className="text-[12.5px] font-medium text-muted-foreground">{s.composition}</legend>
         <p className="-mt-0.5 mb-1 text-xs text-pretty text-muted-foreground">
-          {s.compositionHint}
+          {fixed === null
+            ? fill(s.compositionHint, { min: String(SET_MIN_SIZE), max: String(SET_MAX_SIZE) })
+            : fill(s.compositionHintFixed, { n: String(fixed) })}
         </p>
         <ol className="grid gap-2">
           {picks.map((value, i) => {
@@ -700,7 +709,10 @@ export function SetForm({
             const id = `${base}-pick-${i}`;
             const note = repeated ? s.duplicate : isHidden ? s.hiddenPick : null;
             return (
-              <li key={i} className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-2">
+              <li
+                key={i}
+                className={`grid items-start gap-x-2 ${fixed === null ? 'grid-cols-[1.25rem_minmax(0,1fr)_auto]' : 'grid-cols-[1.25rem_minmax(0,1fr)]'}`}
+              >
                 {/* the order the customer sees, so the number is the row's label */}
                 <span
                   aria-hidden
@@ -738,12 +750,50 @@ export function SetForm({
                     </p>
                   )}
                 </div>
+                {fixed === null && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={fill(s.removePick, { n: String(i + 1) })}
+                    disabled={picks.length <= SET_MIN_SIZE}
+                    onClick={() => {
+                      setPicks((p) => p.filter((_, j) => j !== i));
+                      edited();
+                    }}
+                  >
+                    <X strokeWidth={1.5} aria-hidden />
+                  </Button>
+                )}
               </li>
             );
           })}
         </ol>
+        {fixed === null && (
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={picks.length >= SET_MAX_SIZE}
+              onClick={() => {
+                setPicks((p) => [...p, '']);
+                edited();
+              }}
+            >
+              <Plus strokeWidth={1.5} aria-hidden />
+              {s.addPick}
+            </Button>
+          </div>
+        )}
       </fieldset>
-      {!complete && <p className="text-xs text-muted-foreground">{s.incomplete}</p>}
+      {!complete && (
+        <p className="text-xs text-muted-foreground">
+          {fixed === null
+            ? fill(s.incomplete, { min: String(SET_MIN_SIZE), max: String(SET_MAX_SIZE) })
+            : fill(s.incompleteFixed, { n: String(fixed) })}
+        </p>
+      )}
       {error && <Notice title={error} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Button type="submit" loading={pending} disabled={!ready}>

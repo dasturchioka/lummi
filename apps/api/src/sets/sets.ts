@@ -1,4 +1,4 @@
-import { SET_SIZE, SET_VIAL_ML } from '@lummi/contracts/constants';
+import { isSetComplete, SET_SIZE, SET_VIAL_ML } from '@lummi/contracts/constants';
 import {
   and,
   asc,
@@ -105,14 +105,14 @@ export async function readComposition(db: DbOrTx, key: string): Promise<SetFragr
 
 /**
  * The Discovery set's available count: its own on hand minus its own reserve, never touching 10 ml
- * stock (ADR 0009). A composition that is not yet five fragrances is not for sale.
+ * stock (ADR 0009). A composition short of its size (`isSetComplete`, ADR 0047) is not for sale.
  */
 export function discoveryAvailable(
   row: DiscoverySetRow,
   reserved: number,
   composed: number,
 ): number {
-  return composed === SET_SIZE ? available(row.onHand, reserved) : 0;
+  return isSetComplete(row.key, composed) ? available(row.onHand, reserved) : 0;
 }
 
 export interface DiscoveryState {
@@ -120,7 +120,7 @@ export interface DiscoveryState {
   row: DiscoverySetRow;
   composition: SetFragranceRow[];
   reserved: number;
-  /** Own on hand minus own reserve; 0 while the composition is not five fragrances. A hidden set's boxes still count here (Uzum, the stock page); the shop refuses it on its own. */
+  /** Own on hand minus own reserve; 0 while the composition is short of its size. A hidden set's boxes still count here (Uzum, the stock page); the shop refuses it on its own. */
   available: number;
 }
 
