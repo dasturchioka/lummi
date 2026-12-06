@@ -541,7 +541,9 @@ export class WarehouseService {
           ethanolMg =
             input.ethanolGrams !== undefined
               ? mgFromGrams(input.ethanolGrams)
-              : Math.round((oilMg * l.ethanolPercent) / l.oilPercent);
+              : l.oilPercent > 0
+                ? Math.round((oilMg * l.ethanolPercent) / l.oilPercent)
+                : 0; // no oil share set: no default spirit (the form's preview says the same)
           need = { oilMg };
           madeMg = oilMg + ethanolMg;
         } else {

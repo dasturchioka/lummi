@@ -351,6 +351,13 @@
       "when": 1796512005241,
       "tag": "0049_settings_by_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796515002733,
+      "tag": "0050_ledger_ul_mirror",
+      "breakpoints": true
     }
   ]
 }

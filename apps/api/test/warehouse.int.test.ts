@@ -877,6 +877,21 @@ describe("a fragrance's measured density (V2 TZ, ADR 0046)", () => {
     });
   });
 
+  it('converts a count typed in the same save at the new density, so the ml shown are the ml typed', async () => {
+    const f = await create();
+    const res = await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: { ...formInput(200, 51.5), densityGPerMl: 0.9 },
+    });
+    expect(res.status).toBe(200);
+    // 200 ml at 0.9 g/ml = 180 000 mg, not 200 × 0.853
+    expect(res.status === 200 && res.body.stock).toMatchObject({
+      concentrateMg: 180_000,
+      concentrateMl: 200,
+      densityMgPerMl: 900,
+    });
+  });
+
   it('is left alone by a save that does not carry it (the import, an older form)', async () => {
     const f = await create();
     await owner.client.admin.catalog.fragrances.update({

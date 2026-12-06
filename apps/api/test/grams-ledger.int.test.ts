@@ -159,6 +159,38 @@ describe('the resync after a deploy or a rollback', () => {
   });
 });
 
+describe('the first resync after the backfill', () => {
+  it('leaves the grams the migration converted exactly as they are (it is no rollback)', async () => {
+    const { url, pool } = await freshDb();
+    try {
+      // production's temporary settings: factor 0.261 × 0.98 + 0.739 × 0.789 = 0.838851 mg per µl
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('cost.liquid.oilDensity', '0.98'),
+           ('cost.liquid.ethanolDensity', '0.789'), ('cost.liquid.oilPercent', '26.1'),
+           ('cost.liquid.ethanolPercent', '73.9')`,
+      );
+      await pool.query(`INSERT INTO fragrances (${COLUMNS}) VALUES ${fragrance('nuit', '901')}`);
+      await pool.query(`UPDATE fragrances SET concentrate_ul = 100000 WHERE code = '901'`);
+
+      await migrateDb(url);
+      const grams = async () =>
+        Number(
+          (await pool.query<{ mg: string }>(`SELECT concentrate_mg AS mg FROM fragrances`)).rows[0]!
+            .mg,
+        );
+      // the backfill: 100 000 µl × 0.8389 = 83 885 mg (0.838851 mg per µl)
+      expect(await grams()).toBe(83_885);
+
+      const done = await resyncConcentrate(url);
+
+      expect(await grams()).toBe(83_885);
+      expect(done.followedUl).toBe(0);
+    } finally {
+      await pool.end();
+    }
+  });
+});
+
 describe('migration 0048: the spirit in grams', () => {
   it('turns the balance, the threshold and the history deltas from ml into grams at 0.807 and leaves pieces alone', async () => {
     const { url, pool } = await freshDb();

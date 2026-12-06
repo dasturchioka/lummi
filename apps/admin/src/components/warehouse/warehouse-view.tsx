@@ -1029,7 +1029,7 @@ export function HistoryList({
     [
       m.oilGrams ? `${h.oil} ${signed(m.oilGrams)}` : null,
       m.concentrateMl
-        ? `${h.concentrate} ${signed(m.concentrateMg / 1000)} г · ${signed(m.concentrateMl)}`
+        ? `${h.concentrate} ${fill(w.grams, { grams: signed(m.concentrateMg / 1000) })} · ${signed(m.concentrateMl)}`
         : null,
       bottlesText(m, w) || null,
       consumablesText(m.consumables, language) || null,

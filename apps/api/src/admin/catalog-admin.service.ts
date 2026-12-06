@@ -403,7 +403,11 @@ export class CatalogAdminService {
     const before = (await this.get(id, tx))!;
     // The concentrate is compare-and-set (ADR 0043): the owner's form carries the count it loaded;
     // a changed count is written only if the stored one still equals it. Nothing is written otherwise.
-    const counted = this.concentrateEdited(input, locked);
+    // a count typed in the same save is ml at the density the form now carries
+    const counted = this.concentrateEdited(input, {
+      ...locked,
+      densityMgPerMl: densityChanged ? newDensity : locked.densityMgPerMl,
+    });
     if (counted !== null && !this.concentrateUnmoved(input, locked))
       return fail('concentrate_changed', ['concentrateMl']);
 
