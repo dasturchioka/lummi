@@ -790,6 +790,8 @@ const describers: Record<string, Describer> = {
       'ml',
       'oilGrams',
       'ethanolMl',
+      'ethanolGrams',
+      'concentrateGrams',
       'oilPercent',
       'ethanolPercent',
       'oilDensity',
@@ -800,10 +802,16 @@ const describers: Record<string, Describer> = {
         name: str(c.p.fragrance) ?? targetName(c) ?? d.unknownName,
         ml: valueText(c, c.p.ml),
       }),
-      fill(d.mixedTook, {
-        grams: valueText(c, c.p.oilGrams),
-        ethanol: valueText(c, c.p.ethanolMl),
-      }),
+      // weighed grams since the gram ledger (ADR 0046); entries before it kept the spirit in ml
+      c.p.ethanolGrams !== undefined
+        ? fill(d.mixedTookGrams, {
+            grams: valueText(c, c.p.oilGrams),
+            ethanol: valueText(c, c.p.ethanolGrams),
+          })
+        : fill(d.mixedTook, {
+            grams: valueText(c, c.p.oilGrams),
+            ethanol: valueText(c, c.p.ethanolMl),
+          }),
     ];
   },
   'warehouse.set_assembled': (c) => {
@@ -828,7 +836,7 @@ const describers: Record<string, Describer> = {
     ];
   },
   'warehouse.concentrate_corrected': (c) => {
-    c.take('fragrance', 'concentrateMl', 'reason');
+    c.take('fragrance', 'concentrateMl', 'concentrateMg', 'reason');
     const d = c.t.audit.detail;
     const pair = asPair(c.p.concentrateMl) ?? [null, null];
     return [
@@ -875,7 +883,7 @@ const describers: Record<string, Describer> = {
     ];
   },
   'consumable.received': (c) => {
-    c.take('nameRu', 'nameUz', 'unit', 'quantity', 'onHand', 'note');
+    c.take('nameRu', 'nameUz', 'unit', 'quantity', 'litres', 'kg', 'onHand', 'note');
     const d = c.t.audit.detail;
     const pair = asPair(c.p.onHand) ?? [null, null];
     return [

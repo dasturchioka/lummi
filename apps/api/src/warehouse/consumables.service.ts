@@ -1,4 +1,5 @@
 import {
+  MAX_CONSUMABLE_COUNT,
   WAREHOUSE_HISTORY_LIMIT,
   type Consumable,
   type ConsumableCountBody,
@@ -29,7 +30,10 @@ import { recordStockMove } from './stock-moves';
 import { stockHistory } from './warehouse.service';
 
 export type ConsumableFailure =
-  | { ok: false; reason: 'not_found' | 'link_taken' | 'try_again' | 'wrong_unit' }
+  | {
+      ok: false;
+      reason: 'not_found' | 'link_taken' | 'try_again' | 'wrong_unit' | 'invalid_amount';
+    }
   | { ok: false; reason: 'changed'; current: number };
 export type ConsumableOutcome<T> = { ok: true; value: T } | ConsumableFailure;
 
@@ -181,8 +185,11 @@ export class ConsumablesService {
                   'cost.liquid.ethanolDensity'
                 ];
           quantity = Math.round(grams);
-          if (quantity < 1) return { ok: false, reason: 'wrong_unit' } as const;
+          if (quantity < 1) return { ok: false, reason: 'invalid_amount' } as const;
         }
+        // the same top every count keeps, and the 32-bit column the balance lives in
+        if (quantity > MAX_CONSUMABLE_COUNT || old.onHand + quantity > MAX_CONSUMABLE_COUNT)
+          return { ok: false, reason: 'invalid_amount' } as const;
         const [row] = await tx
           .update(consumables)
           // added to a placeholder count, the total is still partly ours: only a count clears it

@@ -970,6 +970,7 @@ export const adminMessages = defineMessages(
           /** Stock in liquid (ADR 0043). */
           mixed: '{name}: приготовлено {ml} мл концентрата',
           mixedTook: 'Масла {grams} г, спирта {ethanol} мл',
+          mixedTookGrams: 'Масла {grams} г, спирта {ethanol} г',
           setAssembled: 'Discovery set 5 × {ml} мл: собрано {qty} шт., было {old}, стало {new}',
           setAssembledTook: 'Концентрата по {conc} мл у каждого: {names}; флаконов {flacons}',
           concentrate: '{name}: концентрат {old} → {new} мл',
@@ -4603,6 +4604,7 @@ export const adminMessages = defineMessages(
           concentrate: '{name}: konsentrat {old} → {new} ml',
           density: '{name}: zichlik {old} → {new} g/ml (oʻlchangan)',
           oilCounted: '{name}: moy {old} → {new} g',
+          mixedTookGrams: '{grams} g moy, {ethanol} g spirt',
           concentrateStart: 'Tayyor konsentrat: {ml} ml',
           consumableCreated: 'Yangi sarf materiali: {name}',
           consumableUpdated: '{name}: {changes}',

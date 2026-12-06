@@ -792,6 +792,17 @@ describe('the spirit comes in litres or kilograms (V2 TZ, ADR 0046)', () => {
     expect((await spirit()).onHand).toBe(5000);
   });
 
+  it('refuses what the balance cannot hold or less than a gram, and writes nothing', async () => {
+    const { id } = await spirit();
+    // 3 000 000 kg are 3e9 g: past the cap every count keeps (1e8) and past the 32-bit column
+    for (const body of [{ kg: 3_000_000 }, { litres: 200_000 }, { litres: 0.0005 }]) {
+      const res = await receive(id, body);
+      expect(res.status, JSON.stringify(body)).toBe(409);
+      expect(res.body).toMatchObject({ code: 'invalid' });
+    }
+    expect((await spirit()).onHand).toBe(0);
+  });
+
   it('refuses litres on a piece item and two quantities at once, and writes nothing', async () => {
     const flacon = await consumable(t, 'flacon', 10);
     const before = flacon.onHand;
