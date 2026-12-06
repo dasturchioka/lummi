@@ -524,7 +524,7 @@ export function SetForm({
   const [vialMl, setVialMl] = useState<DiscoveryVialMl>(set?.vialMl ?? 10);
   const [onSale, setOnSale] = useState(!(set?.hidden ?? false));
   const [price, setPrice] = useState(set ? String(set.price) : '');
-  // the main set and the 5 × 5 ml set hold five; the owner's own 2 to 9 (ADR 0047). A new set starts with five rows.
+  // the main set and the 5 × 5 ml set hold five; the owner's own 2 to 10 (ADR 0047). A new set starts with five rows.
   const fixed = fixedSetSize(set?.key ?? '');
   const [picks, setPicks] = useState<string[]>(() =>
     Array.from({ length: fixed ?? Math.max(set?.composition.length ?? 5, SET_MIN_SIZE) }, (_, i) =>

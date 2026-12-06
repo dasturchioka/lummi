@@ -116,7 +116,7 @@ export class SetsAdminService {
       }
       const old = await findDiscoverySet(tx, key, true);
       if (!old) return { ok: false, reason: 'not_found' } as const;
-      // the main set and the 5 × 5 ml set stay at five; the owner's own take 2 to 9 (ADR 0047)
+      // the main set and the 5 × 5 ml set stay at five; the owner's own take 2 to 10 (ADR 0047)
       const fixed = fixedSetSize(key);
       if (fixed !== null && input.composition.length !== fixed) {
         return { ok: false, reason: 'invalid', fields: ['composition'] } as const;

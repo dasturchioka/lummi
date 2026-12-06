@@ -91,7 +91,7 @@ export const SET_SIZE = 5;
  * the main set's price, and the 5 × 5 ml set is the five-by-five of ADR 0042.
  */
 export const SET_MIN_SIZE = 2;
-export const SET_MAX_SIZE = 9;
+export const SET_MAX_SIZE = 10;
 /** The ml of a builder set's vials and of the first Discovery set, «Discovery Set 5×10 мл» (ADR 0009). */
 export const SET_VIAL_ML = 10;
 /**

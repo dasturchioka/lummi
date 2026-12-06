@@ -357,7 +357,7 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
     expect(one.status === 200 && one.body).toMatchObject({ name: evening, available: 4 });
   });
 
-  it.each([2, 3, 9])('sells and orders a set of %i fragrances (ADR 0047)', async (count) => {
+  it.each([2, 3, 10])('sells and orders a set of %i fragrances (ADR 0047)', async (count) => {
     const point = await samarkandPoint();
     const { owner, set } = await newSet(false, count);
     expect(set.composition).toHaveLength(count);
@@ -389,9 +389,9 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
     ]);
   });
 
-  it('refuses a set of one or ten, and a main set that is not five', async () => {
+  it('refuses a set of one or eleven, and a main set that is not five', async () => {
     const owner = await t.ownerSession();
-    const ids = (await t.db.select({ id: fragrances.id }).from(fragrances).limit(10)).map(
+    const ids = (await t.db.select({ id: fragrances.id }).from(fragrances).limit(12)).map(
       (f) => f.id,
     );
     const create = async (composition: number[]) =>
@@ -403,7 +403,7 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
         })
       ).status;
     expect(await create(ids.slice(0, 1))).toBe(400);
-    expect(await create(ids.slice(0, 10))).toBe(400);
+    expect(await create(ids.slice(0, 11))).toBe(400);
     expect(await create(ids.slice(0, 2))).toBe(201);
     const main = await owner.client.admin.sets.get();
     if (main.status !== 200) throw new Error('main');
