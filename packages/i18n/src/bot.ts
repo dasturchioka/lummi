@@ -10,6 +10,19 @@ export const botMessages = defineMessages(
       greeting:
         'Добро пожаловать в LUMMI.\nExtrait de Parfum по мотивам известных ароматов. Откройте магазин и выберите свой.',
       openShop: 'Открыть магазин',
+      /**
+       * The bot's own profile in Telegram, set at start (apps/api bot.service `setProfile`):
+       * `description` is the text above «Start» in an empty chat (at most 512 characters), `about`
+       * the short line on the profile and in shares (at most 120), `commandStart` the /start line
+       * in the commands menu. Copy rules as everywhere: «по мотивам», no «копия» or «оригинал».
+       */
+      profile: {
+        description:
+          'LUMMI. — Extrait de Parfum по мотивам известных ароматов.\n\nВыбирайте аромат в каталоге, собирайте набор Discovery из пяти ароматов, оформляйте заказ и следите за его статусом прямо в Telegram. Доставка по Узбекистану.\n\nНажмите «Открыть магазин» или /start.',
+        about:
+          'Extrait de Parfum по мотивам известных ароматов. Каталог, наборы и заказы в Telegram.',
+        commandStart: 'Открыть магазин',
+      },
       /** The link button under a broadcast. */
       broadcastOpen: 'Открыть',
       alertPrefix: 'Системное сообщение',
@@ -250,6 +263,13 @@ export const botMessages = defineMessages(
       greeting:
         'LUMMI ga xush kelibsiz.\nMashhur atirlar asosidagi Extrait de Parfum. Doʻkonni oching va oʻzingizni tanlang.',
       openShop: 'Doʻkonni ochish',
+      profile: {
+        description:
+          'LUMMI. — mashhur atirlar asosidagi Extrait de Parfum.\n\nKatalogdan atirni tanlang, beshta atirdan iborat Discovery set yigʻing, buyurtma bering va uning holatini Telegramning oʻzida kuzating. Oʻzbekiston boʻylab yetkazib beramiz.\n\n«Doʻkonni ochish» tugmasini yoki /start ni bosing.',
+        about:
+          'Mashhur atirlar asosidagi Extrait de Parfum. Katalog, toʻplamlar va buyurtmalar Telegramda.',
+        commandStart: 'Doʻkonni ochish',
+      },
       broadcastOpen: 'Ochish',
       alertPrefix: 'Tizim xabari',
       orderCreated:
