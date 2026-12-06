@@ -2,7 +2,7 @@ import { and, discoverySet, discoverySetItems, eq, fragrances, volumes } from '@
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
-import { useCalculatorDensities } from './harness/calculator';
+import { useCalculatorDensities, useCalculatorFragranceDensity } from './harness/calculator';
 
 /**
  * Seam 1 (ADR 0028): the «Рентабельность» page (#77) over HTTP, as the owner opens it. Expected
@@ -25,6 +25,7 @@ beforeEach(async () => {
   await t.reset();
   await t.seedCatalog();
   await useCalculatorDensities(t);
+  await useCalculatorFragranceDensity(t);
   owner = await t.ownerSession();
   const rows = await t.db.select({ id: fragrances.id }).from(fragrances).orderBy(fragrances.name);
   ids = rows.map((r) => r.id);

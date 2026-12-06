@@ -9,7 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalog } from '../src/catalog/seed';
 import { seedOilPrices, type OilPriceEntry } from '../src/catalog/seed-oil-prices';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
-import { useCalculatorDensities } from './harness/calculator';
+import { useCalculatorDensities, useCalculatorFragranceDensity } from './harness/calculator';
 
 /**
  * Seam 1 (ADR 0028): the cost model (#75, ADR 0040) over HTTP. Expected unit costs are the
@@ -28,6 +28,7 @@ afterAll(() => t.close());
 beforeEach(async () => {
   await t.reset();
   await useCalculatorDensities(t);
+  await useCalculatorFragranceDensity(t);
   t.edges.clock.set(new Date('2026-11-18T10:00:00Z'));
   await seedCatalog(t.db, { materialsDir, limit: 6 });
   owner = await t.ownerSession();

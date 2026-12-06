@@ -1,4 +1,5 @@
 import { settings } from '@lummi/db';
+import { sql } from 'drizzle-orm';
 import type { TestApp } from './test-app';
 import { defaultCostSettings, type CostSettings } from '../../src/cost/unit-cost';
 
@@ -23,4 +24,14 @@ export async function useCalculatorDensities(t: TestApp): Promise<void> {
     { key: 'cost.liquid.defaultDensity', value: 1 },
     { key: 'cost.liquid.ethanolDensity', value: 1 },
   ]);
+}
+
+/**
+ * The cost reads each fragrance's own density (ADR 0046), so a test pinned to the spreadsheet also
+ * needs its fragrances at the spreadsheet's 1 g/ml: the ones already there and every one created
+ * later. Not for the stock tests, whose figures rest on the default 853.
+ */
+export async function useCalculatorFragranceDensity(t: TestApp): Promise<void> {
+  await t.db.execute(sql`ALTER TABLE fragrances ALTER COLUMN density_mg_per_ml SET DEFAULT 1000`);
+  await t.db.execute(sql`UPDATE fragrances SET density_mg_per_ml = 1000`);
 }

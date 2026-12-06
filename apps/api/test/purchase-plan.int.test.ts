@@ -2,7 +2,7 @@ import type { FragranceInput } from '@lummi/contracts';
 import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
-import { useCalculatorDensities } from './harness/calculator';
+import { useCalculatorDensities, useCalculatorFragranceDensity } from './harness/calculator';
 
 /**
  * Seam 1 (ADR 0028): the purchase planner (#78) over HTTP. The figures themselves are the
@@ -19,6 +19,7 @@ afterAll(() => t.close());
 beforeEach(async () => {
   await t.reset();
   await useCalculatorDensities(t);
+  await useCalculatorFragranceDensity(t);
   owner = await t.ownerSession();
   manager = await t.managerSession();
 });

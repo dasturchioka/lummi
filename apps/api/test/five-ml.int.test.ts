@@ -675,11 +675,11 @@ describe("a first order's gift sample (ADR 0042)", () => {
     const id = await walkTo(o.number, 'payment_confirmed');
     const [row] = await t.db.select().from(orders).where(eq(orders.id, id));
     const lines = await linesOf(id);
-    // the calculator's `giftCost` for oil 3 950 at the defaults (unit-cost table): 10 956
-    expect(lines[1]).toMatchObject({ giftSample: true, unitCost: 10_956 });
+    // the gift sample's cost for oil 3 950 at 0.853 g/ml (the calculator's 10 956 is at 1 g/ml, in unit-cost.unit.test)
+    expect(lines[1]).toMatchObject({ giftSample: true, unitCost: 10_017 });
     expect(row!.costs!.profit).toMatchObject({
       goods: lines[0]!.unitCost,
-      giftSample: 10_956,
+      giftSample: 10_017,
     });
 
     await walkToFrom(id, 'payment_confirmed', 'handed_to_bts');
