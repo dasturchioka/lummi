@@ -12,7 +12,7 @@ import {
 } from '@lummi/db';
 import { available, belowReserve, bottlesOf, readLiquidStock } from '../catalog/catalog.service';
 import { fillMg } from '../cost/grams';
-import { concentrateCost, type CostSettings } from '../cost/unit-cost';
+import { concentrateCostByMass, type CostSettings } from '../cost/unit-cost';
 import { readCostSettings } from '../cost/cost-settings';
 import { readSettings } from '../settings/settings.service';
 import {
@@ -87,7 +87,7 @@ export function fragranceStock(
         ? 0
         : f.oilPrice === null
           ? null
-          : Math.round(concentrateCost(f.oilPrice, mlFromMg(f.concentrateMg, d), ctx.costs));
+          : Math.round(concentrateCostByMass(f.oilPrice, f.concentrateMg, ctx.costs));
     value = { oil, concentrate, total: concentrate === null ? null : oil + concentrate };
   }
   return {

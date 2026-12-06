@@ -110,7 +110,14 @@ export function StockView({
       {data.page === 1 && (
         <SetsStock rows={data.sets} lowThreshold={data.lowThreshold} language={language} t={t} />
       )}
-      {consumables && <ConsumablesSection items={consumables} language={language} t={t} />}
+      {consumables && (
+        <ConsumablesSection
+          items={consumables}
+          gramsPerLitre={data.ethanolGramsPerLitre}
+          language={language}
+          t={t}
+        />
+      )}
       {data.fragrances.length === 0 ? (
         <EmptyState
           title={s.empty}

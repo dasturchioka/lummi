@@ -354,7 +354,13 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
     ethanolText.trim() === '' ? null : parseCount(ethanolText, 'ml', MAX_OIL_RECEIPT_GRAMS * 3);
   const ethanolG =
     oilG === null ? null : (ethanolTyped ?? round3(oilG * data.ethanolGramsPerOilGram));
-  const gramsOk = oilG !== null && oilG > 0 && ethanolG !== null && ethanolG >= 0;
+  // a typed spirit of 0 is not sent (the server would add the default share), so it is not valid
+  const gramsOk =
+    oilG !== null &&
+    oilG > 0 &&
+    ethanolG !== null &&
+    ethanolG >= 0 &&
+    (ethanolTyped === null || ethanolTyped > 0);
   const total = gramsOk ? round3(oilG + ethanolG) : 0;
   const ml =
     gramsOk && data.concentrateGramsPerMl > 0 ? round3(total / data.concentrateGramsPerMl) : null;
@@ -367,7 +373,7 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
         params: { id: data.fragranceId },
         body: {
           oilGrams: oilG,
-          ...(ethanolTyped !== null && ethanolTyped > 0 ? { ethanolGrams: ethanolTyped } : {}),
+          ...(ethanolTyped !== null ? { ethanolGrams: ethanolTyped } : {}),
         },
       })
       .catch(() => null);

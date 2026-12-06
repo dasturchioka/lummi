@@ -50,8 +50,9 @@ const decimal3 = (text: string): number | null => {
   const n = Number(t);
   return n > 0 ? n : null;
 };
-/** The spirit's litres beside its grams (the TZ's 1 l = 807 g; the server converts by the setting). */
-const litresOf = (grams: number) => Math.round((grams / 807) * 10) / 10;
+/** The spirit's litres beside its grams, at the setting's grams per litre (the server converts by it). */
+const litresOf = (grams: number, gramsPerLitre: number) =>
+  gramsPerLitre > 0 ? Math.round((grams / gramsPerLitre) * 10) / 10 : 0;
 
 const whole = (text: string, min: number): number | null => {
   const n = parseCount(text, 'pcs', MAX_CONSUMABLE_COUNT);
@@ -66,10 +67,13 @@ const whole = (text: string, min: number): number | null => {
  */
 export function ConsumablesSection({
   items,
+  gramsPerLitre,
   language,
   t,
 }: {
   items: Consumable[];
+  /** The spirit's grams per litre, from the setting. */
+  gramsPerLitre: number;
   language: Language;
   t: AdminMessages;
 }) {
@@ -84,7 +88,7 @@ export function ConsumablesSection({
   const amount = (i: Consumable, n: number) =>
     fill(c.amount, { n: num(n), unit: c.units[i.unit] }) +
     (i.use === 'ethanol' && i.unit === 'g'
-      ? ` (${fill(c.approxLitres, { n: num(litresOf(n)) })})`
+      ? ` (${fill(c.approxLitres, { n: num(litresOf(n, gramsPerLitre)) })})`
       : '');
   const useOf = (i: Consumable) =>
     i.use === 'other'
@@ -265,6 +269,7 @@ export function ConsumablesSection({
             <ReceiveForm
               item={open.item}
               c={c}
+              gramsPerLitre={gramsPerLitre}
               failed={t.stock.failed}
               name={nameOf(open.item)}
               onDone={done}
@@ -342,6 +347,7 @@ function ReceiveForm({
   item,
   name,
   c,
+  gramsPerLitre,
   failed,
   onDone,
   onCancel,
@@ -349,6 +355,7 @@ function ReceiveForm({
   item: Consumable;
   name: string;
   c: C;
+  gramsPerLitre: number;
   failed: string;
   onDone: (i: Consumable) => void;
   onCancel: () => void;
@@ -388,7 +395,7 @@ function ReceiveForm({
           <Field
             id="receive-unit"
             label={c.receiveUnit}
-            hint={unit === 'l' ? c.litresHint : undefined}
+            hint={unit === 'l' ? fill(c.litresHint, { g: num(gramsPerLitre) }) : undefined}
           >
             <Select
               value={unit}

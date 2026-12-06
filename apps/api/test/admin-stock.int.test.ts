@@ -178,6 +178,14 @@ describe('the rows', () => {
     expect((await list()).fragrances.every((r) => r.reservedMl === 0)).toBe(true);
   });
 
+  it("hands the panel the spirit's grams per litre from the setting, for its litres", async () => {
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+    expect((await page()).ethanolGramsPerLitre).toBe(807);
+    await t.db.insert(settings).values({ key: 'cost.liquid.ethanolDensity', value: 0.789 });
+    expect((await page()).ethanolGramsPerLitre).toBe(789);
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+  });
+
   it('values the stock at cost for the owner only: the oil at its receipts, the concentrate at its oil price', async () => {
     const [slug] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, slug!);
@@ -191,6 +199,15 @@ describe('the rows', () => {
       total: 105_841,
     });
     expect((await fragranceRow(slug!, manager)).value).toBeNull();
+    // the value follows the weighed grams, not the ml its own density turns them into: the same
+    // 85.3 g at 0.800 g/ml (106.6 ml) are worth the same
+    await t.db.update(fragrances).set({ densityMgPerMl: 800 }).where(eq(fragrances.id, id));
+    expect((await fragranceRow(slug!, owner)).value).toEqual({
+      oil: 0,
+      concentrate: 105_841,
+      total: 105_841,
+    });
+    await t.db.update(fragrances).set({ densityMgPerMl: 853 }).where(eq(fragrances.id, id));
     // without an oil price the concentrate has no value, and neither has the total
     await t.db.update(fragrances).set({ oilPrice: null }).where(eq(fragrances.id, id));
     expect((await fragranceRow(slug!, owner)).value).toEqual({

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bottleCost,
   concentrateCost,
+  concentrateCostByMass,
   defaultCostSettings,
   fillUl,
   giftSampleCost,
@@ -566,6 +567,14 @@ describe('the ready concentrate (ADR 0043): a fill, a mixing, its value', () => 
     );
     // OTHER: 3 950 × 0.9 × 1.05 = 3 732.75 × 0.95 × 25 % = 886.528125; ethanol 160 × 75 % + 300 = 420
     expect(concentrateCost(A, 10, OTHER)).toBeCloseTo(13_065.28125, 6);
+  });
+  it('is valued by its weighed grams, whatever its own density says the ml are (ADR 0046)', () => {
+    // 100 g at the calculator's 1 g/ml is the 100 ml above; half the grams, half the value
+    expect(concentrateCostByMass(A, 100_000, calculatorP0())).toBeCloseTo(121_570.05, 6);
+    expect(concentrateCostByMass(A, 50_000, calculatorP0())).toBeCloseTo(60_785.025, 6);
+    // OTHER's 0.95 g/ml: the 10 ml above weigh 9.5 g
+    expect(concentrateCostByMass(A, 9_500, OTHER)).toBeCloseTo(13_065.28125, 6);
+    expect(concentrateCostByMass(A, 0, OTHER)).toBe(0);
   });
 });
 

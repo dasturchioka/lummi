@@ -348,7 +348,8 @@ export class CatalogAdminService {
     // it has no price and no place in the form
     await tx.insert(volumes).values({ fragranceId: id, ml: NOT_SOLD_ALONE_ML, price: 0 });
     // the first count is a correction from the form or the import (#76, #82); the seed writes none
-    if (actor) await this.recordFormCount(tx, actor, id, 0, concentrateMg, density, opts.source);
+    if (actor)
+      await this.recordFormCount(tx, actor, id, 0, concentrateMg, density, density, opts.source);
     await reindexFragrances(tx, [id]);
     if (actor) {
       await this.audit.record(tx, {
@@ -406,10 +407,8 @@ export class CatalogAdminService {
     // The concentrate is compare-and-set (ADR 0043): the owner's form carries the count it loaded;
     // a changed count is written only if the stored one still equals it. Nothing is written otherwise.
     // a count typed in the same save is ml at the density the form now carries
-    const counted = this.concentrateEdited(input, {
-      ...locked,
-      densityMgPerMl: densityChanged ? newDensity : locked.densityMgPerMl,
-    });
+    const newDensityNow = densityChanged ? newDensity : locked.densityMgPerMl;
+    const counted = this.concentrateEdited(input, { ...locked, densityMgPerMl: newDensityNow });
     if (counted !== null && !this.concentrateUnmoved(input, locked))
       return fail('concentrate_changed', ['concentrateMl']);
 
@@ -465,6 +464,7 @@ export class CatalogAdminService {
         locked.concentrateMg,
         counted,
         locked.densityMgPerMl,
+        newDensityNow,
         opts.source,
       );
 
@@ -488,7 +488,7 @@ export class CatalogAdminService {
             ? {
                 concentrateMl: [
                   round3(mlFromMg(locked.concentrateMg, locked.densityMgPerMl)),
-                  round3(mlFromMg(counted, locked.densityMgPerMl)),
+                  round3(mlFromMg(counted, newDensityNow)),
                 ],
               }
             : {}),
@@ -643,7 +643,9 @@ export class CatalogAdminService {
     fragranceId: number,
     fromMg: number,
     toMg: number,
-    densityMgPerMl: number,
+    /** The density the count was stored at, and the one it is stored at now (a save can change both). */
+    fromDensity: number,
+    toDensity: number,
     source: 'import' | undefined,
   ) {
     if (fromMg === toMg) return;
@@ -652,7 +654,7 @@ export class CatalogAdminService {
       kind: 'correction',
       actor: { type: 'staff', id: actor.id },
       concentrateMg: toMg - fromMg,
-      concentrateUl: ulFromMg(toMg, densityMgPerMl) - ulFromMg(fromMg, densityMgPerMl),
+      concentrateUl: ulFromMg(toMg, toDensity) - ulFromMg(fromMg, fromDensity),
       details: { source: source ?? 'form' },
     });
   }

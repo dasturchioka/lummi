@@ -141,6 +141,7 @@ export class StockAdminService {
       lowThreshold,
       lowConcentrateMl: ctx.lowConcentrateMl,
       lowOilGrams: ctx.lowOilGrams,
+      ethanolGramsPerLitre: Math.round(ctx.costs.liquid.ethanolDensity * 1000),
       fragrances: page,
       sets,
       total: matching.length,

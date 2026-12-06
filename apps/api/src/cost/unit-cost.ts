@@ -260,6 +260,16 @@ export function concentrateCost(oilPrice: number, ml: number, s: CostSettings): 
   return landedOilPrice(oilPrice, l) * oilGramsIn(ml, l) + ethanolPerMl(l) * ml;
 }
 
+/**
+ * The ready concentrate at cost by its weighed milligrams (ADR 0046): the oil and the ethanol are
+ * shares of the weight, so a fragrance's own density does not move its value. Equal to
+ * `concentrateCost` of the ml those grams are at the default density.
+ */
+export function concentrateCostByMass(oilPrice: number, mg: number, s: CostSettings): number {
+  const l = s.liquid;
+  return l.defaultDensity > 0 ? concentrateCost(oilPrice, mg / 1000 / l.defaultDensity, s) : 0;
+}
+
 type Parts = Omit<UnitCost, 'base' | 'defect' | 'total'>;
 type VialParts = Omit<Parts, 'box' | 'insert'>;
 

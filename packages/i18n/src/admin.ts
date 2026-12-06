@@ -2662,7 +2662,7 @@ export const adminMessages = defineMessages(
         oilLow: 'Мало масла',
         ok: 'В наличии',
         lowHint:
-          '«Мало концентрата»: свободно не больше {n} мл. «Мало масла»: не больше {oil} г масла. Пороги задаёт владелец в настройках.',
+          '«Мало концентрата»: свободно не больше {n} мл. «Мало масла»: не больше {oil} г масла, если у аромата нет своего порога (он задаётся в карточке). Общие пороги задаёт владелец в настройках.',
         value: 'По себестоимости: {sum}',
         open: 'Склад аромата',
         openLabel: 'Концентрат, масло и история: {name}',
@@ -2741,7 +2741,7 @@ export const adminMessages = defineMessages(
           receiveUnit: 'Единица',
           kg: 'кг',
           litres: 'л',
-          litresHint: '1 л = 807 г (спирт 96 %): граммы запишутся по плотности спирта из настроек.',
+          litresHint: '1 л = {g} г (спирт 96 %): граммы запишутся по плотности спирта из настроек.',
           approxLitres: '≈ {n} л',
           decimalNumber: 'Число больше нуля, не больше трёх знаков после запятой.',
           note: 'Комментарий',
@@ -2925,7 +2925,7 @@ export const adminMessages = defineMessages(
         oilZero: 'Нет масла',
         oilLow: 'Мало масла',
         lowHint:
-          '«Мало концентрата»: свободно не больше {n} мл. «Мало масла»: не больше {oil} г. Пороги задаёт владелец в настройках.',
+          '«Мало концентрата»: свободно не больше {n} мл. «Мало масла»: не больше {oil} г, если у аромата нет своего порога (он задаётся в карточке). Общие пороги задаёт владелец в настройках.',
         value: 'Себестоимость запаса',
         valueOil: 'Масло',
         valueConcentrate: 'Концентрат',
@@ -6297,7 +6297,7 @@ export const adminMessages = defineMessages(
         oilLow: 'Moy kam',
         ok: 'Mavjud',
         lowHint:
-          '«Konsentrat kam»: boʻshi {n} ml’dan oshmaydi. «Moy kam»: moy {oil} g’dan oshmaydi. Chegaralarni egasi sozlamalarda belgilaydi.',
+          '«Konsentrat kam»: boʻshi {n} ml’dan oshmaydi. «Moy kam»: atirning oʻz chegarasi (kartasida) boʻlmasa, moy {oil} g’dan oshmaydi. Umumiy chegaralarni egasi sozlamalarda belgilaydi.',
         value: 'Tannarx boʻyicha: {sum}',
         open: 'Atir ombori',
         openLabel: 'Konsentrat, moy va tarix: {name}',
@@ -6379,7 +6379,7 @@ export const adminMessages = defineMessages(
           kg: 'kg',
           litres: 'l',
           litresHint:
-            '1 l = 807 g (96 % spirt): grammlar sozlamalardagi spirt zichligi boʻyicha yoziladi.',
+            '1 l = {g} g (96 % spirt): grammlar sozlamalardagi spirt zichligi boʻyicha yoziladi.',
           approxLitres: '≈ {n} l',
           decimalNumber: 'Noldan katta son, verguldan keyin uchtagacha raqam.',
           note: 'Izoh',
@@ -6565,7 +6565,7 @@ export const adminMessages = defineMessages(
         oilZero: 'Moy yoʻq',
         oilLow: 'Moy kam',
         lowHint:
-          '«Konsentrat kam»: boʻshi {n} ml’dan oshmaydi. «Moy kam»: {oil} g’dan oshmaydi. Chegaralarni egasi sozlamalarda belgilaydi.',
+          '«Konsentrat kam»: boʻshi {n} ml’dan oshmaydi. «Moy kam»: atirning oʻz chegarasi (kartasida) boʻlmasa, {oil} g’dan oshmaydi. Umumiy chegaralarni egasi sozlamalarda belgilaydi.',
         value: 'Zaxira tannarxi',
         valueOil: 'Moy',
         valueConcentrate: 'Konsentrat',

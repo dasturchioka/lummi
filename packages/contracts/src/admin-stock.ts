@@ -88,6 +88,8 @@ export const stockListSchema = z.object({
   /** The settings `stock.lowConcentrateMl` and `stock.lowOilGrams` (ADR 0043). */
   lowConcentrateMl: z.number(),
   lowOilGrams: z.number(),
+  /** The setting `cost.liquid.ethanolDensity` as grams per litre: the spirit's litres beside its grams. */
+  ethanolGramsPerLitre: z.number(),
   /** This page's fragrances in name order. */
   fragrances: z.array(stockFragranceRowSchema),
   /** The Discovery sets: page 1 only, when they match. */

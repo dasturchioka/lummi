@@ -656,8 +656,9 @@ describe('who may do what', () => {
       importPercent: 3,
     });
     // oil: 1 000 g at 3 749.2 + 500 g at 1 983.375 = 4 740 887.5 for 1 500 g, all of it left;
-    // concentrate at oil 3 950 so'm/g: 100 ml × (3 702.335 × 30 % + 105) = 121 570
-    expect(p.stock.value).toEqual({ oil: 4_740_888, concentrate: 121_570, total: 4_862_458 });
+    // concentrate at oil 3 950 so'm/g, valued by its weighed grams: 100 ml at 0.853 g/ml are 85.3 g,
+    // and a gram here costs 3 702.335 × 30 % + 105 = 1 215.7005: 103 699
+    expect(p.stock.value).toEqual({ oil: 4_740_888, concentrate: 103_699, total: 4_844_587 });
   });
 
   it('values the concentrate at nothing known without an oil price, and none at 0', async () => {
@@ -986,6 +987,9 @@ describe("a fragrance's measured density (V2 TZ, ADR 0046)", () => {
       concentrateMl: 200,
       densityMgPerMl: 900,
     });
+    // the audit's «after» is the 200 ml typed, at the density saved with it (not 211.02 at 0.853)
+    const [changed] = await audits('catalog.fragrance_updated');
+    expect(changed?.payload).toMatchObject({ concentrateMl: [51.501, 200], density: [0.853, 0.9] });
   });
 
   it('is left alone by a save that does not carry it (the import, an older form)', async () => {
