@@ -11,6 +11,7 @@ import {
   mixNeeds,
   orderCosts,
   setCost,
+  withDensity,
   type CostSettings,
 } from '../src/cost/unit-cost';
 import { calculatorP0 } from './harness/calculator';
@@ -529,6 +530,32 @@ describe('the liquid by weight (V2 TZ, ADR 0046)', () => {
     const need = liquidNeeded(10, defaultCostSettings().liquid);
     expect(need.oilGrams).toBeCloseTo(2.63, 1);
     expect(need.ethanolMl).toBeCloseTo(7.62, 1);
+  });
+});
+
+describe("a fragrance's own density in the cost (V2 TZ, ADR 0046)", () => {
+  const base = { ...defaultCostSettings() };
+  it('Aventus (0.852) takes 2.63 g of oil in 10 ml, a heavy amber (0.865) more, a citrus (0.843) less', () => {
+    const oil = (mg: number) => liquidNeeded(10, withDensity(base, mg).liquid).oilGrams;
+    expect(oil(852)).toBeCloseTo(2.63, 2);
+    expect(oil(865)).toBeGreaterThan(oil(852));
+    expect(oil(843)).toBeLessThan(oil(852));
+  });
+  it('the bottle cost follows the density; none given, it stays at the default', () => {
+    const at = (d?: number | null) => bottleCost(A, 10, base, d).total;
+    expect(at(null)).toBe(at(undefined));
+    expect(at(null)).toBe(at(853));
+    expect(at(865)).toBeGreaterThan(at(843));
+  });
+  it('a set takes each vial at its own fragrance density; without them, the default', () => {
+    const plain = setCost(SET_PICK, 10, base).total;
+    expect(setCost(SET_PICK, 10, base, [])).toEqual(setCost(SET_PICK, 10, base));
+    expect(setCost(SET_PICK, 10, base, [853, 853, 853, 853, 853]).total).toBe(plain);
+    expect(setCost(SET_PICK, 10, base, [865, 865, 865, 865, 865]).total).toBeGreaterThan(plain);
+  });
+  it('a gift sample too', () => {
+    const plain = giftSampleCost([A], base)!;
+    expect(giftSampleCost([A], base, [865])!).toBeGreaterThan(plain);
   });
 });
 

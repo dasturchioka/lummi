@@ -206,5 +206,5 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 - **The low-oil threshold of 300 g** is the TZ's figure; an admin setting (`stock.lowOilGrams`).
 - **Densities:** all 82 start as the TZ's estimates; the owner measures 100 ml of the best sellers (10 to 15 first) and types them on the card.
 - **Net weight with a tare** (container minus tare, in a count) is in the TZ and not built yet. Ask the customer whether it is needed before the deadline or can follow. (The spirit's receipt in litres or kg is built.)
-- **Cost uses the default density** for every fragrance (the TZ writes the fragrance's own). Confirm that the ≤ 1.3 % difference is acceptable or ask for per-fragrance cost.
+- **Cost uses each fragrance's own density** (done 2026-12-06, as the TZ writes). New costs move by up to 1.3 % against the default-density figures; order costs already frozen keep theirs.
 

@@ -271,7 +271,7 @@ export class CatalogAdminService {
   /** Each volume's unit cost from the saved oil price and the cost settings (ADR 0040); null: no such fragrance. */
   async costs(id: number): Promise<FragranceCosts | null> {
     const [f] = await this.db
-      .select({ oilPrice: fragrances.oilPrice })
+      .select({ oilPrice: fragrances.oilPrice, densityMgPerMl: fragrances.densityMgPerMl })
       .from(fragrances)
       .where(eq(fragrances.id, id));
     if (!f) return null;
@@ -286,6 +286,7 @@ export class CatalogAdminService {
       vols,
       await readCostSettings(this.db),
       this.edges.clock.now(),
+      f.densityMgPerMl,
     );
   }
 

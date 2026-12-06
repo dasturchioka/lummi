@@ -284,11 +284,21 @@ export class UzumSalesService {
     ];
     const oilRows = fragranceIds.length
       ? await tx
-          .select({ id: fragrances.id, name: fragrances.name, oilPrice: fragrances.oilPrice })
+          .select({
+            id: fragrances.id,
+            name: fragrances.name,
+            oilPrice: fragrances.oilPrice,
+            densityMgPerMl: fragrances.densityMgPerMl,
+          })
           .from(fragrances)
           .where(inArray(fragrances.id, fragranceIds))
       : [];
-    const oil = new Map(oilRows.map((r) => [r.id, { name: r.name, oilPrice: r.oilPrice }]));
+    const oil = new Map(
+      oilRows.map((r) => [
+        r.id,
+        { name: r.name, oilPrice: r.oilPrice, densityMgPerMl: r.densityMgPerMl },
+      ]),
+    );
 
     const now = this.edges.clock.now();
     const actorRef = { type: 'staff' as const, id: actor.id };

@@ -192,6 +192,17 @@ export function landedOilPrice(
   return oilPrice * (1 - l.oilDiscountPercent / 100) * (1 + l.oilImportPercent / 100);
 }
 
+/**
+ * The settings with one fragrance's own density in place of the default (V2 TZ, ADR 0046): the
+ * grams a bottle holds, and so its oil and ethanol, follow the fragrance's «плотность готового».
+ * `mgPerMl` is whole mg per ml as stored; nothing usable (null, 0) keeps the default.
+ */
+export function withDensity(s: CostSettings, mgPerMl: number | null | undefined): CostSettings {
+  return mgPerMl && mgPerMl > 0
+    ? { ...s, liquid: { ...s.liquid, defaultDensity: mgPerMl / 1000 } }
+    : s;
+}
+
 /** Ml of perfume a fill of `ml` uses up, the filling loss included. */
 const filled = (ml: number, l: LiquidSettings) => ml * (1 + l.fillingLossPercent / 100);
 /** Grams of the finished perfume in `ml`, at the default density. */
@@ -295,8 +306,16 @@ function vial(oilPrice: number, ml: BottleMl, s: CostSettings): VialParts {
  * box and QR card (neither for 5 ml), then the defect percent on the whole. `oilPrice` is so'm per
  * gram before the supplier discount.
  */
-export function bottleCost(oilPrice: number, ml: BottleMl, s: CostSettings): UnitCost {
-  return withDefect(bottleParts(oilPrice, ml, s), s.packaging.defectPercent);
+export function bottleCost(
+  oilPrice: number,
+  ml: BottleMl,
+  s: CostSettings,
+  densityMgPerMl?: number | null,
+): UnitCost {
+  return withDefect(
+    bottleParts(oilPrice, ml, withDensity(s, densityMgPerMl)),
+    s.packaging.defectPercent,
+  );
 }
 
 function bottleParts(oilPrice: number, ml: BottleMl, s: CostSettings): Parts {
@@ -316,8 +335,9 @@ export function bottleCostExact(
   oilPrice: number,
   ml: BottleMl,
   s: CostSettings,
+  densityMgPerMl?: number | null,
 ): { liquid: number; total: number } {
-  const r = bottleParts(oilPrice, ml, s);
+  const r = bottleParts(oilPrice, ml, withDensity(s, densityMgPerMl));
   return {
     liquid: r.oil + r.ethanol,
     total: sumWithDefect(r, s.packaging.defectPercent).total,
@@ -329,18 +349,26 @@ export function bottleCostExact(
  * fragrances, its liquid scaled to the sample's ml, the defect percent on each, plus one QR card.
  * Null with no fragrance to average over.
  */
-export function giftSampleCost(oilPrices: readonly number[], s: CostSettings): number | null {
-  const exact = giftSampleCostExact(oilPrices, s);
+export function giftSampleCost(
+  oilPrices: readonly number[],
+  s: CostSettings,
+  densities?: readonly (number | null | undefined)[],
+): number | null {
+  const exact = giftSampleCostExact(oilPrices, s, densities);
   return exact === null ? null : som(exact);
 }
 
 /** `giftSampleCost` before rounding, for a caller that multiplies it by the sample count. */
-export function giftSampleCostExact(oilPrices: readonly number[], s: CostSettings): number | null {
+export function giftSampleCostExact(
+  oilPrices: readonly number[],
+  s: CostSettings,
+  densities?: readonly (number | null | undefined)[],
+): number | null {
   if (oilPrices.length === 0) return null;
   const ml = s.order.giftSampleMl;
   const defect = 1 + s.packaging.defectPercent / 100;
-  const sum = oilPrices.reduce((a, price) => {
-    const v = vial(price, 5, s);
+  const sum = oilPrices.reduce((a, price, i) => {
+    const v = vial(price, 5, withDensity(s, densities?.[i]));
     const liquid = ((v.oil + v.ethanol) / 5) * ml;
     return a + (liquid + v.bottle + v.label + v.spray + v.filling) * defect;
   }, 0);
@@ -351,8 +379,13 @@ export function giftSampleCostExact(oilPrices: readonly number[], s: CostSetting
  * The cost of a set (calculator `setUnit`): its vials (one per fragrance, in `oilPrices`, each
  * without a box or card of its own) plus the set box and one QR card, then the defect percent.
  */
-export function setCost(oilPrices: readonly number[], ml: SetVialMl, s: CostSettings): UnitCost {
-  const parts = oilPrices.map((price) => vial(price, ml, s));
+export function setCost(
+  oilPrices: readonly number[],
+  ml: SetVialMl,
+  s: CostSettings,
+  densities?: readonly (number | null | undefined)[],
+): UnitCost {
+  const parts = oilPrices.map((price, i) => vial(price, ml, withDensity(s, densities?.[i])));
   const sum = (k: keyof VialParts) => parts.reduce((a, p) => a + p[k], 0);
   return withDefect(
     {

@@ -46,6 +46,8 @@ export interface PlanFragrance {
   brand: string;
   /** So'm per gram on the invoice, before the supplier discount. */
   oilPrice: number;
+  /** The fragrance's finished density, whole mg per ml (ADR 0046); absent = the default. */
+  densityMgPerMl?: number;
   /** The catalog price of each volume the fragrance has. */
   prices: Partial<Record<PlanMl, number>>;
   oilKg: number;
@@ -107,7 +109,7 @@ export function planPurchase(
       if (full === undefined || !count) continue;
       bottles[ml] += count;
       rowBottles += count;
-      const unit = bottleCostExact(f.oilPrice, ml, s);
+      const unit = bottleCostExact(f.oilPrice, ml, s, f.densityMgPerMl);
       const net = full * (1 - discount);
       // each bottle is an order of its own, on the Mini App or on Uzum
       const profitOn = (channel: SalesChannel) =>
@@ -142,6 +144,7 @@ export function planPurchase(
   const giftUnit = giftSampleCostExact(
     fragrances.map((f) => f.oilPrice),
     s,
+    fragrances.map((f) => f.densityMgPerMl),
   );
   const giftTotal = (giftUnit ?? 0) * o.giftSampleCount;
   profit -= giftTotal;

@@ -56,6 +56,7 @@ interface Shop {
     brand: string;
     hidden: boolean;
     oilPrice: number | null;
+    densityMgPerMl: number;
     volumes: { ml: number; price: number; salePrice: number | null; saleEndsAt: Date | null }[];
   }[];
   set: { price: number; fragranceIds: number[] } | null;
@@ -95,7 +96,7 @@ export class Profitability {
           ml: v.ml,
           qty: 1,
           price: volumePrice(v),
-          unitCost: bottleUnitCost(f.oilPrice, v.ml, shop.cost),
+          unitCost: bottleUnitCost(f.oilPrice, v.ml, shop.cost, f.densityMgPerMl),
         };
         rows.push(this.row(line, f.hidden, ctx, shop, unknownGift));
       }
@@ -142,7 +143,7 @@ export class Profitability {
         ml: v.ml,
         qty,
         price: volumePrice(v),
-        unitCost: bottleUnitCost(f.oilPrice, v.ml, shop.cost),
+        unitCost: bottleUnitCost(f.oilPrice, v.ml, shop.cost, f.densityMgPerMl),
       });
     }
     const ctx = this.context(shop, body);
@@ -235,8 +236,13 @@ export class Profitability {
 }
 
 /** One bottle at unit cost (ADR 0040); null without an oil price. */
-function bottleUnitCost(oilPrice: number | null, ml: number, s: CostSettings): UnitCost | null {
-  return oilPrice !== null && isBottleMl(ml) ? bottleCost(oilPrice, ml, s) : null;
+function bottleUnitCost(
+  oilPrice: number | null,
+  ml: number,
+  s: CostSettings,
+  densityMgPerMl: number,
+): UnitCost | null {
+  return oilPrice !== null && isBottleMl(ml) ? bottleCost(oilPrice, ml, s, densityMgPerMl) : null;
 }
 
 /** A volume filter's figures: its rows, their average profit (`roundedAverage`) and the marks. */
@@ -273,6 +279,9 @@ function setLine(shop: Shop): SaleLine | null {
   const prices = shop.set.fragranceIds.map(
     (id) => shop.fragrances.find((f) => f.id === id)?.oilPrice ?? null,
   );
+  const densities = shop.set.fragranceIds.map(
+    (id) => shop.fragrances.find((f) => f.id === id)?.densityMgPerMl ?? null,
+  );
   const known = prices.length === 5 && prices.every((p) => p !== null);
   return {
     item: { kind: 'discovery_set' },
@@ -281,7 +290,7 @@ function setLine(shop: Shop): SaleLine | null {
     ml: SET_VIAL_ML,
     qty: 1,
     price: { regular: shop.set.price, markdown: null },
-    unitCost: known ? setCost(prices as number[], SET_VIAL_ML, shop.cost) : null,
+    unitCost: known ? setCost(prices as number[], SET_VIAL_ML, shop.cost, densities) : null,
   };
 }
 
@@ -293,6 +302,7 @@ async function readShop(tx: DbOrTx): Promise<Shop> {
       brand: fragrances.originalBrand,
       hidden: fragrances.hidden,
       oilPrice: fragrances.oilPrice,
+      densityMgPerMl: fragrances.densityMgPerMl,
     })
     .from(fragrances)
     .orderBy(asc(fragrances.name), asc(fragrances.id));
@@ -321,7 +331,8 @@ async function readShop(tx: DbOrTx): Promise<Shop> {
     'upgradeRights.set.percent',
     'cost.order.lowMarginPercent',
   ]);
-  const prices = rows.flatMap((r) => (r.oilPrice === null ? [] : [r.oilPrice]));
+  const priced = rows.filter((r) => r.oilPrice !== null);
+  const prices = priced.map((r) => r.oilPrice as number);
   return {
     fragrances: rows.map((r) => ({
       ...r,
@@ -333,6 +344,10 @@ async function readShop(tx: DbOrTx): Promise<Shop> {
     deliveryTariff: s['delivery.defaultTariff'],
     afterSetPercent: s['upgradeRights.set.percent'],
     lowMarginPercent: s['cost.order.lowMarginPercent'],
-    giftSample: giftSampleCost(prices, cost),
+    giftSample: giftSampleCost(
+      prices,
+      cost,
+      priced.map((r) => r.densityMgPerMl),
+    ),
   };
 }
