@@ -97,7 +97,7 @@ function toForm(f: FragranceAdmin | null): FragranceInput {
       notes: { top: [], heart: [], base: [] },
       similarIds: [],
       volumes,
-      concentrateMl: 0,
+      concentrateGrams: 0,
     };
   }
   return {
@@ -109,9 +109,10 @@ function toForm(f: FragranceAdmin | null): FragranceInput {
     keyNotesRu: [0, 1, 2].map((i) => f.keyNotesRu[i] ?? ''),
     keyNotesUz: [0, 1, 2].map((i) => f.keyNotesUz[i] ?? ''),
     volumes,
-    // the count the form loaded: the server writes a changed one only if it still holds (ADR 0043)
-    concentrateMl: f.stock.concentrateMl,
-    loadedConcentrateMl: f.stock.concentrateMl,
+    // the count in grams, exact to the milligram; the mg the form loaded: the server writes a
+    // changed count only if the stored one still equals them (ADR 0043, 0046)
+    concentrateGrams: f.stock.concentrateMg / 1000,
+    loadedConcentrateMg: f.stock.concentrateMg,
     // the density now, g/ml: the server writes it only when it differs (ADR 0046)
     densityGPerMl: f.stock.densityMgPerMl / 1000,
     // this fragrance's own low-oil threshold; empty = the setting
@@ -224,6 +225,17 @@ export function FragranceForm({
   const { register, watch, setValue, handleSubmit, formState, setError } = form;
   const errors = formState.errors;
   const v = watch();
+  // «≈ мл» under the grams: the density typed in this form, else the loaded one (ADR 0046)
+  const approxDensity =
+    typeof v.densityGPerMl === 'number' && v.densityGPerMl > 0
+      ? v.densityGPerMl
+      : initial
+        ? initial.stock.densityMgPerMl / 1000
+        : null;
+  const approxMl =
+    approxDensity !== null && typeof v.concentrateGrams === 'number' && v.concentrateGrams >= 0
+      ? Math.round((v.concentrateGrams / approxDensity) * 1000) / 1000
+      : null;
   const err = (e?: FieldError) => message(t, e);
   const noteError =
     (['top', 'heart', 'base'] as const)
@@ -750,14 +762,22 @@ export function FragranceForm({
             id="f-concentrate"
             label={c.concentrate}
             hint={c.concentrateHint}
-            error={err(errors.concentrateMl)}
+            error={err(errors.concentrateGrams)}
           >
             <Input
               inputMode="decimal"
               className="max-w-48 tabular-nums"
-              {...reg('concentrateMl', { setValueAs: decimal })}
+              {...reg('concentrateGrams', { setValueAs: decimal })}
             />
           </Field>
+          {approxMl !== null && (
+            <p className="-mt-2 text-small text-muted-foreground tabular-nums">
+              {fill(c.concentrateApprox, {
+                ml: shown(approxMl),
+                density: shown(approxDensity ?? 0),
+              })}
+            </p>
+          )}
           <Field
             id="f-low-oil"
             label={c.lowOil}
@@ -803,7 +823,7 @@ export function FragranceForm({
               })}
             </p>
           )}
-          {initial && (v.concentrateMl ?? 0) < initial.stock.reservedMl && (
+          {initial && (approxMl ?? 0) < initial.stock.reservedMl && (
             <Notice title={c.belowReserve}>
               {fill(c.reservedMl, { n: shown(initial.stock.reservedMl) })}
             </Notice>

@@ -139,6 +139,8 @@ export function CountEditor({
   const inputId = `count-${id}`;
   const reasonId = `count-reason-${id}`;
   const tareId = `count-tare-${id}`;
+  const netId = `count-net-${id}`;
+  const errorId = `count-error-${id}`;
   const net =
     tare && tare.value.trim() !== ''
       ? netOf(edit.value, tare.value, Number.MAX_SAFE_INTEGER)
@@ -179,12 +181,20 @@ export function CountEditor({
             enterKeyHint="next"
             className="w-36 tabular-nums"
             aria-invalid={edit.error === 'tare' || undefined}
+            aria-describedby={edit.error === 'tare' ? `${errorId} ${netId}` : netId}
             value={tare.value}
             onChange={(e) => tare.onChange(e.target.value)}
           />
-          {net !== null && (
-            <p className="text-small tabular-nums text-muted-foreground" data-testid="tare-net">
-              {fill(s.tareNet, {
+          {/* always in the layout (a reserved line) so the form does not jump; read out when it changes */}
+          <p
+            id={netId}
+            aria-live="polite"
+            aria-atomic="true"
+            className="min-h-[1.1875rem] text-small tabular-nums text-muted-foreground"
+            data-testid="tare-net"
+          >
+            {net !== null &&
+              fill(s.tareNet, {
                 grams: num(net),
                 ml: num(
                   tare.densityMgPerMl > 0
@@ -192,8 +202,7 @@ export function CountEditor({
                     : 0,
                 ),
               })}
-            </p>
-          )}
+          </p>
         </div>
       )}
       <div className="grid gap-1.5">
@@ -221,7 +230,7 @@ export function CountEditor({
         </div>
       </div>
       {edit.error && (
-        <p role="alert" className="text-alert text-xs font-medium">
+        <p id={errorId} role="alert" className="text-alert text-xs font-medium">
           {edit.error === 'invalid'
             ? (invalidText ?? (unit === 'ml' ? s.invalidMl : s.invalid))
             : edit.error === 'reason'

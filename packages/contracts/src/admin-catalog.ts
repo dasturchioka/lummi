@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { uzumUrlSchema } from './uzum';
-import { concentrateMlSchema, DENSITY_SOURCES, stockReasonSchema } from './warehouse';
+import {
+  concentrateMlSchema,
+  DENSITY_SOURCES,
+  hasAtMostDecimals,
+  MAX_CONCENTRATE_ML,
+  stockReasonSchema,
+} from './warehouse';
 import {
   FRAGRANCE_TIERS,
   FRAGRANCE_TYPES,
@@ -93,6 +99,17 @@ export const fragranceInputSchema = z
      * survive the owner saving the form). Omitted: not written.
      */
     concentrateMl: concentrateMlSchema.optional(),
+    /**
+     * The same count in grams as weighed, exact to the milligram, no density involved (the card,
+     * 2026-12-06). Mutually exclusive with `concentrateMl`, which stays for the Excel import and
+     * older clients. Compared against `loadedConcentrateMg`.
+     */
+    concentrateGrams: z
+      .number()
+      .min(0)
+      .max(MAX_CONCENTRATE_ML)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
     loadedConcentrateMl: concentrateMlSchema.nullable().optional(),
     /** The same check on the milligrams the form loaded (`concentrateMg`); wins over `loadedConcentrateMl`. */
     loadedConcentrateMg: z.number().int().min(0).nullable().optional(),
@@ -114,6 +131,9 @@ export const fragranceInputSchema = z
       .optional(),
   })
   .superRefine((v, ctx) => {
+    if (v.concentrateMl !== undefined && v.concentrateGrams !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['concentrateGrams'], message: 'ml_or_grams' });
+    }
     const mls = v.volumes.map((x) => x.ml);
     if (new Set(mls).size !== mls.length) {
       ctx.addIssue({ code: 'custom', path: ['volumes'], message: 'duplicate_volume' });

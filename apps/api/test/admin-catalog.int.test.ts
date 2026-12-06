@@ -801,6 +801,88 @@ describe('the concentrate and a stale form (ADR 0010, 0043)', () => {
     ]);
   });
 
+  describe('typed in grams (the card, V2 TZ)', () => {
+    const gramsBody = (grams: number, loadedMg: number) =>
+      baseInput({
+        name: 'Nuit Blanche Edit',
+        concentrateMl: undefined,
+        concentrateGrams: grams,
+        loadedConcentrateMg: loadedMg,
+      });
+
+    it('writes grams as whole mg without a density round-trip, clears needs_weighing, audits', async () => {
+      const f = await created();
+      await t.db.update(fragrances).set({ needsWeighing: true }).where(eq(fragrances.id, f.id));
+      const was = await stored(f.id);
+      const res = await owner.client.admin.catalog.fragrances.update({
+        params: { id: f.id },
+        body: gramsBody(750.25, was),
+      });
+      expect(res.status).toBe(200);
+      expect(await stored(f.id)).toBe(750_250);
+      const [row] = await t.db.select().from(fragrances).where(eq(fragrances.id, f.id));
+      expect(row?.needsWeighing).toBe(false);
+      const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, f.id));
+      expect(moves.at(-1)).toMatchObject({ kind: 'correction', concentrateMg: 750_250 - was });
+      const [audit] = await audits('catalog.fragrance_updated');
+      expect(audit?.payload).toHaveProperty('concentrateMl');
+    });
+
+    it('a save that types the grams it loaded changes nothing', async () => {
+      const f = await created();
+      await t.db.update(fragrances).set({ needsWeighing: true }).where(eq(fragrances.id, f.id));
+      const was = await stored(f.id);
+      const res = await owner.client.admin.catalog.fragrances.update({
+        params: { id: f.id },
+        body: gramsBody(was / 1000, was),
+      });
+      expect(res.status).toBe(200);
+      expect(await stored(f.id)).toBe(was);
+      const [row] = await t.db.select().from(fragrances).where(eq(fragrances.id, f.id));
+      expect(row?.needsWeighing).toBe(true);
+      const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, f.id));
+      expect(moves).toHaveLength(1);
+      const [audit] = await audits('catalog.fragrance_updated');
+      expect(audit?.payload).not.toHaveProperty('concentrateMl');
+    });
+
+    it('answers 409 when the stored mg moved since the form loaded', async () => {
+      const f = await created();
+      const was = await stored(f.id);
+      await count(f.id, 123.6);
+      const res = await owner.client.admin.catalog.fragrances.update({
+        params: { id: f.id },
+        body: gramsBody(80, was),
+      });
+      expect(res.status).toBe(409);
+      expect(res.status === 409 && res.body).toEqual({
+        code: 'concentrate_changed',
+        fields: ['concentrateGrams'],
+      });
+      expect(await stored(f.id)).toBe(Math.round(123.6 * 853));
+    });
+
+    it('refuses both ml and grams, and more than three decimals', async () => {
+      const f = await created();
+      const was = await stored(f.id);
+      const both = { ...gramsBody(400, was), concentrateMl: 400 };
+      expect(await send('PUT', `/admin/catalog/fragrances/${f.id}`, both)).toBe(400);
+      expect(await send('PUT', `/admin/catalog/fragrances/${f.id}`, gramsBody(1.0005, was))).toBe(
+        400,
+      );
+      expect(await stored(f.id)).toBe(was);
+    });
+
+    it('a new fragrance starts with the grams typed', async () => {
+      const f = await created({
+        name: 'Grams Start',
+        concentrateMl: undefined,
+        concentrateGrams: 400.123,
+      });
+      expect(await stored(f.id)).toBe(400_123);
+    });
+  });
+
   it('a new fragrance takes the first count; an edit without loadedConcentrateMl writes none', async () => {
     const f = await created();
     const body = baseInput({

@@ -1383,7 +1383,8 @@ export const adminMessages = defineMessages(
         saleEndsOnHint: 'Включительно, до 23:59:59 по Ташкенту. Пусто: без срока.',
         /** The fragrance's ready concentrate (ADR 0043), counted in the form. */
         sectionStock: 'Склад',
-        concentrate: 'Готовая концентрация, мл',
+        concentrate: 'Готовый концентрат, г',
+        concentrateApprox: '≈ {ml} мл при плотности {density} г/мл',
         concentrateHint:
           'Из неё наполняются флаконы всех объёмов при передаче в BTS. Изменение записывается в историю склада.',
         reservedMl: 'В резерве: {n} мл',
@@ -2697,7 +2698,14 @@ export const adminMessages = defineMessages(
         density: 'Плотность {value} г/мл · {source}',
         densityEstimate: 'оценка',
         densityMeasured: 'измерено',
-        needsWeighing: 'Пересчитайте: остаток переведён в граммы по старому учёту.',
+        needsWeighing: 'Пересчитайте',
+        needsWeighingSummary: {
+          one: '{n} аромат ждёт пересчёта: остаток переведён в граммы по старому учёту.',
+          few: '{n} аромата ждут пересчёта: остаток переведён в граммы по старому учёту.',
+          many: '{n} ароматов ждут пересчёта: остаток переведён в граммы по старому учёту.',
+          other: '{n} аромата ждут пересчёта: остаток переведён в граммы по старому учёту.',
+        },
+        needsWeighingShow: 'Показать',
         changedTitle: 'Остаток уже изменили: сейчас {current}',
         changedText: 'Пока вы правили, кто-то сохранил другое число. Ваш ввод не записан.',
         changedConfirm: 'Записать {value} вместо {current}',
@@ -5031,7 +5039,8 @@ export const adminMessages = defineMessages(
         saleEndsOnHint:
           'Shu kunni ham qoʻshib, Toshkent boʻyicha 23:59:59 gacha. Boʻsh: muddatsiz.',
         sectionStock: 'Ombor',
-        concentrate: 'Tayyor konsentrat, ml',
+        concentrate: 'Tayyor konsentrat, g',
+        concentrateApprox: '≈ {ml} ml, zichligi {density} g/ml',
         concentrateHint:
           'Undan BTSga topshirishda barcha hajmdagi flakonlar toʻldiriladi. Oʻzgarish ombor tarixiga yoziladi.',
         reservedMl: 'Zaxirada: {n} ml',
@@ -6342,7 +6351,14 @@ export const adminMessages = defineMessages(
         density: 'Zichlik {value} g/ml · {source}',
         densityEstimate: 'taxmin',
         densityMeasured: 'oʻlchangan',
-        needsWeighing: 'Qayta sanang: qoldiq eski hisobdan grammga oʻtkazilgan.',
+        needsWeighing: 'Qayta sanang',
+        needsWeighingSummary: {
+          one: '{n} ta atir qayta sanashni kutadi: qoldiq eski hisobdan grammga oʻtkazilgan.',
+          few: '{n} ta atir qayta sanashni kutadi: qoldiq eski hisobdan grammga oʻtkazilgan.',
+          many: '{n} ta atir qayta sanashni kutadi: qoldiq eski hisobdan grammga oʻtkazilgan.',
+          other: '{n} ta atir qayta sanashni kutadi: qoldiq eski hisobdan grammga oʻtkazilgan.',
+        },
+        needsWeighingShow: 'Koʻrsatish',
         changedTitle: 'Qoldiq allaqachon oʻzgartirilgan: hozir {current}',
         changedText: 'Siz tahrirlayotganda kimdir boshqa son saqlagan. Kiritganingiz yozilmadi.',
         changedConfirm: '{current} oʻrniga {value} yozish',

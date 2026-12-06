@@ -330,7 +330,10 @@ export class CatalogAdminService {
     const density = Math.round(
       (await readSettings(tx, ['cost.liquid.defaultDensity']))['cost.liquid.defaultDensity'] * 1000,
     );
-    const concentrateMg = mgFromMl(input.concentrateMl ?? 0, density);
+    const concentrateMg =
+      input.concentrateGrams !== undefined
+        ? Math.round(input.concentrateGrams * 1000)
+        : mgFromMl(input.concentrateMl ?? 0, density);
     const [row] = await tx
       .insert(fragrances)
       .values({
@@ -411,7 +414,9 @@ export class CatalogAdminService {
     const newDensityNow = densityChanged ? newDensity : locked.densityMgPerMl;
     const counted = this.concentrateEdited(input, { ...locked, densityMgPerMl: newDensityNow });
     if (counted !== null && !this.concentrateUnmoved(input, locked))
-      return fail('concentrate_changed', ['concentrateMl']);
+      return fail('concentrate_changed', [
+        input.concentrateGrams !== undefined ? 'concentrateGrams' : 'concentrateMl',
+      ]);
 
     await tx
       .update(fragrances)
@@ -669,6 +674,12 @@ export class CatalogAdminService {
     input: FragranceInput,
     stored: { concentrateMg: number; densityMgPerMl: number },
   ): number | null {
+    // grams as typed: whole mg, no density; unchanged when it equals the mg the form loaded
+    if (input.concentrateGrams !== undefined) {
+      if (input.loadedConcentrateMg == null) return null;
+      const mg = Math.round(input.concentrateGrams * 1000);
+      return mg === input.loadedConcentrateMg ? null : mg;
+    }
     if (input.concentrateMl === undefined || input.loadedConcentrateMl == null) return null;
     if (round3(input.concentrateMl) === round3(input.loadedConcentrateMl)) return null;
     return mgFromMl(input.concentrateMl, stored.densityMgPerMl);
