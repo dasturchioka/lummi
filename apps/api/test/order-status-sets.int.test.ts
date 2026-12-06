@@ -10,7 +10,7 @@ import { ReceiptsService } from '../src/receipts/receipts.service';
 import { orderBody, samarkandPoint, shopper, slugs as slugsOf } from './harness/orders';
 import { payWithCredit } from './harness/payments';
 import { giftSampleOff } from './harness/gift-sample';
-import { concentrateUl, FILL_UL, stockBottles } from './harness/stock';
+import { concentrateMg, FILL_MG, stockBottles } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 import type { TestUser } from './harness/sign-init-data';
 
@@ -44,7 +44,7 @@ const discoveryOnHand = async () =>
   (await t.db.select().from(discoverySet).where(eq(discoverySet.vialMl, 10)))[0]!.onHand;
 /** 10 ml bottles each fragrance's concentrate fills, reserve aside: the shelf's count (ADR 0043). */
 const tenMlOnHand = async (slugs: string[]) =>
-  Promise.all(slugs.map(async (s) => Math.floor((await concentrateUl(t, s)) / FILL_UL[10])));
+  Promise.all(slugs.map(async (s) => Math.floor((await concentrateMg(t, s)) / FILL_MG[10])));
 
 /** A small receipt screenshot for the intake. */
 const RECEIPT_IMAGE = sharp({

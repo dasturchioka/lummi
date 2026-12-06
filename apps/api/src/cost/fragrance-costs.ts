@@ -13,9 +13,10 @@ export function fragranceCosts(
   vols: readonly { ml: number; price: number; salePrice: number | null; saleEndsAt: Date | null }[],
   s: CostSettings,
   now: Date,
+  densityMgPerMl?: number | null,
 ): FragranceCosts {
   const volumes = vols.map((v): VolumeCost => {
-    const cost = oilPrice === null || !isBottleMl(v.ml) ? null : bottleCost(oilPrice, v.ml, s);
+    const cost = oilPrice === null || !isBottleMl(v.ml) ? null : bottleCost(oilPrice, v.ml, s, densityMgPerMl);
     const markdownPrice = activeMarkdown(volumePrice(v), now);
     const profit = (price: number | null) =>
       cost === null || price === null ? null : price - cost.total;

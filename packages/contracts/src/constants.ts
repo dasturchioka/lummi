@@ -136,8 +136,8 @@ export const NOT_SOLD_ALONE_ML = 5;
 /** Every bottle size a fragrance is filled in: the sold ones and the 5 ml. */
 export const STOCK_VOLUMES_ML = [NOT_SOLD_ALONE_ML, ...VOLUMES_ML] as const;
 
-/** A consumable's unit (ADR 0043): pieces, or ml for a liquid such as the ethanol. */
-export const CONSUMABLE_UNITS = ['pcs', 'ml'] as const;
+/** A consumable's unit (ADR 0043, 0046): pieces, or grams for the ethanol (ml before 2026-12). */
+export const CONSUMABLE_UNITS = ['pcs', 'ml', 'g'] as const;
 export type ConsumableUnit = (typeof CONSUMABLE_UNITS)[number];
 /**
  * What a consumable is used for (ADR 0043): a flacon or a box of one ml, taken by each bottle filled;

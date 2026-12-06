@@ -20,7 +20,7 @@ export type CountEdit =
       value: string;
       /** Why the count changed: required, kept in the history. */
       reason: string;
-      error?: 'invalid' | 'reason' | 'failed' | 'busy';
+      error?: 'invalid' | 'reason' | 'tare' | 'failed' | 'busy';
     }
   | { step: 'below'; value: number; reason: string }
   | { step: 'conflict'; value: number; current: number; reason: string };
@@ -40,6 +40,14 @@ export function parseCount(text: string, unit: CountUnit, max: number): number |
 export const countText = (n: number, unit: CountUnit) =>
   unit === 'ml' ? String(n).replace('.', ',') : String(n);
 
+/** What a count with a tare weighs: the gross less the container, null while either is not a number. */
+export function netOf(grossText: string, tareText: string, max: number) {
+  const gross = parseCount(grossText, 'ml', max);
+  const tare = parseCount(tareText, 'ml', max);
+  if (gross === null || tare === null || tare > gross) return null;
+  return Math.round((gross - tare) * 1000) / 1000;
+}
+
 export function CountEditor({
   id,
   label,
@@ -50,6 +58,7 @@ export function CountEditor({
   saving,
   t,
   invalidText,
+  tare,
   onChange,
   onSubmit,
   onConfirmBelow,
@@ -70,6 +79,11 @@ export function CountEditor({
   t: AdminMessages;
   /** What a count that does not parse is told, when the unit's own line does not fit (a consumable's top). */
   invalidText?: string;
+  /**
+   * A concentrate count weighed in its container (V2 TZ «вес нетто»): the optional tare, grams.
+   * Filled, the main input is the gross and the count is the gross less the tare.
+   */
+  tare?: { value: string; onChange: (value: string) => void; densityMgPerMl: number };
   onChange: (value: string, reason: string) => void;
   onSubmit: (value: string, reason: string) => void;
   onConfirmBelow: (value: number, reason: string) => void;
@@ -124,6 +138,11 @@ export function CountEditor({
   }
   const inputId = `count-${id}`;
   const reasonId = `count-reason-${id}`;
+  const tareId = `count-tare-${id}`;
+  const net =
+    tare && tare.value.trim() !== ''
+      ? netOf(edit.value, tare.value, Number.MAX_SAFE_INTEGER)
+      : null;
   return (
     <form
       className="grid max-w-[34rem] gap-3"
@@ -134,7 +153,7 @@ export function CountEditor({
     >
       <div className="grid gap-1.5">
         <label htmlFor={inputId} className="text-[12.5px] font-medium text-muted-foreground">
-          {label}
+          {tare && tare.value.trim() !== '' ? s.grossLabel : label}
         </label>
         <Input
           id={inputId}
@@ -148,6 +167,35 @@ export function CountEditor({
           onChange={(e) => onChange(e.target.value, edit.reason)}
         />
       </div>
+      {tare && (
+        <div className="grid gap-1.5">
+          <label htmlFor={tareId} className="text-[12.5px] font-medium text-muted-foreground">
+            {s.tareLabel}
+          </label>
+          <Input
+            id={tareId}
+            inputMode="decimal"
+            autoComplete="off"
+            enterKeyHint="next"
+            className="w-36 tabular-nums"
+            aria-invalid={edit.error === 'tare' || undefined}
+            value={tare.value}
+            onChange={(e) => tare.onChange(e.target.value)}
+          />
+          {net !== null && (
+            <p className="text-small tabular-nums text-muted-foreground" data-testid="tare-net">
+              {fill(s.tareNet, {
+                grams: num(net),
+                ml: num(
+                  tare.densityMgPerMl > 0
+                    ? Math.round((net * 1000000) / tare.densityMgPerMl) / 1000
+                    : 0,
+                ),
+              })}
+            </p>
+          )}
+        </div>
+      )}
       <div className="grid gap-1.5">
         <label htmlFor={reasonId} className="text-[12.5px] font-medium text-muted-foreground">
           {s.reason}
@@ -178,9 +226,11 @@ export function CountEditor({
             ? (invalidText ?? (unit === 'ml' ? s.invalidMl : s.invalid))
             : edit.error === 'reason'
               ? s.reasonRequired
-              : edit.error === 'busy'
-                ? s.tryAgain
-                : s.failed}
+              : edit.error === 'tare'
+                ? s.tareTooBig
+                : edit.error === 'busy'
+                  ? s.tryAgain
+                  : s.failed}
         </p>
       )}
     </form>

@@ -1,7 +1,7 @@
 import { auditLog, eq, fragrances } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { shownCount } from '../src/catalog/catalog.service';
-import { FILL_UL, setConcentrateUl, stockBottles, type FillMl } from './harness/stock';
+import { FILL_MG, setConcentrateMg, stockBottles, type FillMl } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 
 /** #83: the count the shop shows customers («В наличии: N шт.»). */
@@ -63,11 +63,11 @@ describe('the shown count on the card', () => {
   it('is the default (7) capped by the real available, 0 when sold out', async () => {
     // one liquid fills every volume (ADR 0043): just under two 50 ml fills is nine 10 ml, three
     // 30 ml and one 50 ml
-    await setConcentrateUl(t, 'symphony', 2 * FILL_UL[50] - 1);
+    await setConcentrateMg(t, 'symphony', 2 * FILL_MG[50] - 1);
     expect(await shownOf('symphony')).toEqual({ 10: 7, 30: 3, 50: 1 });
     expect(await shownInList('symphony')).toEqual({ 10: 7, 30: 3, 50: 1 });
     // just under one 50 ml: four 10 ml, one 30 ml, no 50 ml
-    await setConcentrateUl(t, 'symphony', FILL_UL[50] - 1);
+    await setConcentrateMg(t, 'symphony', FILL_MG[50] - 1);
     expect(await shownOf('symphony')).toEqual({ 10: 4, 30: 1, 50: 0 });
     expect(await shownInList('symphony')).toEqual({ 10: 4, 30: 1, 50: 0 });
   });

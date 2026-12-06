@@ -85,6 +85,7 @@ export function StockView({
               <option value="low">{s.showLow}</option>
               <option value="zero">{s.showZero}</option>
               <option value="oilLow">{s.showOilLow}</option>
+              <option value="needsWeighing">{s.showNeedsWeighing}</option>
             </Select>
           </Field>
           <Field id="f-visibility" label={s.fragrances}>
@@ -109,7 +110,14 @@ export function StockView({
       {data.page === 1 && (
         <SetsStock rows={data.sets} lowThreshold={data.lowThreshold} language={language} t={t} />
       )}
-      {consumables && <ConsumablesSection items={consumables} language={language} t={t} />}
+      {consumables && (
+        <ConsumablesSection
+          items={consumables}
+          gramsPerLitre={data.ethanolGramsPerLitre}
+          language={language}
+          t={t}
+        />
+      )}
       {data.fragrances.length === 0 ? (
         <EmptyState
           title={s.empty}
@@ -128,7 +136,7 @@ export function StockView({
           rows={data.fragrances}
           shown={data.shown}
           lowConcentrateMl={data.lowConcentrateMl}
-          lowOilMl={data.lowOilMl}
+          lowOilGrams={data.lowOilGrams}
           total={data.total}
           language={language}
           t={t}

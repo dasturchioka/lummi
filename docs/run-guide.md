@@ -124,11 +124,32 @@ $dc run --rm -T api node --import tsx src/cli/seed-staging.ts                # s
 $dc up -d --wait
 ```
 
+## The gram ledger: deploy and weighing day (ADR 0046)
+
+**Before the deploy.** The release carries migrations 0049 to 0053 (0053 adds the nullable per-fragrance low-oil threshold). Take a backup first (see "Backups and restore"). Rehearse on a restored copy of the newest dump in a throwaway postgres, never on the live database: `npm run db:migrate`, then check that for every fragrance `concentrate_mg` is not null, that Σ stock moves = the balance, and that the ethanol consumable reads unit `g`. The deploy script runs the migrations and the resync itself. A failed resync does not abort the deploy: the script prints a warning and the command (repeatable by hand).
+
+**Rolling back past 0050 (the spirit).** 0050 turns the spirit consumable's unit to `g` and its balance, threshold and history deltas from ml into grams (× 0.807), and replaces the unit check. The release before it reads that balance as ml (about 24 % less than the real litres) and cannot link a spirit item in `ml`. After a rollback, set the spirit row back by hand (`unit = 'ml'`, balance and threshold ÷ 0.807) from the pre-deploy dump's figures, and count it again on the stock page. Prefer rolling forward with a fix.
+
+**Rolling back past 0051.** 0051 sets the shares to 30 / 70 *by weight* and drops `cost.liquid.oilDensity`. The release before it reads those as volume shares at oil density 1, so after a rollback set the shares back to the volume figures in the admin settings (the 3 December ones were 26.1 / 73.9 with oil density 0.98) until the ledger release is deployed again. Counts and stock are not affected: the µl mirror stays in step (0052).
+
+**After the deploy.** Every fragrance with a count above zero shows «Пересчитайте» (filter «Пересчитайте» on the stock page). The numbers are the old grams as the panel showed them; they stay valid for sales and handover.
+
+**Weighing day** (the date is an admin matter, proposed 2026-12-11):
+1. Weigh the finished concentrate of each fragrance on the scale, in grams.
+2. Stock page → «Пересчитать» on the row (or the warehouse page): type the grams and a reason. The count is exact to the milligram and clears «Пересчитайте».
+3. Weigh 100 ml of a fragrance once, then type the weight as g/ml on its card (0.700 to 1.100). The mark turns «измерено», the grams stay and the «≈ мл» and the bottles are recomputed. Until then the density is the estimate 0.853.
+4. Weigh the oil bottles and the spirit (grams) the same way: «Пересчитать» on the oil, on the spirit consumable.
+5. Done when the filter «Пересчитайте» is empty.
+
+Nothing blocks sales while this runs. Thresholds (oil 300 g, concentrate, spirit) and the 30 / 70 shares are admin settings.
+
 ## Rollback
 
 `.deploy.env` is rewritten only after migrations and `up -d --wait` succeed; the previous one is kept as `.deploy.env.prev`.
 
 - **The deploy failed before `up -d`** (a failed pull or migration): nothing changed, the old containers keep running. Drizzle applies a migration batch in one transaction, so a failed migration leaves the schema as it was. Fix the cause and push again.
+- **Rolling back past the spirit in grams (migration 0050, ADR 0046)**: the spirit item's unit is `g` there, and the older release reads its count as ml. Before running the old release, set the spirit back by hand (`UPDATE consumables SET unit='ml', on_hand=round(on_hand/0.807), low_threshold=round(low_threshold/0.807) WHERE use='ethanol'` after re-creating the `consumable_unit` enum), or accept a short window where it is wrong; the old release only reads it on the stock page and in mixing. Nothing else of the spirit lives outside that row and the history deltas.
+- **After a rollback to a release before the gram ledger (ADR 0046)**: that release counts the concentrate in µl only. The next deploy of the ledger release runs `resync-cli` (`packages/db/src/resync-cli.ts`, wired after `up -d --wait` in `deploy/remote-deploy.sh`): it makes the grams follow any µl the old release changed, fills its moves' grams, sets the TZ densities on fragrances still marked «оценка» (never over a «измерено» one) and rewrites the µl mirror. It is safe to run by hand: `$dc exec -T api node --import tsx ../../packages/db/src/resync-cli.ts`.
 - **The new version started but is bad**: `cp .deploy.env.prev .deploy.env && $dc up -d --wait` returns to the previous images (still on the host). Then revert the commit and push. Migrations are forward-only: an old image runs against the new schema, which is why migrations must stay backward compatible for one release.
 - **A migration damaged data**: rolling the images back does not undo it. Every deploy first writes an encrypted dump into `<deploy dir>/predeploy/lummi-<UTC time>-before-<tag>.dump.age` (the newest `PREDEPLOY_KEEP`, default 5, stay). It uses the daily backup's key and format (`BACKUP_AGE_RECIPIENT`, `pg_dump -Fc` into `age`), so it needs `age` on the host and that key in `.env`; without them the deploy warns and skips it, and `PREDEPLOY_DUMP=required` in `.env` makes it stop instead (`off` turns it off). A dump that fails stops the deploy before the migrations. Check it first with `deploy/backup/restore.sh --identity <key> --dump <file>` (a throwaway container), then, with the owner's key brought in as in "The decryption key" below: `$dc stop api worker userbot`, `age -d -i <key> <file> | $dc exec -T postgres pg_restore -U lummi -d lummi --clean --if-exists --no-owner`, return to the previous images as above, and start the stack. Orders and payments recorded after the dump are lost: compare the audit trail and the Humo credits from that window before restoring.
 - **Redeploy an older SHA**: put its SHA as `IMAGE_TAG` in `.deploy.env`, `docker login` as above, `$dc pull && $dc up -d --wait`.

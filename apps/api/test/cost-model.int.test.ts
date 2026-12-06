@@ -9,6 +9,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { seedCatalog } from '../src/catalog/seed';
 import { seedOilPrices, type OilPriceEntry } from '../src/catalog/seed-oil-prices';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
+import { useCalculatorDensities, useCalculatorFragranceDensity } from './harness/calculator';
 
 /**
  * Seam 1 (ADR 0028): the cost model (#75, ADR 0040) over HTTP. Expected unit costs are the
@@ -26,6 +27,8 @@ beforeAll(async () => {
 afterAll(() => t.close());
 beforeEach(async () => {
   await t.reset();
+  await useCalculatorDensities(t);
+  await useCalculatorFragranceDensity(t);
   t.edges.clock.set(new Date('2026-11-18T10:00:00Z'));
   await seedCatalog(t.db, { materialsDir, limit: 6 });
   owner = await t.ownerSession();
@@ -131,8 +134,32 @@ describe('oil price, tier, supplier and invoice through the admin', () => {
 });
 
 /** Oil at 3950 so'm/g and the calculator's P0: the unit table's figures. */
-const COST_10 = { oil: 11440, ethanol: 1082, bottle: 2000, label: 500, spray: 0, filling: 1000, box: 5000, insert: 1000, base: 22022, defect: 440, total: 22462 };
-const COST_30 = { oil: 34321, ethanol: 3245, bottle: 6000, label: 500, spray: 0, filling: 1000, box: 5000, insert: 1000, base: 51065, defect: 1021, total: 52086 };
+const COST_10 = {
+  oil: 11440,
+  ethanol: 1082,
+  bottle: 2000,
+  label: 500,
+  spray: 0,
+  filling: 1000,
+  box: 5000,
+  insert: 1000,
+  base: 22022,
+  defect: 440,
+  total: 22462,
+};
+const COST_30 = {
+  oil: 34321,
+  ethanol: 3245,
+  bottle: 6000,
+  label: 500,
+  spray: 0,
+  filling: 1000,
+  box: 5000,
+  insert: 1000,
+  base: 51065,
+  defect: 1021,
+  total: 52086,
+};
 
 const costs = async (id: number, as = owner) =>
   as.client.admin.catalog.fragrances.costs({ params: { id } });
@@ -168,7 +195,9 @@ describe('the cost of each volume on the catalog page', () => {
     });
     expect(set.status).toBe(200);
     const res = await costs(f.id);
-    expect(res.status === 200 && res.body.volumes.map((v) => v.cost?.total)).toEqual([22_022, 51_065]);
+    expect(res.status === 200 && res.body.volumes.map((v) => v.cost?.total)).toEqual([
+      22_022, 51_065,
+    ]);
   });
 
   it('shows the profit at an active markdown too, and not at an ended one', async () => {
@@ -199,7 +228,7 @@ describe('the cost of each volume on the catalog page', () => {
     });
   });
 
-  it('is the owner\'s: a manager gets 403, an unknown fragrance 404', async () => {
+  it("is the owner's: a manager gets 403, an unknown fragrance 404", async () => {
     const f = await created();
     expect((await costs(f.id, manager)).status).toBe(403);
     expect((await costs(999_999)).status).toBe(404);
@@ -222,7 +251,7 @@ describe('the cost settings (liquid, packaging, order costs)', () => {
     ]).toEqual([30, 150_000, 5000, 20.5]);
 
     const changes = [
-      ['cost.liquid.oilDensity', 0.95],
+      ['cost.liquid.fillingLossPercent', 4],
       ['cost.packaging.box30Ml', 6500],
       ['cost.order.uzumCommissionPercent', 18.5],
     ] as const;
@@ -235,7 +264,7 @@ describe('the cost settings (liquid, packaging, order costs)', () => {
     const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'setting.changed'));
     expect(audit.map((a) => [a.targetId, a.payload])).toEqual(
       expect.arrayContaining([
-        ['cost.liquid.oilDensity', { old: 1, new: 0.95 }],
+        ['cost.liquid.fillingLossPercent', { old: 3, new: 4 }],
         ['cost.packaging.box30Ml', { old: 5000, new: 6500 }],
         ['cost.order.uzumCommissionPercent', { old: 20.5, new: 18.5 }],
       ]),
@@ -244,7 +273,7 @@ describe('the cost settings (liquid, packaging, order costs)', () => {
 
   it.each([
     ['cost.liquid.oilPercent', 101],
-    ['cost.liquid.oilDensity', 0],
+    ['cost.liquid.fillingLossPercent', 51],
     ['cost.packaging.bottle10Ml', 1999.5],
     ['cost.packaging.label', -1],
     ['cost.order.giftSampleMl', 6],
@@ -272,7 +301,8 @@ const call = (path: string, body?: Buffer) =>
     body: body as never,
   });
 const exportBytes = async () => Buffer.from(await (await call('export')).arrayBuffer());
-const dryRun = async (file: Buffer) => (await (await call('import/dry-run', file)).json()) as ImportReport;
+const dryRun = async (file: Buffer) =>
+  (await (await call('import/dry-run', file)).json()) as ImportReport;
 async function editSheet(bytes: Buffer, fn: (ws: ExcelJS.Worksheet) => void): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(bytes as unknown as ArrayBuffer);
@@ -315,7 +345,11 @@ async function listFile(entries: OilPriceEntry[]): Promise<string> {
   await writeFile(file, JSON.stringify(entries));
   return file;
 }
-const entry = (name: string, oilPrice: number, tier: OilPriceEntry['tier'] = 'top'): OilPriceEntry => ({
+const entry = (
+  name: string,
+  oilPrice: number,
+  tier: OilPriceEntry['tier'] = 'top',
+): OilPriceEntry => ({
   name,
   tier,
   oilPrice,
@@ -333,9 +367,16 @@ describe('oil prices from the file at OIL_PRICES_FILE (seed and staging deploy)'
     const a = quiet();
     expect(await seedOilPrices(t.db, undefined, a.log)).toEqual({ skipped: 'unset' });
     const b = quiet();
-    expect(await seedOilPrices(t.db, '/nonexistent/oil-prices.json', b.log)).toEqual({ skipped: 'missing' });
+    expect(await seedOilPrices(t.db, '/nonexistent/oil-prices.json', b.log)).toEqual({
+      skipped: 'missing',
+    });
     expect([a.lines.length, b.lines.length]).toEqual([1, 1]);
-    expect(await stored('001')).toEqual({ oilPrice: null, tier: null, oilSupplier: null, oilInvoice: null });
+    expect(await stored('001')).toEqual({
+      oilPrice: null,
+      tier: null,
+      oilSupplier: null,
+      oilInvoice: null,
+    });
   });
 
   it('fills by brand + name, only what is empty, and a second run changes nothing', async () => {
@@ -364,7 +405,12 @@ describe('oil prices from the file at OIL_PRICES_FILE (seed and staging deploy)'
       oilInvoice: 'INV-0001',
     });
     expect(await stored('006')).toMatchObject({ oilPrice: 1468, tier: 'premium_new' });
-    expect(await stored('003')).toEqual({ oilPrice: null, tier: null, oilSupplier: null, oilInvoice: null });
+    expect(await stored('003')).toEqual({
+      oilPrice: null,
+      tier: null,
+      oilSupplier: null,
+      oilInvoice: null,
+    });
     expect(await seedOilPrices(t.db, file, quiet().log)).toMatchObject({ filled: 0 });
   });
 });
@@ -375,12 +421,19 @@ describe('oil price and tier in the Excel import and export', () => {
   });
 
   it('the seed workbook leaves them empty; the export carries what is stored', async () => {
-    expect(await stored('002')).toEqual({ oilPrice: null, tier: null, oilSupplier: null, oilInvoice: null });
+    expect(await stored('002')).toEqual({
+      oilPrice: null,
+      tier: null,
+      oilSupplier: null,
+      oilInvoice: null,
+    });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await exportBytes()) as unknown as ArrayBuffer);
     const ws = wb.getWorksheet('Ароматы')!;
     const cells = (code: string) =>
-      [H.oilPrice, H.tier, H.supplier, H.invoice].map((h) => rowOf(ws, code).getCell(colOf(ws, h)).value);
+      [H.oilPrice, H.tier, H.supplier, H.invoice].map(
+        (h) => rowOf(ws, code).getCell(colOf(ws, h)).value,
+      );
     expect(cells('001')).toEqual([1234, 'TOP', 'Test Oils', 'INV-0001']);
     expect(cells('002')).toEqual([null, null, null, null]);
   });
@@ -429,8 +482,18 @@ describe('oil price and tier in the Excel import and export', () => {
     expect(report.token).toBeNull();
     expect(report.errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ sheet: 'fragrances', row: 2, column: H.oilPrice, code: 'bad_number' }),
-        expect.objectContaining({ sheet: 'fragrances', row: 3, column: H.oilPrice, code: 'bad_number' }),
+        expect.objectContaining({
+          sheet: 'fragrances',
+          row: 2,
+          column: H.oilPrice,
+          code: 'bad_number',
+        }),
+        expect.objectContaining({
+          sheet: 'fragrances',
+          row: 3,
+          column: H.oilPrice,
+          code: 'bad_number',
+        }),
         expect.objectContaining({
           sheet: 'fragrances',
           row: 4,
@@ -444,7 +507,8 @@ describe('oil price and tier in the Excel import and export', () => {
 
   it('a file from the older template, without the four columns, keeps the stored values', async () => {
     const file = await editSheet(await exportBytes(), (ws) => {
-      for (const h of [H.invoice, H.supplier, H.tier, H.oilPrice]) ws.spliceColumns(colOf(ws, h), 1);
+      for (const h of [H.invoice, H.supplier, H.tier, H.oilPrice])
+        ws.spliceColumns(colOf(ws, h), 1);
     });
     const report = await dryRun(file);
     expect(report.errors).toEqual([]);
@@ -453,7 +517,10 @@ describe('oil price and tier in the Excel import and export', () => {
 
   it('the seed run again never clears or overwrites an oil price the owner set', async () => {
     const [f] = await t.db.select().from(fragrances).where(eq(fragrances.code, '002'));
-    await t.db.update(fragrances).set({ oilPrice: 9999, tier: 'premium' }).where(eq(fragrances.id, f!.id));
+    await t.db
+      .update(fragrances)
+      .set({ oilPrice: 9999, tier: 'premium' })
+      .where(eq(fragrances.id, f!.id));
     await seedCatalog(t.db, { materialsDir, limit: 6 });
     expect(await stored('001')).toMatchObject({ oilPrice: 1234, tier: 'top' });
     expect(await stored('002')).toMatchObject({ oilPrice: 9999, tier: 'premium' });

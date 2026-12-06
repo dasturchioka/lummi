@@ -196,3 +196,20 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 - **Returns give back a flacon and a box** with the liquid (the bottle is back on the shelf). Confirm, or say if a returned bottle is thrown away.
 - **Spirit for mixing is required:** mixing is refused while the «Спирт» count is short, so the owner first receives his spirit on the stock page. Confirm, or say if mixing should go on and ask for a recount, as flacons do.
 - **The fold of bottles into concentrate** counts each bottle on hand as its fill (10 ml at 3 % loss = 10.3 ml) and its flacon and box as in stock. If his shelf holds bottles that stay bottles (not poured back), he may keep them as concentrate (the next sale «fills» one) or recount.
+
+## Gram ledger (V2 TZ, 2026-12-03; ADR 0046)
+
+**Customer's answers, 2026-12-06 (project chat, reply to our five questions):**
+- Spirit and oil were both measured in grams in the mixings already made: the «weighed» assumption holds, no recalculation of the spirit store.
+- Weighing day 2026-12-11: confirmed.
+- Low-oil threshold: 300 g stays for now, **but it must become individual per fragrance** (built: `fragrances.low_oil_grams`, migration 0053, a field on the fragrance card; empty falls back to `stock.lowOilGrams`).
+- He will type the measured densities on the cards himself.
+- Net weight with a tare: **not needed** («the calculation is done during the weighing»). Dropped from the TZ scope.
+
+- **Was the spirit weighed in grams or measured in ml in the mixings already made?** (the TZ's own question). We assumed «weighed»: the old concentrate counts stay as the grams the panel showed and are flagged «Пересчитайте». If it was measured in ml, the spirit store must be recalculated. Answer due 2026-12-08.
+- **Transition (weighing) date.** Proposed 2026-12-11; editable by the team, not a setting.
+- **The low-oil threshold of 300 g** is the TZ's figure; an admin setting (`stock.lowOilGrams`).
+- **Densities:** all 82 start as the TZ's estimates; the owner measures 100 ml of the best sellers (10 to 15 first) and types them on the card.
+- **Net weight with a tare** (container minus tare, in a count): built on the owner's instruction (2026-12-06) although the customer said the same day it was not needed. It is an optional field: `tareGrams` on the concentrate count, valid only with `grams` (then the gross), never above it; the count is gross less tare, exact to the milligram, and the history records `grossMg` and `tareMg`. A count without it behaves as before. (The spirit's receipt in litres or kg is built.)
+- **Cost uses each fragrance's own density** (done 2026-12-06, as the TZ writes). New costs move by up to 1.3 % against the default-density figures; order costs already frozen keep theirs.
+

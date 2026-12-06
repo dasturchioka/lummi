@@ -25,7 +25,7 @@ import { shopper, slugs, whileLockedUntil } from './harness/orders';
 import { payWithCredit, recordCredit, uniqueReceiptImage } from './harness/payments';
 import type { TestUser } from './harness/sign-init-data';
 import { giftSampleOff } from './harness/gift-sample';
-import { FILL_UL } from './harness/stock';
+import { FILL_MG } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 /**
@@ -505,8 +505,7 @@ async function onHand(client: StaffClient) {
   for (let page = 1; ; page++) {
     const res = await client.admin.stock.list({ query: { page, pageSize: 50 } });
     if (res.status !== 200) throw new Error(`stock ${res.status}`);
-    for (const row of res.body.fragrances)
-      concentrate.set(row.fragranceId, Math.round(row.concentrateMl * 1000));
+    for (const row of res.body.fragrances) concentrate.set(row.fragranceId, row.concentrateMg);
     // the 5 × 10 ml set's row (the 5 × 5 ml set has its own, `discovery-5`, ADR 0042)
     for (const row of res.body.sets) if (row.key === 'discovery') discovery = row.onHand;
     if (page * res.body.pageSize >= res.body.total) break;
@@ -588,7 +587,7 @@ describe('a Return: «Доставлен» → «Возвращён» in the adm
     const after = await onHand(manager.client);
     // two 30 ml fills back into the bottle's concentrate (ADR 0043)
     expect(after.concentrate.get(bottleFragrance)).toBe(
-      before.concentrate.get(bottleFragrance)! + 2 * FILL_UL[30],
+      before.concentrate.get(bottleFragrance)! + 2 * FILL_MG[30],
     );
     expect(after.discovery).toBe(before.discovery + 1);
     for (const id of builderFragrances)
@@ -628,7 +627,7 @@ describe('a Return: «Доставлен» → «Возвращён» in the adm
     expect(res.status).toBe(200);
     const after = await onHand(client);
     for (const id of builderFragrances)
-      expect(after.concentrate.get(id)).toBe(before.concentrate.get(id)! + FILL_UL[10]);
+      expect(after.concentrate.get(id)).toBe(before.concentrate.get(id)! + FILL_MG[10]);
     expect(after.concentrate.get(bottleFragrance)).toBe(before.concentrate.get(bottleFragrance));
     expect(after.discovery).toBe(before.discovery);
   });

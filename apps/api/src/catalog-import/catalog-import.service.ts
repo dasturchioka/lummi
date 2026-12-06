@@ -8,6 +8,7 @@ import {
   type ImportCounts,
   type ImportIssue,
   type ImportReport,
+  round3,
 } from '@lummi/contracts';
 import {
   asc,
@@ -26,7 +27,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { CatalogAdminService, isUniqueViolation, normalise } from '../admin/catalog-admin.service';
 import { readLiquidStock } from '../catalog/catalog.service';
-import { mlFromUl, ulFromMl } from '../warehouse/oil';
+import { mgFromMl, mlFromMg } from '../warehouse/oil';
+import { DEFAULT_DENSITY_MG_PER_ML } from '../cost/grams';
 import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
 import { planImport, sortChanges, type FragranceOp, type Plan } from './plan';
@@ -66,7 +68,9 @@ const fileIssue = (code: string, params?: ImportIssue['params']): ImportIssue =>
 });
 const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 const tokenOf = (file: string, snap: Snapshot) =>
-  createHash('sha256').update(`${file}|${fingerprint(snap)}`).digest('hex');
+  createHash('sha256')
+    .update(`${file}|${fingerprint(snap)}`)
+    .digest('hex');
 const zipMagic = (b: Buffer) => b.length > 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 3;
 
 const EMPTY_COUNTS: ImportCounts = {
@@ -159,7 +163,11 @@ export class CatalogImportService {
   ): Promise<ApplyResult> {
     const parsed = await this.parse(bytes, limits);
     if ('issues' in parsed) {
-      return { ok: false, reason: 'invalid', report: this.report(EMPTY_COUNTS, parsed.issues, [], [], null) };
+      return {
+        ok: false,
+        reason: 'invalid',
+        report: this.report(EMPTY_COUNTS, parsed.issues, [], [], null),
+      };
     }
     return this.applyRaw(actor, parsed.raw, sha(bytes), token);
   }
@@ -182,7 +190,11 @@ export class CatalogImportService {
         // checkout: fragrance rows, then volume rows, ascending id
         await tx.select({ id: families.id }).from(families).orderBy(asc(families.id)).for('update');
         await tx.select({ id: notes.id }).from(notes).orderBy(asc(notes.id)).for('update');
-        await tx.select({ id: fragrances.id }).from(fragrances).orderBy(asc(fragrances.id)).for('update');
+        await tx
+          .select({ id: fragrances.id })
+          .from(fragrances)
+          .orderBy(asc(fragrances.id))
+          .for('update');
         await tx.select({ id: volumes.id }).from(volumes).orderBy(asc(volumes.id)).for('update');
         const snap = await readSnapshot(tx);
         if (token !== null && token !== tokenOf(fileHash, snap)) {
@@ -261,14 +273,15 @@ export class CatalogImportService {
     const stock = await readLiquidStock(db, ids);
     return plan.stock.map((s) => {
       const id = snap.byCode.get(s.code)?.id;
-      // in whole µl, as the stock keeps it, then ml again
-      const heldUl = id ? stock.of(id).reservedUl : 0;
-      const freeUl = ulFromMl(s.newConcentrateMl) - heldUl;
+      // in whole mg at the fragrance's density, as the stock keeps it, then ml again (ADR 0046)
+      const density = id ? stock.of(id).densityMgPerMl : DEFAULT_DENSITY_MG_PER_ML;
+      const heldMg = id ? stock.of(id).reservedMg : 0;
+      const freeMg = mgFromMl(s.newConcentrateMl, density) - heldMg;
       return {
         ...s,
-        reservedMl: mlFromUl(heldUl),
-        availableMl: mlFromUl(freeUl),
-        negative: freeUl < 0,
+        reservedMl: round3(mlFromMg(heldMg, density)),
+        availableMl: round3(mlFromMg(freeMg, density)),
+        negative: freeMg < 0,
       };
     });
   }
@@ -354,7 +367,10 @@ export class CatalogImportService {
         const [have] =
           o.existingId === null
             ? []
-            : await tx.select({ aliases: table.aliases }).from(table).where(eq(table.id, o.existingId));
+            : await tx
+                .select({ aliases: table.aliases })
+                .from(table)
+                .where(eq(table.id, o.existingId));
         const res = await this.admin.saveDictionaryWithin(tx, actor, kind, o.existingId, {
           nameRu: o.nameRu,
           nameUz: o.nameUz,
@@ -379,7 +395,9 @@ export class CatalogImportService {
       );
       if (!res.ok) throw fail(op, res.fields);
     }
-    for (const r of await tx.select({ id: fragrances.id, code: fragrances.code }).from(fragrances)) {
+    for (const r of await tx
+      .select({ id: fragrances.id, code: fragrances.code })
+      .from(fragrances)) {
       ids.fragrance.set(r.code, r.id);
     }
     for (const op of plan.fragrances.filter((o) => o.existingId !== null)) {
@@ -432,7 +450,7 @@ export class CatalogImportService {
     );
     return rows.flatMap((r) => {
       const l = stock.of(r.id);
-      if (l.concentrateUl >= l.reservedUl) return [];
+      if (l.concentrateMg >= l.reservedMg) return [];
       const s = touched.get(r.code)!;
       return [
         {
@@ -442,12 +460,11 @@ export class CatalogImportService {
           code: 'below_reserve',
           params: {
             name: s.name,
-            onHand: mlFromUl(l.concentrateUl),
-            reserved: mlFromUl(l.reservedUl),
+            onHand: round3(mlFromMg(l.concentrateMg, l.densityMgPerMl)),
+            reserved: round3(mlFromMg(l.reservedMg, l.densityMgPerMl)),
           },
         },
       ];
     });
   }
 }
-

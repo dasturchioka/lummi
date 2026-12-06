@@ -102,6 +102,15 @@ export const UL_PER_ML = 1000;
 /** Ml as the API and the panel speak it, from whole µl, and back (rounded to the µl). */
 export const mlFromUl = (ul: number) => ul / UL_PER_ML;
 export const ulFromMl = (ml: number) => Math.round(ml * UL_PER_ML);
+/**
+ * Ml from whole mg of finished perfume and its density, mg per ml (ADR 0046), and back (half up).
+ * The panel and the API speak ml; the shop keeps grams.
+ */
+export const mlFromMg = (mg: number, densityMgPerMl: number) =>
+  densityMgPerMl > 0 ? mg / densityMgPerMl : 0;
+export const mgFromMl = (ml: number, densityMgPerMl: number) => Math.round(ml * densityMgPerMl);
+/** Where a fragrance's density came from: the table's estimate, or measured by staff. */
+export const DENSITY_SOURCES = ['estimate', 'measured'] as const;
 /** Grams and ml go out to three decimals: a milligram, a microlitre. */
 export const round3 = (x: number) => Math.round(x * 1000) / 1000;
 
@@ -126,14 +135,39 @@ const mlAmount = (max: number) =>
  * A mixing (ADR 0043): the ml of ready concentrate made. The oil and the ethanol in it come off
  * their stocks by the cost model's shares, without the filling loss.
  */
-export const mixingBodySchema = z.object({ ml: mlAmount(MAX_MIX_ML) });
+export const mixingBodySchema = z
+  .object({
+    /** Weighed oil, grams (V2 TZ, ADR 0046). With no `ethanolGrams` the ethanol follows by the shares by weight. */
+    oilGrams: z
+      .number()
+      .positive()
+      .max(MAX_OIL_RECEIPT_GRAMS)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /** Weighed ethanol, grams. */
+    ethanolGrams: z
+      .number()
+      .positive()
+      .max(MAX_OIL_RECEIPT_GRAMS * 3)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /** The old way: ml of concentrate made, the oil and ethanol by the cost model's shares. */
+    ml: mlAmount(MAX_MIX_ML).optional(),
+  })
+  .refine((b) => (b.oilGrams !== undefined) !== (b.ml !== undefined), 'oilGrams or ml')
+  .refine(
+    (b) => b.ethanolGrams === undefined || b.oilGrams !== undefined,
+    'ethanolGrams needs oilGrams',
+  );
 export type MixingBody = z.infer<typeof mixingBodySchema>;
 
 export const mixingResultSchema = z.object({
   /** The oil it took. */
   oilGrams: z.number(),
-  /** The ethanol it took, whole ml. */
-  ethanolMl: z.number().int(),
+  /** The ethanol it took, grams. */
+  ethanolGrams: z.number(),
+  /** The concentrate it made: the oil and the ethanol that went in. */
+  concentrateGrams: z.number(),
   /** The oil balance after it. */
   oilLeftGrams: z.number(),
   /** The ready concentrate after it. */
@@ -161,12 +195,41 @@ export const setAssemblyResultSchema = z.object({
 export type SetAssemblyResult = z.infer<typeof setAssemblyResultSchema>;
 
 /** A count of a fragrance's ready concentrate (stock page): compare-and-set, with a reason. */
-export const concentrateCountBodySchema = z.object({
-  ml: concentrateMlSchema,
-  /** The ml the editor was looking at: when the stored count moved, 409 `changed` with it. */
-  expectedMl: z.number().min(0).optional(),
-  reason: stockReasonSchema,
-});
+export const concentrateCountBodySchema = z
+  .object({
+    /** The count in ml, as before (the stock page); or `grams`, as weighed (V2 TZ, ADR 0046): one of the two. */
+    ml: concentrateMlSchema.optional(),
+    /** The grams weighed on the scale: exact to the milligram, no density involved. */
+    grams: z
+      .number()
+      .min(0)
+      .max(MAX_CONCENTRATE_ML)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /**
+     * The container's own weight, grams (V2 TZ «вес нетто»): with `grams` the count is the weighed
+     * gross less this tare. Only with `grams`; never above it.
+     */
+    tareGrams: z
+      .number()
+      .min(0)
+      .max(MAX_CONCENTRATE_ML)
+      .refine(hasAtMostDecimals(3), 'at most 3 decimals')
+      .optional(),
+    /** The ml the editor was looking at: when the stored count moved, 409 `changed` with it. */
+    expectedMl: z.number().min(0).optional(),
+    /** The same check on the milligrams the editor was shown (`concentrateMg`); wins over `expectedMl`. */
+    expectedMg: z.number().int().min(0).optional(),
+    reason: stockReasonSchema,
+  })
+  .refine((v) => (v.ml === undefined) !== (v.grams === undefined), {
+    message: 'ml_or_grams',
+    path: ['ml'],
+  })
+  .refine((v) => v.tareGrams === undefined || (v.grams !== undefined && v.tareGrams <= v.grams), {
+    message: 'tare_needs_grams',
+    path: ['tareGrams'],
+  });
 export type ConcentrateCountBody = z.infer<typeof concentrateCountBodySchema>;
 
 /** The most an oil count may hold, grams: the balance is whole milligrams in a 32-bit column. */
@@ -202,10 +265,19 @@ export const volumeBottlesSchema = z.object({
 export const fragranceStockSchema = z.object({
   fragranceId: z.number().int(),
   concentrateMl: z.number(),
-  /** The same concentrate in grams: its oil and ethanol by the liquid settings and their densities. */
+  /** The same concentrate in grams (ADR 0046: the truth; `concentrateMg ÷ 1000`). */
   concentrateGrams: z.number(),
+  /** The concentrate in whole milligrams: what the shop keeps; ml are `mg ÷ density`. */
+  concentrateMg: z.number().int(),
+  /** This fragrance's finished density, mg per ml (852 = 0.852 g/ml), and where it came from. */
+  densityMgPerMl: z.number().int(),
+  densitySource: z.enum(DENSITY_SOURCES),
+  /** The count predates the gram ledger: weigh it («Пересчитайте»); cleared by a saved count. */
+  needsWeighing: z.boolean(),
   /** Held by orders not yet handed to BTS: their bottles' fills. */
   reservedMl: z.number(),
+  /** The same reserve in grams (`reservedMg ÷ 1000`): the count editor works in grams. */
+  reservedGrams: z.number(),
   /** Concentrate less the reserve, never below zero. */
   availableMl: z.number(),
   /** The count is below the reserve (allowed, flagged). */
@@ -216,9 +288,8 @@ export const fragranceStockSchema = z.object({
   bottles: z.array(volumeBottlesSchema),
   /** The oil balance. */
   oilGrams: z.number(),
-  /** The same oil in ml, by the oil density setting. */
-  oilMl: z.number(),
-  /** From `stock.lowOilMl`. */
+  /** The threshold the level is read against: the fragrance's own, else `stock.lowOilGrams`. */
+  lowOilGrams: z.number(),
   oilLevel: z.enum(OIL_LEVELS),
   /**
    * Stock at cost, whole so'm, for the owner only (null for a manager): the oil at the average
@@ -251,6 +322,8 @@ export const stockMoveSchema = z.object({
   oilGrams: z.number(),
   /** The ready concentrate's change. */
   concentrateMl: z.number(),
+  /** The same change in whole milligrams (ADR 0046: the truth); grams are `mg ÷ 1000`. */
+  concentrateMg: z.number().int(),
   /** Bottles filled, handed over or returned (before ADR 0043: bottles on hand), by ml. */
   bottles: z.array(z.object({ ml: z.number().int(), change: z.number().int() })),
   consumables: z.array(consumableChangeSchema),
@@ -261,6 +334,7 @@ export const stockMoveSchema = z.object({
   short: z
     .object({
       concentrateMl: z.number().optional(),
+      concentrateMg: z.number().int().optional(),
       consumables: z.array(consumableChangeSchema).optional(),
     })
     .nullable(),
@@ -299,20 +373,21 @@ export const warehouseFragranceSchema = z.object({
   name: z.string(),
   hidden: z.boolean(),
   stock: fragranceStockSchema,
-  /** The settings `stock.lowConcentrateMl` and `stock.lowOilMl`. */
+  /** The settings `stock.lowConcentrateMl` and `stock.lowOilGrams`. */
   lowConcentrateMl: z.number(),
-  lowOilMl: z.number(),
+  lowOilGrams: z.number(),
   /** What one ml of concentrate takes now (no filling loss), for the mixing form's preview. */
-  perMl: z.object({ oilGrams: z.number(), ethanolMl: z.number() }),
   /**
    * What one ml of ready concentrate weighs, grams (oil plus ethanol at their densities), to the
    * sixth decimal: the mixing form takes grams and turns them into the ml the API books.
    */
   concentrateGramsPerMl: z.number(),
+  /** Grams of ethanol that go with 1 g of oil by the shares by weight (70 / 30): the mixing form's default. */
+  ethanolGramsPerOilGram: z.number(),
   /** One bottle's fill now (the filling loss included), per volume the fragrance has. */
   fills: z.array(z.object({ ml: z.number().int(), fillMl: z.number() })),
   /** The active ethanol consumable mixing takes from; null when there is none. */
-  ethanol: z.object({ id: z.number().int(), onHandMl: z.number().int() }).nullable(),
+  ethanol: z.object({ id: z.number().int(), onHandGrams: z.number().int() }).nullable(),
   /** The receipts, newest first: the owner's only (null for a manager), voided ones included. */
   oilReceipts: z.array(oilReceiptSchema).nullable(),
   /** The receipt form's starting values (owner only): the discount and import settings, the fragrance's supplier and oil price. */
@@ -363,6 +438,8 @@ export const warehouseErrorSchema = z.object({
   shortMl: z.number().optional(),
   /** With `changed`: the count as it is now, ml. */
   currentMl: z.number().optional(),
+  /** With `changed` on a concentrate count: the same, in whole milligrams (retry exactly). */
+  currentMg: z.number().int().optional(),
   /** With `changed` on an oil count: the balance as it is now, grams. */
   currentGrams: z.number().optional(),
 });

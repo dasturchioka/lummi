@@ -25,15 +25,23 @@ export type SetVialMl = 5 | 10;
 export interface LiquidSettings {
   /** So'm per $1. */
   usdRate: number;
+  /** Oil's share of the finished perfume by weight (30), and the ethanol's (70). */
   oilPercent: number;
   ethanolPercent: number;
   oilDiscountPercent: number;
   /** So'm per litre of perfume ethanol, already discounted. */
   ethanolPerLitre: number;
-  /** Grams per ml of oil. */
-  oilDensity: number;
-  /** Grams per ml of perfume ethanol: only to show the ready concentrate in grams. */
+  /**
+   * Grams per ml of ethanol 96 % (0.807): the ethanol's weight share becomes ml of it, the unit its
+   * price is quoted in.
+   */
   ethanolDensity: number;
+  /**
+   * Grams per ml of the finished perfume (0.853): turns the ml a bottle holds into the grams the
+   * shares by weight apply to. A fragrance has its own density; the cost model, which prices a
+   * volume, uses this default for all (V2 TZ, ADR 0046).
+   */
+  defaultDensity: number;
   /** So'm per ml of perfume. */
   fixativePerMl: number;
   fillingLossPercent: number;
@@ -76,8 +84,8 @@ export const COST_SETTING_KEYS = [
   'cost.liquid.ethanolPercent',
   'cost.liquid.oilDiscountPercent',
   'cost.liquid.ethanolPerLitre',
-  'cost.liquid.oilDensity',
   'cost.liquid.ethanolDensity',
+  'cost.liquid.defaultDensity',
   'cost.liquid.fixativePerMl',
   'cost.liquid.fillingLossPercent',
   'cost.liquid.oilImportPercent',
@@ -115,8 +123,8 @@ export function costSettingsFrom(v: Record<CostSettingKey, number>): CostSetting
       ethanolPercent: v['cost.liquid.ethanolPercent'],
       oilDiscountPercent: v['cost.liquid.oilDiscountPercent'],
       ethanolPerLitre: v['cost.liquid.ethanolPerLitre'],
-      oilDensity: v['cost.liquid.oilDensity'],
       ethanolDensity: v['cost.liquid.ethanolDensity'],
+      defaultDensity: v['cost.liquid.defaultDensity'],
       fixativePerMl: v['cost.liquid.fixativePerMl'],
       fillingLossPercent: v['cost.liquid.fillingLossPercent'],
       oilImportPercent: v['cost.liquid.oilImportPercent'],
@@ -184,13 +192,32 @@ export function landedOilPrice(
   return oilPrice * (1 - l.oilDiscountPercent / 100) * (1 + l.oilImportPercent / 100);
 }
 
+/**
+ * The settings with one fragrance's own density in place of the default (V2 TZ, ADR 0046): the
+ * grams a bottle holds, and so its oil and ethanol, follow the fragrance's «плотность готового».
+ * `mgPerMl` is whole mg per ml as stored; nothing usable (null, 0) keeps the default.
+ */
+export function withDensity(s: CostSettings, mgPerMl: number | null | undefined): CostSettings {
+  return mgPerMl && mgPerMl > 0
+    ? { ...s, liquid: { ...s.liquid, defaultDensity: mgPerMl / 1000 } }
+    : s;
+}
+
 /** Ml of perfume a fill of `ml` uses up, the filling loss included. */
 const filled = (ml: number, l: LiquidSettings) => ml * (1 + l.fillingLossPercent / 100);
-/** Ml of oil in `liquidMl` of perfume. The cost and the consumption both read it. */
-const oilShare = (liquidMl: number, l: LiquidSettings) => (liquidMl * l.oilPercent) / 100;
+/** Grams of the finished perfume in `ml`, at the default density. */
+const perfumeGrams = (ml: number, l: LiquidSettings) => ml * l.defaultDensity;
+/** Grams of oil in `liquidMl` of perfume (30 % by weight). The cost and the consumption both read it. */
+const oilGramsIn = (liquidMl: number, l: LiquidSettings) =>
+  (perfumeGrams(liquidMl, l) * l.oilPercent) / 100;
+/** Ml of ethanol in `liquidMl` of perfume: its 70 % by weight, at the ethanol's density. */
+const ethanolMlIn = (liquidMl: number, l: LiquidSettings) =>
+  l.ethanolDensity > 0
+    ? (perfumeGrams(liquidMl, l) * l.ethanolPercent) / 100 / l.ethanolDensity
+    : 0;
 /** Ethanol and fixative, so'm per ml of perfume, before the filling loss. */
 const ethanolPerMl = (l: LiquidSettings) =>
-  ((l.ethanolPerLitre / 1000) * l.ethanolPercent) / 100 + l.fixativePerMl;
+  (l.ethanolPerLitre / 1000) * ethanolMlIn(1, l) + l.fixativePerMl;
 
 /**
  * One bottle's fill of ready concentrate (ADR 0043), whole µl: its ml with the filling loss, the
@@ -204,10 +231,14 @@ export function fillUl(ml: number, l: LiquidSettings): number {
  * What mixing `ml` of ready concentrate takes (ADR 0043), unrounded: grams of oil and ml of ethanol
  * by the cost model's shares, without the filling loss (each bottle's fill counts that).
  */
-export function mixNeeds(ml: number, l: LiquidSettings): { oilGrams: number; ethanolMl: number } {
+export function mixNeeds(
+  ml: number,
+  l: LiquidSettings,
+): { oilGrams: number; ethanolGrams: number; ethanolMl: number } {
   return {
-    oilGrams: oilShare(ml, l) * l.oilDensity,
-    ethanolMl: (ml * l.ethanolPercent) / 100,
+    oilGrams: oilGramsIn(ml, l),
+    ethanolGrams: (perfumeGrams(ml, l) * l.ethanolPercent) / 100,
+    ethanolMl: ethanolMlIn(ml, l),
   };
 }
 
@@ -217,7 +248,7 @@ export function mixNeeds(ml: number, l: LiquidSettings): { oilGrams: number; eth
  */
 export function concentrateGrams(ml: number, l: LiquidSettings): number {
   const need = mixNeeds(ml, l);
-  return need.oilGrams + need.ethanolMl * l.ethanolDensity;
+  return need.oilGrams + need.ethanolGrams;
 }
 
 /**
@@ -227,7 +258,7 @@ export function concentrateGrams(ml: number, l: LiquidSettings): number {
 export function liquidNeeded(
   ml: number,
   l: LiquidSettings,
-): { oilGrams: number; ethanolMl: number } {
+): { oilGrams: number; ethanolGrams: number; ethanolMl: number } {
   return mixNeeds(filled(ml, l), l);
 }
 
@@ -237,7 +268,17 @@ export function liquidNeeded(
  */
 export function concentrateCost(oilPrice: number, ml: number, s: CostSettings): number {
   const l = s.liquid;
-  return landedOilPrice(oilPrice, l) * l.oilDensity * oilShare(ml, l) + ethanolPerMl(l) * ml;
+  return landedOilPrice(oilPrice, l) * oilGramsIn(ml, l) + ethanolPerMl(l) * ml;
+}
+
+/**
+ * The ready concentrate at cost by its weighed milligrams (ADR 0046): the oil and the ethanol are
+ * shares of the weight, so a fragrance's own density does not move its value. Equal to
+ * `concentrateCost` of the ml those grams are at the default density.
+ */
+export function concentrateCostByMass(oilPrice: number, mg: number, s: CostSettings): number {
+  const l = s.liquid;
+  return l.defaultDensity > 0 ? concentrateCost(oilPrice, mg / 1000 / l.defaultDensity, s) : 0;
 }
 
 type Parts = Omit<UnitCost, 'base' | 'defect' | 'total'>;
@@ -249,11 +290,9 @@ type VialParts = Omit<Parts, 'box' | 'insert'>;
  */
 function vial(oilPrice: number, ml: BottleMl, s: CostSettings): VialParts {
   const { liquid: l, packaging: p } = s;
-  /** So'm per ml of oil. */
-  const oilPerMl = landedOilPrice(oilPrice, l) * l.oilDensity;
   const liquid = filled(ml, l);
   return {
-    oil: oilPerMl * oilShare(liquid, l),
+    oil: landedOilPrice(oilPrice, l) * oilGramsIn(liquid, l),
     ethanol: ethanolPerMl(l) * liquid,
     bottle: p.bottle[ml],
     label: p.label,
@@ -267,8 +306,16 @@ function vial(oilPrice: number, ml: BottleMl, s: CostSettings): VialParts {
  * box and QR card (neither for 5 ml), then the defect percent on the whole. `oilPrice` is so'm per
  * gram before the supplier discount.
  */
-export function bottleCost(oilPrice: number, ml: BottleMl, s: CostSettings): UnitCost {
-  return withDefect(bottleParts(oilPrice, ml, s), s.packaging.defectPercent);
+export function bottleCost(
+  oilPrice: number,
+  ml: BottleMl,
+  s: CostSettings,
+  densityMgPerMl?: number | null,
+): UnitCost {
+  return withDefect(
+    bottleParts(oilPrice, ml, withDensity(s, densityMgPerMl)),
+    s.packaging.defectPercent,
+  );
 }
 
 function bottleParts(oilPrice: number, ml: BottleMl, s: CostSettings): Parts {
@@ -288,8 +335,9 @@ export function bottleCostExact(
   oilPrice: number,
   ml: BottleMl,
   s: CostSettings,
+  densityMgPerMl?: number | null,
 ): { liquid: number; total: number } {
-  const r = bottleParts(oilPrice, ml, s);
+  const r = bottleParts(oilPrice, ml, withDensity(s, densityMgPerMl));
   return {
     liquid: r.oil + r.ethanol,
     total: sumWithDefect(r, s.packaging.defectPercent).total,
@@ -301,18 +349,26 @@ export function bottleCostExact(
  * fragrances, its liquid scaled to the sample's ml, the defect percent on each, plus one QR card.
  * Null with no fragrance to average over.
  */
-export function giftSampleCost(oilPrices: readonly number[], s: CostSettings): number | null {
-  const exact = giftSampleCostExact(oilPrices, s);
+export function giftSampleCost(
+  oilPrices: readonly number[],
+  s: CostSettings,
+  densities?: readonly (number | null | undefined)[],
+): number | null {
+  const exact = giftSampleCostExact(oilPrices, s, densities);
   return exact === null ? null : som(exact);
 }
 
 /** `giftSampleCost` before rounding, for a caller that multiplies it by the sample count. */
-export function giftSampleCostExact(oilPrices: readonly number[], s: CostSettings): number | null {
+export function giftSampleCostExact(
+  oilPrices: readonly number[],
+  s: CostSettings,
+  densities?: readonly (number | null | undefined)[],
+): number | null {
   if (oilPrices.length === 0) return null;
   const ml = s.order.giftSampleMl;
   const defect = 1 + s.packaging.defectPercent / 100;
-  const sum = oilPrices.reduce((a, price) => {
-    const v = vial(price, 5, s);
+  const sum = oilPrices.reduce((a, price, i) => {
+    const v = vial(price, 5, withDensity(s, densities?.[i]));
     const liquid = ((v.oil + v.ethanol) / 5) * ml;
     return a + (liquid + v.bottle + v.label + v.spray + v.filling) * defect;
   }, 0);
@@ -323,8 +379,13 @@ export function giftSampleCostExact(oilPrices: readonly number[], s: CostSetting
  * The cost of a set (calculator `setUnit`): its vials (one per fragrance, in `oilPrices`, each
  * without a box or card of its own) plus the set box and one QR card, then the defect percent.
  */
-export function setCost(oilPrices: readonly number[], ml: SetVialMl, s: CostSettings): UnitCost {
-  const parts = oilPrices.map((price) => vial(price, ml, s));
+export function setCost(
+  oilPrices: readonly number[],
+  ml: SetVialMl,
+  s: CostSettings,
+  densities?: readonly (number | null | undefined)[],
+): UnitCost {
+  const parts = oilPrices.map((price, i) => vial(price, ml, withDensity(s, densities?.[i])));
   const sum = (k: keyof VialParts) => parts.reduce((a, p) => a + p[k], 0);
   return withDefect(
     {

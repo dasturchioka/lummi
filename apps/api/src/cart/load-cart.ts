@@ -281,9 +281,10 @@ export async function loadQuote(
     return free.get(fragranceId)!;
   };
   /** Whole bottles of `ml` a fragrance still fills for this line. */
-  const left = (fragranceId: number, ml: number) => bottlesOf(freeOf(fragranceId), stock.fill(ml));
+  const left = (fragranceId: number, ml: number) =>
+    bottlesOf(freeOf(fragranceId), stock.fill(fragranceId, ml));
   const take = (fragranceIds: number[], ml: number, qty: number) => {
-    for (const id of fragranceIds) free.set(id, freeOf(id) - qty * stock.fill(ml));
+    for (const id of fragranceIds) free.set(id, freeOf(id) - qty * stock.fill(id, ml));
   };
   // each Discovery set's own stock, shared the same way (a cart holds one line of each, but
   // «Повторить заказ» weighs the old order's after it)

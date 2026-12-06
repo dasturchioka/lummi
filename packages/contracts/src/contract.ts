@@ -2194,6 +2194,7 @@ const adminConsumables = c.router({
         201: consumableSchema,
         401: consumablesErrorSchema,
         404: consumablesErrorSchema,
+        409: consumablesErrorSchema,
       },
       summary: 'Owner and manager: units received (audited, a history line)',
     },

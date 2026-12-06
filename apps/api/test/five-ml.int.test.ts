@@ -27,13 +27,15 @@ import { ReceiptsService } from '../src/receipts/receipts.service';
 import { orderBody, samarkandPoint, shopper, slugs as slugsOf } from './harness/orders';
 import { payWithCredit } from './harness/payments';
 import {
-  concentrateUl,
+  concentrateMg,
   consumable,
-  FILL_UL,
-  setConcentrateUl,
+  FILL_MG,
+  setConcentrateMg,
   setConsumable,
+  setConcentrateMl,
 } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
+import { useCalculatorDensities } from './harness/calculator';
 import type { TestUser } from './harness/sign-init-data';
 
 /** The two first sets' keys by vial ml (ADR 0044). */
@@ -58,16 +60,17 @@ beforeEach(async () => {
   t.edges.clock.set(new Date('2026-11-19T10:00:00Z'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
   await importBtsPoints(t.db, snapshot);
   owner = await t.ownerSession();
   // no samples unless a test pours concentrate (ADR 0043): every 5 ml is a fill of it
-  await t.db.update(fragrances).set({ concentrateUl: 0 });
+  await t.db.update(fragrances).set({ concentrateMg: 0 });
   await t.db.update(discoverySet).set({ onHand: 0 });
 });
 
 /** A 5 ml sample's fill and a 30 ml bottle's, µl (ADR 0043). */
-const SAMPLE = FILL_UL[5];
-const THIRTY = FILL_UL[30];
+const SAMPLE = FILL_MG[5];
+const THIRTY = FILL_MG[30];
 
 const ali: TestUser = { id: 71, first_name: 'Ali', language_code: 'ru' };
 const vali: TestUser = { id: 72, first_name: 'Vali', language_code: 'uz' };
@@ -120,7 +123,7 @@ async function fiveMl(slug: string) {
  * before the order's own lines and given only if a fill is still free once they hold theirs.
  */
 const pour = (slug: string, samples: number, thirties = 0) =>
-  setConcentrateUl(t, slug, samples * SAMPLE + thirties * THIRTY);
+  setConcentrateMg(t, slug, samples * SAMPLE + thirties * THIRTY);
 
 /** Checks out whatever the cart holds (or a buy-now item) and returns the order. */
 async function order(client: Client, item?: string) {
@@ -415,7 +418,7 @@ describe('a Return of the 5 × 5 ml set and of a gift sample (ADR 0042)', () => 
     const o = await order(client);
     const id = await walkTo(o.number, 'handed_to_bts');
     await walkToDelivered(id);
-    expect(await concentrateUl(t, b!)).toBe(12 * SAMPLE);
+    expect(await concentrateMg(t, b!)).toBe(12 * SAMPLE);
     const { manager, lines } = await returnLines(o.number);
     expect(lines).toEqual([0, 1]); // the bottle, then the sample
     const res = await manager.client.admin.orders.return({
@@ -430,7 +433,7 @@ describe('a Return of the 5 × 5 ml set and of a gift sample (ADR 0042)', () => 
       },
     });
     expect(res.status).toBe(200);
-    expect(await concentrateUl(t, b!)).toBe(13 * SAMPLE);
+    expect(await concentrateMg(t, b!)).toBe(13 * SAMPLE);
     // a returned first order had its sample: the next order is no first order
     await add(client, a!, 30);
     expect((await order(client)).lines.some((l) => l.giftSample)).toBe(false);
@@ -458,14 +461,14 @@ describe('a Return of the 5 × 5 ml set and of a gift sample (ADR 0042)', () => 
       },
     });
     expect(res.status).toBe(200);
-    expect(await concentrateUl(t, b!)).toBe(6 * SAMPLE);
+    expect(await concentrateMg(t, b!)).toBe(6 * SAMPLE);
   });
 });
 
 describe('a set assembly packs boxes from the five concentrates (ADR 0042, 0043)', () => {
   it('takes one 5 ml fill from each of the five per box, a flacon per vial, and adds the boxes', async () => {
     const five = await compositionOf(5);
-    for (const f of five) await setConcentrateUl(t, f.id, 100_000);
+    for (const f of five) await setConcentrateMl(t, f.id, 100);
     const flacon = await consumable(t, 'flacon', 5);
     await setConsumable(t, flacon.id, 20);
     const res = await owner.client.admin.warehouse.assembleSet({
@@ -476,12 +479,12 @@ describe('a set assembly packs boxes from the five concentrates (ADR 0042, 0043)
     expect(res.status === 201 && res.body).toEqual({ concentrateMl: 20.6, flacons: 20, onHand: 4 });
     expect(await setOnHand(5)).toBe(4);
     for (const f of five) {
-      expect(await concentrateUl(t, f.id)).toBe(100_000 - 4 * SAMPLE);
+      expect(await concentrateMg(t, f.id)).toBe(85_300 - 4 * SAMPLE);
       const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, f.id));
       expect(moves).toMatchObject([
         {
           kind: 'set_assembly',
-          concentrateUl: -4 * SAMPLE,
+          concentrateMg: -4 * SAMPLE,
           bottles: { 5: -4 },
           consumables: { [flacon.id]: -4 },
           details: { set: { vialMl: 5, quantity: 4 } },
@@ -497,8 +500,8 @@ describe('a set assembly packs boxes from the five concentrates (ADR 0042, 0043)
 
   it('refuses when one of the five is short, naming it, and changes nothing', async () => {
     const five = await compositionOf(5);
-    for (const f of five) await setConcentrateUl(t, f.id, 100_000);
-    await setConcentrateUl(t, five[2]!.id, 5_000);
+    for (const f of five) await setConcentrateMl(t, f.id, 100);
+    await setConcentrateMl(t, five[2]!.id, 5);
     const res = await owner.client.admin.warehouse.assembleSet({
       params: { key: 'discovery-5' },
       body: { quantity: 1 },
@@ -510,7 +513,7 @@ describe('a set assembly packs boxes from the five concentrates (ADR 0042, 0043)
       balanceMl: 5,
     });
     expect(await setOnHand(5)).toBe(0);
-    expect(await concentrateUl(t, five[0]!.id)).toBe(100_000);
+    expect(await concentrateMg(t, five[0]!.id)).toBe(85_300);
   });
 });
 
@@ -540,7 +543,7 @@ describe("a first order's gift sample (ADR 0042)", () => {
     expect(first.itemsSubtotal).toBe(first.lines[0]!.lineTotal);
     expect(first.total).toBe(first.itemsSubtotal + first.deliveryFee);
     // the fill is reserved: the concentrate stays, its reserve holds 5.15 ml
-    expect(await concentrateUl(t, b!)).toBe(20 * SAMPLE);
+    expect(await concentrateMg(t, b!)).toBe(20 * SAMPLE);
     const page = await owner.client.admin.warehouse.get({ params: { id: bName!.id } });
     expect(page.status === 200 && page.body.stock.reservedMl).toBe(5.15);
     // the bot's «Заказ оформлен» names it
@@ -554,7 +557,7 @@ describe("a first order's gift sample (ADR 0042)", () => {
 
   it('rides with any discount: it is not one', async () => {
     const [a, b] = await slugsOf(t, 2);
-    await setConcentrateUl(t, a!, FILL_UL[50]);
+    await setConcentrateMg(t, a!, FILL_MG[50]);
     await pour(b!, 20);
     const created = await owner.client.admin.promoCodes.create({
       body: {
@@ -672,20 +675,20 @@ describe("a first order's gift sample (ADR 0042)", () => {
     const id = await walkTo(o.number, 'payment_confirmed');
     const [row] = await t.db.select().from(orders).where(eq(orders.id, id));
     const lines = await linesOf(id);
-    // the calculator's `giftCost` for oil 3 950 at the defaults (unit-cost table): 10 956
-    expect(lines[1]).toMatchObject({ giftSample: true, unitCost: 10_956 });
+    // the gift sample's cost for oil 3 950 at 0.853 g/ml (the calculator's 10 956 is at 1 g/ml, in unit-cost.unit.test)
+    expect(lines[1]).toMatchObject({ giftSample: true, unitCost: 10_017 });
     expect(row!.costs!.profit).toMatchObject({
       goods: lines[0]!.unitCost,
-      giftSample: 10_956,
+      giftSample: 10_017,
     });
 
     await walkToFrom(id, 'payment_confirmed', 'handed_to_bts');
-    expect(await concentrateUl(t, b!)).toBe(19 * SAMPLE);
+    expect(await concentrateMg(t, b!)).toBe(19 * SAMPLE);
     const moves = await t.db
       .select()
       .from(stockMoves)
       .where(and(eq(stockMoves.fragranceId, idOf(b!)), eq(stockMoves.kind, 'sale')));
-    expect(moves).toMatchObject([{ bottles: { 5: -1 }, concentrateUl: -SAMPLE }]);
+    expect(moves).toMatchObject([{ bottles: { 5: -1 }, concentrateMg: -SAMPLE }]);
     // no right from a sample
     await walkToFrom(id, 'handed_to_bts', 'delivered');
     const rights = await t.db
@@ -794,7 +797,7 @@ describe('the set-discount scope (entitlements.setDiscountScope)', () => {
     const outside = (await t.db.select().from(fragrances)).find(
       (f) => !five.some((x) => x.id === f.id),
     )!;
-    await setConcentrateUl(t, outside.id, 100_000);
+    await setConcentrateMl(t, outside.id, 100);
     return { client, five, outside };
   }
 

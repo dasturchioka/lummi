@@ -7,6 +7,7 @@ import {
   discoverySet,
   discoverySetItems,
   and,
+  desc,
   eq,
   fragrances,
   settings,
@@ -16,9 +17,16 @@ import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { readComposition } from '../src/sets/sets';
+import { useCalculatorDensities } from './harness/calculator';
 import { cancelByStaff, fulfilTo, pay, placeOrder } from './harness/fulfilment';
 import { shopper, slugs as slugsOf } from './harness/orders';
-import { concentrateUl, consumable, setConcentrateUl, setConsumable } from './harness/stock';
+import {
+  concentrateMg,
+  consumable,
+  setConcentrateMg,
+  setConsumable,
+  setConcentrateMl,
+} from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 /** The two first sets' keys by vial ml (ADR 0044). */
@@ -45,6 +53,9 @@ beforeEach(async () => {
   t.edges.clock.set(new Date('2026-11-18T10:00:00Z'));
   await t.reset();
   await t.seedCatalog();
+  // the shop's cost model at the calculator's densities: 100 ml of concentrate = 30 g of oil (the
+  // weight reading at 0.853 has its own tests)
+  await useCalculatorDensities(t);
   owner = await t.ownerSession();
   manager = await t.managerSession();
 });
@@ -80,8 +91,15 @@ async function receive(id: number, over: Partial<OilReceiptInput> = {}) {
   if (res.status !== 201) throw new Error(`receipt ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
 }
-const mix = (id: number, ml: number, as = manager) =>
-  as.client.admin.warehouse.mix({ params: { id }, body: { ml } });
+const mix = (
+  id: number,
+  amount: number | { oilGrams: number; ethanolGrams?: number },
+  as = manager,
+) =>
+  as.client.admin.warehouse.mix({
+    params: { id },
+    body: typeof amount === 'number' ? { ml: amount } : amount,
+  });
 const assemble = (vialMl: 5 | 10, quantity: number, as = manager) =>
   as.client.admin.warehouse.assembleSet({ params: { key: keyOf(vialMl) }, body: { quantity } });
 /** The spirit on hand, ml. */
@@ -136,11 +154,10 @@ const setOnHand = async (vialMl: number) =>
 describe('an oil receipt, then a mixing', () => {
   it('adds the grams to the oil, then takes the oil and spirit of the ml made into concentrate', async () => {
     const id = await fragranceId();
-    await setConcentrateUl(t, id, 0);
+    await setConcentrateMg(t, id, 0);
     const before = await page(id);
     expect(before.stock).toMatchObject({
       oilGrams: 0,
-      oilMl: 0,
       oilLevel: 'zero',
       concentrateMl: 0,
       level: 'zero',
@@ -150,24 +167,22 @@ describe('an oil receipt, then a mixing', () => {
     // 4 000 × 0.91 × 1.03 = 3 749.2 so'm per gram; 100 g = 374 920
     expect(r).toMatchObject({ grams: 100, landedPerGram: 3749, total: 374_920, voided: false });
     // 100 g at 1 g/ml = 100 ml of oil: at or under 300 ml, «Мало масла»
-    expect((await page(id)).stock).toMatchObject({ oilGrams: 100, oilMl: 100, oilLevel: 'low' });
+    expect((await page(id)).stock).toMatchObject({ oilGrams: 100, oilLevel: 'low' });
 
     await setEthanol(1000);
     const res = await mix(id, 200);
-    // 200 ml: 30 % oil = 60 g, 70 % spirit = 140 ml, no filling loss
-    expect(res.status === 201 && res.body).toEqual({
+    // 200 ml weigh 170.6 g at 0.853 g/ml: 30 % oil = 60 g by the old shares, the rest, 110.6 g, spirit
+    expect(res.status === 201 && res.body).toMatchObject({
       oilGrams: 60,
-      ethanolMl: 140,
+      ethanolGrams: 110.6,
       oilLeftGrams: 40,
       concentrateMl: 200,
     });
     const after = await page(id);
     expect(after.stock).toMatchObject({ oilGrams: 40, concentrateMl: 200, availableMl: 200 });
-    expect(after.ethanol).toEqual({ id: (await consumable(t, 'ethanol')).id, onHandMl: 860 });
-    // the form's preview: what a ml takes, and each bottle's fill (5 ml too, ADR 0042)
-    expect(after.perMl).toEqual({ oilGrams: 0.3, ethanolMl: 0.7 });
-    // what a ml weighs, for the form that takes grams: 0.3 g of oil + 0.7 ml of ethanol at 0.789
-    expect(after.concentrateGramsPerMl).toBeCloseTo(0.8523, 6);
+    expect(after.ethanol).toEqual({ id: (await consumable(t, 'ethanol')).id, onHandGrams: 889 }); // 1 000 g - 111 g (110.6 rounded)
+    // what a ml weighs, for the form that takes grams: the fragrance's density; each bottle's fill (5 ml too, ADR 0042)
+    expect(after.concentrateGramsPerMl).toBeCloseTo(0.853, 6);
     expect(after.fills).toEqual([
       { ml: 5, fillMl: 5.15 },
       { ml: 10, fillMl: 10.3 },
@@ -185,25 +200,95 @@ describe('an oil receipt, then a mixing', () => {
     const id = await fragranceId();
     await receive(id);
     await setEthanol(1000);
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.defaultDensity'));
     await t.db.insert(settings).values([
       { key: 'cost.liquid.oilPercent', value: 25 },
       { key: 'cost.liquid.ethanolPercent', value: 75 },
-      { key: 'cost.liquid.oilDensity', value: 0.95 },
+      { key: 'cost.liquid.defaultDensity', value: 0.95 },
       { key: 'cost.liquid.fillingLossPercent', value: 5 },
     ]);
-    // 10 ml × 25 % × 0.95 g/ml = 2.375 g; 10 ml × 75 % = 7.5 ml → 8 ml
+    // 10 ml × 25 % × 0.95 g/ml = 2.375 g of oil; 10 ml weigh 8.53 g, so 6.155 g of spirit
     const res = await mix(id, 10);
     expect(res.status === 201 && res.body).toMatchObject({
       oilGrams: 2.375,
-      ethanolMl: 8,
+      ethanolGrams: 6.155,
       oilLeftGrams: 97.625,
     });
     expect((await page(id)).fills.find((f) => f.ml === 10)?.fillMl).toBe(10.5);
   });
 
+  it('mixes weighed grams: the concentrate is the oil plus the ethanol, the spirit store falls at 0.807 g/ml (V2 TZ)', async () => {
+    const id = await fragranceId();
+    await t.db
+      .update(fragrances)
+      .set({ concentrateMg: 0, concentrateUl: 0 })
+      .where(eq(fragrances.id, id));
+    await receive(id, { grams: 1000 });
+    await setEthanol(5000);
+    // the TZ's own example: 1 000 g of oil + 2 333 g of ethanol = 3 333 g, about 3 908 ml at 0.853
+    const res = await mix(id, { oilGrams: 1000, ethanolGrams: 2333 });
+    expect(res.status === 201 && res.body).toMatchObject({
+      oilGrams: 1000,
+      ethanolGrams: 2333,
+      concentrateGrams: 3333,
+      oilLeftGrams: 0,
+    });
+    expect(await concentrateMg(t, id)).toBe(3_333_000);
+    expect((await page(id)).stock.concentrateMl).toBe(3907.386);
+    expect((await consumable(t, 'ethanol')).onHand).toBe(5000 - 2333);
+    const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, id));
+    expect(moves.find((m) => m.kind === 'mixing')).toMatchObject({
+      oilMg: -1_000_000,
+      concentrateMg: 3_333_000,
+      details: { oilMg: 1_000_000, ethanolMg: 2_333_000 },
+    });
+  });
+
+  it('keeps the spirit in grams: weighed ethanol comes off the store gram for gram, a shortfall is told in grams (V2 TZ)', async () => {
+    const id = await fragranceId();
+    await t.db
+      .update(fragrances)
+      .set({ concentrateMg: 0, concentrateUl: 0 })
+      .where(eq(fragrances.id, id));
+    await receive(id, { grams: 1000 });
+    await setEthanol(5000); // grams: 5 000 g, about 6.2 l
+    const ok = await mix(id, { oilGrams: 500, ethanolGrams: 1166.5 });
+    expect(ok.status === 201 && ok.body).toMatchObject({ ethanolGrams: 1166.5 });
+    // 5 000 - 1 166.5, whole grams: the store counts to the gram, so 1 166.5 rounds to 1 167 (half up)
+    expect((await consumable(t, 'ethanol')).onHand).toBe(3833);
+    expect((await consumable(t, 'ethanol')).unit).toBe('g');
+
+    await setEthanol(1000);
+    const short = await mix(id, { oilGrams: 500, ethanolGrams: 1166 });
+    expect(short.status).toBe(409);
+    expect(short.status === 409 && short.body).toEqual({
+      code: 'ethanol_short',
+      neededGrams: 1166,
+      balanceGrams: 1000,
+      shortGrams: 166,
+    });
+  });
+
+  it('takes the ethanol by the shares by weight (70 / 30) when only the oil is given', async () => {
+    const id = await fragranceId();
+    await t.db
+      .update(fragrances)
+      .set({ concentrateMg: 0, concentrateUl: 0 })
+      .where(eq(fragrances.id, id));
+    await receive(id, { grams: 100 });
+    await setEthanol(1000);
+    const res = await mix(id, { oilGrams: 30 });
+    expect(res.status === 201 && res.body).toMatchObject({
+      oilGrams: 30,
+      ethanolGrams: 70,
+      concentrateGrams: 100,
+    });
+    expect(await concentrateMg(t, id)).toBe(100_000);
+  });
+
   it('refuses short oil or short spirit with the shortfall, and changes nothing', async () => {
     const id = await fragranceId();
-    const start = await concentrateUl(t, id);
+    const start = await concentrateMg(t, id);
     await receive(id, { grams: 10 });
     await setEthanol(1000);
     const oil = await mix(id, 100);
@@ -220,31 +305,34 @@ describe('an oil receipt, then a mixing', () => {
     const spirit = await mix(id, 100);
     expect(spirit.status === 409 && spirit.body).toEqual({
       code: 'ethanol_short',
-      neededMl: 70,
-      balanceMl: 50,
-      shortMl: 20,
+      neededGrams: 55, // 100 ml weigh 85.3 g, 30 g of it oil: 55.3 g of spirit
+      balanceGrams: 50,
+      shortGrams: 5,
     });
     // an archived spirit is none at all
     await t.db.update(consumables).set({ archived: true }).where(eq(consumables.use, 'ethanol'));
     const none = await mix(id, 1);
-    expect(none.status === 409 && none.body).toMatchObject({ code: 'ethanol_short', balanceMl: 0 });
+    expect(none.status === 409 && none.body).toMatchObject({
+      code: 'ethanol_short',
+      balanceGrams: 0,
+    });
     expect((await page(id)).ethanol).toBeNull();
 
-    expect(await concentrateUl(t, id)).toBe(start);
+    expect(await concentrateMg(t, id)).toBe(start);
     expect((await page(id)).stock.oilGrams).toBe(110);
     expect(await audits('warehouse.mixed')).toHaveLength(0);
   });
 
   it('lets only one of two concurrent mixings take oil the balance holds once', async () => {
     const id = await fragranceId();
-    await setConcentrateUl(t, id, 0);
+    await setConcentrateMg(t, id, 0);
     await receive(id, { grams: 40 });
     await setEthanol(1000);
     const [a, b] = await Promise.all([mix(id, 100, owner), mix(id, 100, manager)]);
     expect([a.status, b.status].sort()).toEqual([201, 409]);
     const after = await page(id);
     expect(after.stock).toMatchObject({ oilGrams: 10, concentrateMl: 100 });
-    expect(after.ethanol?.onHandMl).toBe(930);
+    expect(after.ethanol?.onHandGrams).toBe(945); // 1 000 g - 55 g
   });
 
   it('refuses no ml or a fraction past the microlitre, and answers 404 for no such fragrance', async () => {
@@ -501,14 +589,13 @@ describe('the audit', () => {
       targetType: 'fragrance',
       targetId: String(id),
     });
-    // 20.6 ml: 6.18 g of oil, 14.42 ml of spirit → 14
+    // 20.6 ml weigh 17.572 g: 6.18 g of oil, 11.392 g of spirit
     expect(mixed?.payload).toMatchObject({
       ml: 20.6,
       oilGrams: 6.18,
-      ethanolMl: 14,
+      ethanolGrams: 11.392,
       oilPercent: 30,
       ethanolPercent: 70,
-      oilDensity: 1,
     });
     const [voided] = await audits('warehouse.oil_receipt_voided');
     expect(voided?.payload).toMatchObject({ reason: 'Дубль', grams: 100, invoice: 'INV-0002' });
@@ -557,7 +644,7 @@ describe('who may do what', () => {
       .update(fragrances)
       .set({ oilPrice: 3950, oilSupplier: 'Test Oils' })
       .where(eq(fragrances.id, id));
-    await setConcentrateUl(t, id, 100_000);
+    await setConcentrateMl(t, id, 100);
     await receive(id, { grams: 1000 });
     await receive(id, { grams: 500, pricePerGram: 2150, discountPercent: 10, importPercent: 2.5 });
     const p = await page(id);
@@ -569,8 +656,9 @@ describe('who may do what', () => {
       importPercent: 3,
     });
     // oil: 1 000 g at 3 749.2 + 500 g at 1 983.375 = 4 740 887.5 for 1 500 g, all of it left;
-    // concentrate at oil 3 950 so'm/g: 100 ml × (3 702.335 × 30 % + 105) = 121 570
-    expect(p.stock.value).toEqual({ oil: 4_740_888, concentrate: 121_570, total: 4_862_458 });
+    // concentrate at oil 3 950 so'm/g, valued by its weighed grams: 100 ml at 0.853 g/ml are 85.3 g,
+    // and a gram here costs 3 702.335 × 30 % + 105 = 1 215.7005: 103 699
+    expect(p.stock.value).toEqual({ oil: 4_740_888, concentrate: 103_699, total: 4_844_587 });
   });
 
   it('values the concentrate at nothing known without an oil price, and none at 0', async () => {
@@ -578,7 +666,7 @@ describe('who may do what', () => {
     await t.db.update(fragrances).set({ oilPrice: null }).where(eq(fragrances.id, id));
     await receive(id);
     expect((await page(id)).stock.value).toEqual({ oil: 374_920, concentrate: null, total: null });
-    await setConcentrateUl(t, id, 0);
+    await setConcentrateMg(t, id, 0);
     expect((await page(id)).stock.value).toEqual({
       oil: 374_920,
       concentrate: 0,
@@ -593,7 +681,7 @@ describe('the history', () => {
     await t.db.insert(settings).values({ key: 'giftSample.enabled', value: false });
     const [slug] = await slugsOf(t, 1);
     const id = await fragranceId(slug);
-    await setConcentrateUl(t, id, 0);
+    await setConcentrateMg(t, id, 0);
     const flacon = await consumable(t, 'flacon', 10);
     const box = await consumable(t, 'box', 10);
     await setConsumable(t, flacon.id, 10);
@@ -646,7 +734,7 @@ describe('the history', () => {
       actorName: manager.staff.name,
     });
     expect(history[3]!.consumables).toEqual([
-      expect.objectContaining({ nameRu: 'Спирт', unit: 'ml', change: -22 }),
+      expect.objectContaining({ nameRu: 'Спирт', unit: 'g', change: -17 }),
     ]);
     expect(history[4]).toMatchObject({
       reason: 'Довесили',
@@ -658,10 +746,12 @@ describe('the history', () => {
     const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.fragranceId, id));
     expect(moves.reduce((a, m) => a + m.oilMg, 0)).toBe(100_730);
     expect((await page(id)).stock.oilGrams).toBe(100.73);
-    expect(moves.reduce((a, m) => a + m.concentrateUl, 0)).toBe(await concentrateUl(t, id));
+    expect(moves.reduce((a, m) => a + m.concentrateMg, 0)).toBe(await concentrateMg(t, id));
   });
 
   it("records the fragrance form's counts as counts from the form", async () => {
+    // a new fragrance starts at the default density setting: the real 0.853 here
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.defaultDensity'));
     const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(51.5) });
     if (created.status !== 201) throw new Error(`create ${created.status}`);
     const f = created.body;
@@ -672,9 +762,305 @@ describe('the history', () => {
     expect(updated.status).toBe(200);
     const { history } = await page(f.id);
     expect(history.map((m) => [m.kind, m.source, m.concentrateMl, m.actorName])).toEqual([
-      ['correction', 'form', 30.9, owner.staff.name],
-      ['correction', 'form', 51.5, owner.staff.name],
+      ['correction', 'form', 30.899, owner.staff.name],
+      ['correction', 'form', 51.501, owner.staff.name],
     ]);
+  });
+});
+
+describe('the spirit comes in litres or kilograms (V2 TZ, ADR 0046)', () => {
+  const spirit = () => consumable(t, 'ethanol');
+  const receive = async (id: number, body: object) =>
+    owner.client.admin.consumables.receive({ params: { id }, body: body as never });
+
+  beforeEach(async () => {
+    // the TZ's constant 0.807 g/ml, not the calculator's 1
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+    await t.db.update(consumables).set({ onHand: 0 }).where(eq(consumables.use, 'ethanol'));
+  });
+
+  it('takes litres at 0.807 g/ml: 10 l are 8 070 g, the history line carries the grams', async () => {
+    const { id } = await spirit();
+    expect((await receive(id, { litres: 10, note: 'Канистра' })).status).toBe(201);
+    expect((await spirit()).onHand).toBe(8070);
+    const [move] = await t.db.select().from(stockMoves).orderBy(desc(stockMoves.id)).limit(1);
+    expect(move?.consumables).toEqual({ [id]: 8070 });
+  });
+
+  it('takes kilograms as they are: 5 kg are 5 000 g', async () => {
+    const { id } = await spirit();
+    expect((await receive(id, { kg: 5 })).status).toBe(201);
+    expect((await spirit()).onHand).toBe(5000);
+  });
+
+  it('refuses what the balance cannot hold or less than a gram, and writes nothing', async () => {
+    const { id } = await spirit();
+    // 3 000 000 kg are 3e9 g: past the cap every count keeps (1e8) and past the 32-bit column
+    for (const body of [{ kg: 3_000_000 }, { litres: 200_000 }, { litres: 0.0005 }]) {
+      const res = await receive(id, body);
+      expect(res.status, JSON.stringify(body)).toBe(409);
+      expect(res.body).toMatchObject({ code: 'invalid' });
+    }
+    expect((await spirit()).onHand).toBe(0);
+  });
+
+  it('refuses litres on a piece item and two quantities at once, and writes nothing', async () => {
+    const flacon = await consumable(t, 'flacon', 10);
+    const before = flacon.onHand;
+    const piece = await receive(flacon.id, { litres: 1 });
+    expect(piece.status).toBe(409);
+    expect(piece.body).toMatchObject({ code: 'wrong_unit' });
+    expect((await consumable(t, 'flacon', 10)).onHand).toBe(before);
+    const { id } = await spirit();
+    await expect(receive(id, { quantity: 100, litres: 1 })).rejects.toThrow(/got: 400/);
+    expect((await spirit()).onHand).toBe(0);
+  });
+});
+
+describe('the weighing day (V2 TZ, ADR 0046)', () => {
+  const flag = (id: number) =>
+    t.db.update(fragrances).set({ needsWeighing: true }).where(eq(fragrances.id, id));
+
+  it('takes a count in grams as weighed: the grams are exact, the flag clears, the move says grams', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    await flag(id);
+    expect((await page(id)).stock.needsWeighing).toBe(true);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 123.456, expectedMg: 100_000, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(200);
+    const { stock, history } = await page(id);
+    expect(stock).toMatchObject({ concentrateMg: 123_456, needsWeighing: false });
+    expect(history[0]).toMatchObject({ kind: 'correction', concentrateMg: 23_456 });
+  });
+
+  it('counts the net of a weighing with a tare: gross 1000.5 g less 250.25 g is 750.25 g, and the history says how it was weighed', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 1000.5, tareGrams: 250.25, expectedMg: 100_000, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(200);
+    expect((await page(id)).stock.concentrateMg).toBe(750_250);
+    const [move] = await t.db
+      .select()
+      .from(stockMoves)
+      .where(and(eq(stockMoves.fragranceId, id), eq(stockMoves.kind, 'correction')));
+    expect(move).toMatchObject({ concentrateMg: 650_250 });
+    expect(move?.details).toMatchObject({ source: 'stock', grossMg: 1_000_500, tareMg: 250_250 });
+    const [audit] = await audits('warehouse.concentrate_corrected');
+    expect(audit?.payload).toMatchObject({
+      concentrateMg: [100_000, 750_250],
+      grossMg: 1_000_500,
+      tareMg: 250_250,
+    });
+  });
+
+  it('counts a plain weighing as before: no tare, no gross or tare in the record', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 123.456, expectedMg: 100_000, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(200);
+    expect((await page(id)).stock.concentrateMg).toBe(123_456);
+    const [audit] = await audits('warehouse.concentrate_corrected');
+    expect(audit?.payload).not.toHaveProperty('tareMg');
+    expect(audit?.payload).not.toHaveProperty('grossMg');
+  });
+
+  it('refuses a tare above the weighed grams and a tare with ml, and writes nothing', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    for (const body of [
+      { grams: 100, tareGrams: 100.001 },
+      { ml: 10, tareGrams: 5 },
+    ]) {
+      await expect(
+        owner.client.admin.warehouse.countConcentrate({
+          params: { id },
+          body: { ...body, reason: 'Взвешивание' } as never,
+        }),
+      ).rejects.toThrow(/got: 400/);
+    }
+    expect((await page(id)).stock.concentrateMg).toBe(100_000);
+  });
+
+  it('answers a stale count with the milligrams as they are now, so the editor can retry exactly', async () => {
+    const id = await fragranceId();
+    await setConcentrateMg(t, id, 100_000);
+    const res = await owner.client.admin.warehouse.countConcentrate({
+      params: { id },
+      body: { grams: 90, expectedMg: 99_999, reason: 'Взвешивание' },
+    });
+    expect(res.status).toBe(409);
+    expect(res.status === 409 && res.body).toMatchObject({ code: 'changed', currentMg: 100_000 });
+    expect((await page(id)).stock.concentrateMg).toBe(100_000);
+  });
+
+  it('refuses a count with both ml and grams, or with neither', async () => {
+    const id = await fragranceId();
+    for (const body of [{}, { ml: 10, grams: 8 }]) {
+      await expect(
+        owner.client.admin.warehouse.countConcentrate({
+          params: { id },
+          body: { ...body, reason: 'Взвешивание' } as never,
+        }),
+      ).rejects.toThrow(/got: 400/);
+    }
+  });
+
+  it('is cleared by a count saved from the fragrance form as well, and by nothing else', async () => {
+    const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(51.5) });
+    if (created.status !== 201) throw new Error(`create ${created.status}`);
+    const id = created.body.id;
+    await flag(id);
+    // a save that does not change the count leaves it
+    await owner.client.admin.catalog.fragrances.update({
+      params: { id },
+      body: formInput(51.5, 51.5),
+    });
+    expect((await page(id)).stock.needsWeighing).toBe(true);
+    // a changed count is a weighed one
+    await owner.client.admin.catalog.fragrances.update({
+      params: { id },
+      body: formInput(40, 51.5),
+    });
+    expect((await page(id)).stock.needsWeighing).toBe(false);
+  });
+});
+
+describe("a fragrance's own low-oil threshold (the customer, 2026-12-06)", () => {
+  const create = async () => {
+    const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(0) });
+    if (created.status !== 201) throw new Error(`create ${created.status}`);
+    await t.db.update(fragrances).set({ oilMg: 100_000 }).where(eq(fragrances.id, created.body.id));
+    return created.body;
+  };
+  const save = (id: number, lowOilGrams?: number | null) =>
+    owner.client.admin.catalog.fragrances.update({
+      params: { id },
+      body: { ...formInput(0, 0), ...(lowOilGrams === undefined ? {} : { lowOilGrams }) },
+    });
+
+  it('overrides the setting for that fragrance only, null goes back to the setting, and it is audited', async () => {
+    const f = await create();
+    // no threshold of its own: the setting's 300 g, so 100 g is low
+    expect((await page(f.id)).stock).toMatchObject({
+      oilGrams: 100,
+      lowOilGrams: 300,
+      oilLevel: 'low',
+    });
+    expect(f.lowOilGrams).toBeNull();
+
+    const res = await save(f.id, 50);
+    expect(res.status === 200 && res.body.lowOilGrams).toBe(50);
+    expect((await page(f.id)).stock).toMatchObject({ lowOilGrams: 50, oilLevel: 'ok' });
+    const [changed] = await audits('catalog.fragrance_updated');
+    expect(changed?.payload).toMatchObject({ changed: expect.arrayContaining(['lowOilGrams']) });
+
+    // a save that does not carry it leaves it alone (the import, an older form)
+    await save(f.id);
+    expect((await page(f.id)).stock.lowOilGrams).toBe(50);
+
+    await save(f.id, null);
+    expect((await page(f.id)).stock).toMatchObject({ lowOilGrams: 300, oilLevel: 'low' });
+  });
+
+  it('refuses a threshold under 1 g or with a fraction, and writes nothing', async () => {
+    const f = await create();
+    for (const lowOilGrams of [0, -5, 1.5]) {
+      await expect(save(f.id, lowOilGrams), String(lowOilGrams)).rejects.toThrow(/got: 400/);
+    }
+    expect((await page(f.id)).stock.lowOilGrams).toBe(300);
+  });
+});
+
+describe("a fragrance's measured density (V2 TZ, ADR 0046)", () => {
+  const create = async () => {
+    // a new fragrance starts at the default density setting: the real 0.853 here
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.defaultDensity'));
+    const created = await owner.client.admin.catalog.fragrances.create({ body: formInput(51.5) });
+    if (created.status !== 201) throw new Error(`create ${created.status}`);
+    return created.body;
+  };
+
+  it('is typed in g/ml on the card: it turns «estimate» into «measured», keeps the grams, moves the ml, audits', async () => {
+    const f = await create();
+    expect(f.stock).toMatchObject({ densityMgPerMl: 853, densitySource: 'estimate' });
+    const res = await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: { ...formInput(51.5, 51.5), densityGPerMl: 0.9 },
+    });
+    expect(res.status).toBe(200);
+    // the grams stay (43 930 mg); the ml is mg ÷ the new density: 43.930 g ÷ 0.9 = 48.811 ml
+    expect(res.status === 200 && res.body.stock).toMatchObject({
+      concentrateMg: 43_930,
+      concentrateMl: 48.811,
+      densityMgPerMl: 900,
+      densitySource: 'measured',
+    });
+    const [changed] = await audits('catalog.fragrance_updated');
+    expect(changed?.payload).toMatchObject({ density: [0.853, 0.9] });
+    // a bottle of 10 ml now takes 10.3 × 0.9 = 9.27 g: 4 bottles of 10 ml from 43.93 g
+    expect((await page(f.id)).stock.bottles.find((b) => b.ml === 10)?.available).toBe(4);
+  });
+
+  it('refuses a density outside 0.7 to 1.1 and one with more than three decimals, and writes nothing', async () => {
+    const f = await create();
+    for (const densityGPerMl of [0.69, 1.11, 0.8534]) {
+      // the body schema refuses it before the route: a 400 the typed client reports as an error
+      await expect(
+        owner.client.admin.catalog.fragrances.update({
+          params: { id: f.id },
+          body: { ...formInput(51.5, 51.5), densityGPerMl },
+        }),
+        String(densityGPerMl),
+      ).rejects.toThrow(/got: 400/);
+    }
+    expect((await page(f.id)).stock).toMatchObject({
+      densityMgPerMl: 853,
+      densitySource: 'estimate',
+    });
+  });
+
+  it('converts a count typed in the same save at the new density, so the ml shown are the ml typed', async () => {
+    const f = await create();
+    const res = await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: { ...formInput(200, 51.5), densityGPerMl: 0.9 },
+    });
+    expect(res.status).toBe(200);
+    // 200 ml at 0.9 g/ml = 180 000 mg, not 200 × 0.853
+    expect(res.status === 200 && res.body.stock).toMatchObject({
+      concentrateMg: 180_000,
+      concentrateMl: 200,
+      densityMgPerMl: 900,
+    });
+    // the audit's «after» is the 200 ml typed, at the density saved with it (not 211.02 at 0.853)
+    const [changed] = await audits('catalog.fragrance_updated');
+    expect(changed?.payload).toMatchObject({ concentrateMl: [51.501, 200], density: [0.853, 0.9] });
+  });
+
+  it('is left alone by a save that does not carry it (the import, an older form)', async () => {
+    const f = await create();
+    await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: { ...formInput(51.5, 51.5), densityGPerMl: 0.9 },
+    });
+    const res = await owner.client.admin.catalog.fragrances.update({
+      params: { id: f.id },
+      body: formInput(51.5, 48.811),
+    });
+    expect(res.status).toBe(200);
+    expect(res.status === 200 && res.body.stock).toMatchObject({
+      densityMgPerMl: 900,
+      densitySource: 'measured',
+    });
   });
 });
 
@@ -687,10 +1073,10 @@ describe('the stock page', () => {
     await receive(ok, { grams: 400 });
     const res = await manager.client.admin.stock.list({ query: { pageSize: 50 } });
     if (res.status !== 200) throw new Error('stock');
-    expect(res.body.lowOilMl).toBe(300);
+    expect(res.body.lowOilGrams).toBe(300);
     const oilOf = (fid: number) => res.body.fragrances.find((o) => o.fragranceId === fid);
-    expect(oilOf(low)).toMatchObject({ oilGrams: 200, oilMl: 200, oilLevel: 'low', value: null });
-    expect(oilOf(ok)).toMatchObject({ oilGrams: 400, oilMl: 400, oilLevel: 'ok' });
+    expect(oilOf(low)).toMatchObject({ oilGrams: 200, oilLevel: 'low', value: null });
+    expect(oilOf(ok)).toMatchObject({ oilGrams: 400, oilLevel: 'ok' });
 
     const filtered = await manager.client.admin.stock.list({
       query: { filter: 'oilLow', pageSize: 50 },
@@ -719,19 +1105,31 @@ describe('the stock page', () => {
     expect(row?.payload).toMatchObject({ reason: 'Пересчёт', concentrateMl: [1000, 3] });
   });
 
-  it('shows the concentrate in grams by the oil and ethanol densities (customer, 2026-12-04)', async () => {
+  it('shows the concentrate in grams: the truth is the mg, the ml is mg ÷ density (V2 TZ, ADR 0046)', async () => {
     const id = await fragranceId();
-    // the seed's 1 000 ml at the defaults: 300 ml of oil at 1 g/ml + 700 ml of ethanol at 0.789 g/ml
-    expect((await page(id)).stock.concentrateGrams).toBe(852.3);
-    await t.db.insert(settings).values([
-      { key: 'cost.liquid.oilDensity', value: 0.98 },
-      { key: 'cost.liquid.ethanolDensity', value: 0.8 },
-    ]);
-    expect((await page(id)).stock.concentrateGrams).toBe(854); // 294 + 560
+    // the seed's 1 000 ml at the default density 0.853 g/ml
+    const stock = (await page(id)).stock;
+    expect(stock).toMatchObject({
+      concentrateGrams: 853,
+      concentrateMg: 853_000,
+      concentrateMl: 1000,
+      densityMgPerMl: 853,
+      densitySource: 'estimate',
+    });
+    // the liquid settings no longer decide what the concentrate weighs
+    await t.db
+      .update(settings)
+      .set({ value: 0.98 })
+      .where(eq(settings.key, 'cost.liquid.defaultDensity'));
+    await t.db
+      .update(settings)
+      .set({ value: 0.8 })
+      .where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+    expect((await page(id)).stock.concentrateGrams).toBe(853);
     const list = await owner.client.admin.stock.list({ query: {} });
     expect(
       list.status === 200 && list.body.fragrances.find((f) => f.fragranceId === id),
-    ).toMatchObject({ concentrateGrams: 854 });
+    ).toMatchObject({ concentrateGrams: 853 });
   });
 });
 
@@ -807,12 +1205,12 @@ describe('set assembly (ADR 0043)', () => {
       flacons: 10,
       onHand: before + 2,
     });
-    for (const f of five) expect(await concentrateUl(t, f.id)).toBe(1_000_000 - 20_600);
+    for (const f of five) expect(await concentrateMg(t, f.id)).toBe(853_000 - 2 * 8_786);
     expect((await consumable(t, 'flacon', 10)).onHand).toBe(10);
     const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.kind, 'set_assembly'));
     expect(moves.map((m) => m.fragranceId).sort()).toEqual(five.map((f) => f.id).sort());
     expect(moves[0]).toMatchObject({
-      concentrateUl: -20_600,
+      concentrateMg: -2 * 8_786,
       bottles: { 10: -2 },
       consumables: { [flacon.id]: -2 },
       details: { set: { vialMl: 10, quantity: 2 } },
@@ -838,7 +1236,7 @@ describe('set assembly (ADR 0043)', () => {
     await t.db.insert(settings).values({ key: 'giftSample.enabled', value: false });
     const five = await readComposition(t.db, 'discovery');
     // the third holds 15 ml
-    await setConcentrateUl(t, five[2]!.id, 15_000);
+    await setConcentrateMl(t, five[2]!.id, 15);
     const before = await setOnHand(10);
     const res = await assemble(10, 2);
     expect(res.status).toBe(409);
@@ -850,12 +1248,12 @@ describe('set assembly (ADR 0043)', () => {
       shortMl: 5.6,
     });
     expect(await setOnHand(10)).toBe(before);
-    expect(await concentrateUl(t, five[0]!.id)).toBe(1_000_000);
+    expect(await concentrateMg(t, five[0]!.id)).toBe(853_000);
     expect(await audits('warehouse.set_assembled')).toHaveLength(0);
 
     // an order holding a 10 ml of the first leaves 20.6 of its 30.9 ml free: two boxes, not three
-    await setConcentrateUl(t, five[2]!.id, 1_000_000);
-    await setConcentrateUl(t, five[0]!.id, 30_900);
+    await setConcentrateMl(t, five[2]!.id, 1000);
+    await setConcentrateMl(t, five[0]!.id, 30.9);
     const client = await shopper(
       t,
       { id: 71, first_name: 'Ali', language_code: 'ru' },
@@ -917,7 +1315,7 @@ describe('consumables (ADR 0043)', () => {
       ['box', 10, 'pcs', 'Коробка 10 мл', 'Quti 10 ml'],
       ['box', 30, 'pcs', 'Коробка 30 мл', 'Quti 30 ml'],
       ['box', 50, 'pcs', 'Коробка 50 мл', 'Quti 50 ml'],
-      ['ethanol', null, 'ml', 'Спирт', 'Spirt'],
+      ['ethanol', null, 'g', 'Спирт', 'Spirt'],
     ]);
     // the seed's placeholder counts, flagged as ours (ADR 0043)
     expect(list.every((i) => i.onHand > 0 && i.isPlaceholder && !i.needsRecount)).toBe(true);
@@ -1121,7 +1519,7 @@ describe('consumables (ADR 0043)', () => {
 describe('the Excel export', () => {
   it('has the stock, the consumables and the whole history; values for the owner only', async () => {
     const id = await fragranceId();
-    await setConcentrateUl(t, id, 0);
+    await setConcentrateMg(t, id, 0);
     await receive(id);
     await setEthanol(1000);
     expect((await mix(id, 30.9)).status).toBe(201);
@@ -1138,10 +1536,10 @@ describe('the Excel export', () => {
     expect((stock.getRow(1).values as unknown[]).slice(1)).toEqual([
       'Аромат',
       'Масло, г',
-      'Масло, мл',
-      'Концентрат, мл',
-      'В резерве, мл',
-      'Свободно, мл',
+      'Концентрат, г',
+      'Концентрат, ≈ мл',
+      'В резерве, ≈ мл',
+      'Свободно, ≈ мл',
       'Масло по себестоимости',
       'Концентрат по себестоимости',
       'Всего',
@@ -1149,7 +1547,7 @@ describe('the Excel export', () => {
     const row = stock.getSheetValues().find((v) => Array.isArray(v) && v[1] === name) as
       unknown[] | undefined;
     // 100 − 9.27 g of oil; 30.9 ml of concentrate, none held
-    expect(row?.slice(2, 7)).toEqual([90.73, 90.73, 30.9, 0, 30.9]);
+    expect(row?.slice(2, 7)).toEqual([90.73, 26.358, 30.9, 0, 30.9]);
 
     const items = wb.worksheets[1]!;
     expect((items.getRow(1).values as unknown[]).slice(1)).toEqual([
@@ -1162,16 +1560,18 @@ describe('the Excel export', () => {
     expect(items.rowCount).toBe(9);
     const spirit = items.getSheetValues().find((v) => Array.isArray(v) && v[1] === 'Спирт') as
       unknown[] | undefined;
-    // 30.9 ml takes 21.63 ml of spirit → 22
-    expect(spirit?.slice(1, 5)).toEqual(['Спирт', 'мл', 978, 1000]);
+    // 30.9 ml weigh 26.358 g, 9.27 g of it oil: 17.088 g of spirit → 17; the seed's threshold is 807 g
+    expect(spirit?.slice(1, 5)).toEqual(['Спирт', 'г', 983, 807]);
 
     const history = wb.worksheets[2]!;
     expect(history.rowCount).toBe(3); // header, the mixing, the receipt
     const headers = (history.getRow(1).values as unknown[]).slice(1);
     const mixing = (history.getRow(2).values as unknown[]).slice(1);
     expect(mixing[headers.indexOf('Операция')]).toBe('Приготовлен концентрат');
-    expect(mixing[headers.indexOf('Концентрат, мл')]).toBe(30.9);
-    expect(mixing[headers.indexOf('Расходники')]).toBe('Спирт -22');
+    // the mixing made 30.9 ml = 26.358 g at 0.853 g/ml
+    expect(mixing[headers.indexOf('Концентрат, г')]).toBe(26.358);
+    expect(mixing[headers.indexOf('Концентрат, ≈ мл')]).toBe(30.9);
+    expect(mixing[headers.indexOf('Расходники')]).toBe('Спирт -17');
 
     // a manager's file has no values
     const theirs = await fetch(`${t.baseUrl}/admin/warehouse/export?lang=uz`, {

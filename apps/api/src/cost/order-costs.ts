@@ -81,6 +81,7 @@ export function lineUnitCost(
   item: CostedItem,
   oilPriceOf: (fragranceId: number) => number | null,
   s: CostSettings,
+  densityOf: (fragranceId: number) => number | null = () => null,
 ): { unitCost: number | null; missing: number[] } {
   const ids = item.kind === 'volume' ? [item.fragranceId] : [...item.fragranceIds];
   const prices = ids.map(oilPriceOf);
@@ -89,12 +90,12 @@ export function lineUnitCost(
   const known = prices as number[];
   if (item.kind === 'volume') {
     return {
-      unitCost: isBottleMl(item.ml) ? bottleCost(known[0]!, item.ml, s).total : null,
+      unitCost: isBottleMl(item.ml) ? bottleCost(known[0]!, item.ml, s, densityOf(item.fragranceId)).total : null,
       missing,
     };
   }
   return {
-    unitCost: isSetVialMl(item.ml) ? setCost(known, item.ml, s).total : null,
+    unitCost: isSetVialMl(item.ml) ? setCost(known, item.ml, s, ids.map(densityOf)).total : null,
     missing,
   };
 }
@@ -113,21 +114,25 @@ const isSetVialMl = (ml: number): ml is SetVialMl => ml === 5 || ml === 10;
 export function costSnapshot(
   lines: readonly { item: CostedItem | null; qty: number; giftSample?: boolean }[],
   sale: Omit<SaleCostInput, 'goods' | 'giftSample'>,
-  oil: ReadonlyMap<number, { name: string; oilPrice: number | null }>,
+  oil: ReadonlyMap<
+    number,
+    { name: string; oilPrice: number | null; densityMgPerMl?: number | null }
+  >,
   s: CostSettings,
   at: Date,
 ): { snapshot: OrderCostSnapshot; unitCosts: (number | null)[] } {
   const missing = new Set<number>();
   const oilPriceOf = (id: number) => oil.get(id)?.oilPrice ?? null;
+  const densityOf = (id: number) => oil.get(id)?.densityMgPerMl ?? null;
   const unitCosts = lines.map((l) => {
     if (!l.item) return null;
     if (l.giftSample) {
       if (l.item.kind !== 'volume') return null;
       const price = oilPriceOf(l.item.fragranceId);
       if (price === null) missing.add(l.item.fragranceId);
-      return price === null ? null : giftSampleCost([price], s);
+      return price === null ? null : giftSampleCost([price], s, [densityOf(l.item.fragranceId)]);
     }
-    const cost = lineUnitCost(l.item, oilPriceOf, s);
+    const cost = lineUnitCost(l.item, oilPriceOf, s, densityOf);
     cost.missing.forEach((id) => missing.add(id));
     return cost.unitCost;
   });

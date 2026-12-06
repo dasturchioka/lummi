@@ -33,5 +33,6 @@ export const SEEDED_CONSUMABLES: readonly SeededConsumable[] = [
   item('Коробка 10 мл', 'Quti 10 ml', 'pcs', 'box', 10, 20),
   item('Коробка 30 мл', 'Quti 30 ml', 'pcs', 'box', 30, 20),
   item('Коробка 50 мл', 'Quti 50 ml', 'pcs', 'box', 50, 20),
-  item('Спирт', 'Spirt', 'ml', 'ethanol', null, 1000),
+  // grams (ADR 0046); 807 g is a litre of 96 % spirit
+  item('Спирт', 'Spirt', 'g', 'ethanol', null, 807),
 ];

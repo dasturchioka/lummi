@@ -4,6 +4,8 @@ export * from './schema';
 export { schema };
 export { createDb, type Db, type DbOrTx } from './client';
 export { migrateDb } from './migrate';
+export { resyncConcentrate } from './resync-concentrate';
+export { DENSITY_DEFAULTS } from './density-defaults';
 export { SEEDED_CONSUMABLES } from './consumables-seed';
 export {
   eq,

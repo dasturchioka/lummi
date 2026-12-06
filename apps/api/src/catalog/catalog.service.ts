@@ -36,7 +36,8 @@ import { readPricingSettings } from '../pricing/pricing-settings';
 import { upgradeRightPrices } from '../upgrade-rights/upgrade-rights';
 import { readSettings } from '../settings/settings.service';
 import { readCostSettings } from '../cost/cost-settings';
-import { fillUl, type LiquidSettings } from '../cost/unit-cost';
+import { DEFAULT_DENSITY_MG_PER_ML, fillMg } from '../cost/grams';
+import type { LiquidSettings } from '../cost/unit-cost';
 import { DB, EDGES } from '../tokens';
 
 /**
@@ -61,10 +62,10 @@ export const lineFills = sql`
   from (${lineVolumeUnits}) u join volumes v on v.id = u.volume_id`;
 
 /**
- * The Reserve per fragrance, µl (ADR 0010, 0043): the fills of the bottles (`lineFills`) of orders
- * neither handed to BTS nor cancelled (`RESERVING_STATUSES`), at the liquid settings given. This is
- * the one place that knows, so "available" is concentrate minus reserve everywhere: card, list,
- * cart, order creation, the panel.
+ * The Reserve per fragrance, mg (ADR 0010, 0043, 0046): the fills of the bottles (`lineFills`) of
+ * orders neither handed to BTS nor cancelled (`RESERVING_STATUSES`), each bottle at its fragrance's
+ * density and the filling loss given. This is the one place that knows, so "available" is
+ * concentrate minus reserve everywhere: card, list, cart, order creation, the panel.
  */
 export async function reservedLiquid(
   db: DbOrTx,
@@ -73,8 +74,9 @@ export async function reservedLiquid(
 ): Promise<Map<number, number>> {
   const out = new Map(fragranceIds.map((id) => [id, 0]));
   if (fragranceIds.length === 0) return out;
+  const list = [...new Set(fragranceIds)];
   const ids = sql.join(
-    [...new Set(fragranceIds)].map((id) => sql`${id}`),
+    list.map((id) => sql`${id}`),
     sql`, `,
   );
   const statuses = sql.join(
@@ -86,30 +88,46 @@ export async function reservedLiquid(
     from (${lineFills}) u join orders o on o.id = u.order_id
     where o.status in (${statuses}) and u.fragrance_id in (${ids})
     group by u.fragrance_id, u.ml`);
+  if (rows.length === 0) return out;
+  const densities = new Map(
+    (
+      await db
+        .select({ id: fragrances.id, density: fragrances.densityMgPerMl })
+        .from(fragrances)
+        .where(inArray(fragrances.id, list))
+    ).map((r) => [r.id, r.density]),
+  );
   for (const r of rows) {
     const id = Number(r.fragrance_id);
-    out.set(id, (out.get(id) ?? 0) + Number(r.qty) * fillUl(Number(r.ml), liquid));
+    const density = densities.get(id) ?? DEFAULT_DENSITY_MG_PER_ML;
+    out.set(
+      id,
+      (out.get(id) ?? 0) + Number(r.qty) * fillMg(Number(r.ml), density, liquid.fillingLossPercent),
+    );
   }
   return out;
 }
 
-/** A fragrance's liquid as the shop judges it (ADR 0043), µl. */
+/** A fragrance's liquid as the shop judges it (ADR 0043, 0046), mg. */
 export interface FragranceLiquid {
-  concentrateUl: number;
-  reservedUl: number;
+  concentrateMg: number;
+  reservedMg: number;
+  /** Its finished density, mg per ml: what turns grams into the ml shown. */
+  densityMgPerMl: number;
 }
 
 /**
  * The fragrances' ready concentrate and its reserve, with the fill of each bottle size at the
- * liquid settings of now: the one read every availability goes through.
+ * fragrance's own density and the liquid settings of now: the one read every availability goes
+ * through.
  */
 export interface LiquidStock {
   liquid: LiquidSettings;
-  /** One bottle's fill of `ml`, µl. */
-  fill(ml: number): number;
-  /** A fragrance's concentrate and reserve; none read: 0 and 0. */
+  /** One bottle's fill of `ml` of this fragrance, mg. */
+  fill(fragranceId: number, ml: number): number;
+  /** A fragrance's concentrate, reserve and density; none read: 0, 0 and the default density. */
   of(fragranceId: number): FragranceLiquid;
-  /** Concentrate less reserve, never below zero, µl. */
+  /** Concentrate less reserve, never below zero, mg. */
   free(fragranceId: number): number;
   /** Whole bottles of `ml` the fragrance's free concentrate fills. */
   bottles(fragranceId: number, ml: number): number;
@@ -125,24 +143,38 @@ export async function readLiquidStock(
     ids.length === 0
       ? []
       : db
-          .select({ id: fragrances.id, concentrateUl: fragrances.concentrateUl })
+          .select({
+            id: fragrances.id,
+            concentrateMg: fragrances.concentrateMg,
+            densityMgPerMl: fragrances.densityMgPerMl,
+          })
           .from(fragrances)
           .where(inArray(fragrances.id, ids)),
     reservedLiquid(db, ids, liquid),
   ]);
-  const byId = new Map(
+  const byId = new Map<number, FragranceLiquid>(
     rows.map((r) => [
       r.id,
-      { concentrateUl: r.concentrateUl, reservedUl: reserved.get(r.id) ?? 0 },
+      {
+        concentrateMg: r.concentrateMg,
+        reservedMg: reserved.get(r.id) ?? 0,
+        densityMgPerMl: r.densityMgPerMl,
+      },
     ]),
   );
-  const of = (id: number) => byId.get(id) ?? { concentrateUl: 0, reservedUl: 0 };
-  const fill = (ml: number) => fillUl(ml, liquid);
+  const of = (id: number): FragranceLiquid =>
+    byId.get(id) ?? {
+      concentrateMg: 0,
+      reservedMg: 0,
+      densityMgPerMl: DEFAULT_DENSITY_MG_PER_ML,
+    };
+  const fill = (id: number, ml: number) =>
+    fillMg(ml, of(id).densityMgPerMl, liquid.fillingLossPercent);
   const free = (id: number) => {
     const l = of(id);
-    return available(l.concentrateUl, l.reservedUl);
+    return available(l.concentrateMg, l.reservedMg);
   };
-  return { liquid, fill, of, free, bottles: (id, ml) => bottlesOf(free(id), fill(ml)) };
+  return { liquid, fill, of, free, bottles: (id, ml) => bottlesOf(free(id), fill(id, ml)) };
 }
 
 /** Orders that still count as sold: paid, and neither cancelled nor returned. */
@@ -265,8 +297,8 @@ function toListItem(e: CatalogEntry): FragranceListItem {
 export const available = (onHand: number, reserved: number) => Math.max(0, onHand - reserved);
 
 /** Whole bottles a free liquid fills (ADR 0043): the one place that says so. */
-export const bottlesOf = (freeUl: number, fill: number) =>
-  fill > 0 ? Math.floor(freeUl / fill) : 0;
+export const bottlesOf = (freeMg: number, fill: number) =>
+  fill > 0 ? Math.floor(freeMg / fill) : 0;
 
 /** On hand under the reserve (ADR 0010): allowed, and reported; the one place that says so. */
 export const belowReserve = (onHand: number, reserved: number) => onHand < reserved;

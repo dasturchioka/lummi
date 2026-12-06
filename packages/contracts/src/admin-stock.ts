@@ -40,9 +40,10 @@ export const stockQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   /**
    * `low`: concentrate (or a set's boxes) at or under its threshold, none included; `zero`: none;
-   * `oilLow`: fragrances whose oil is running low or gone (the Discovery sets never match).
+   * `oilLow`: fragrances whose oil is running low or gone (the Discovery sets never match);
+   * `needsWeighing`: fragrances whose count still waits to be weighed (the sets never match).
    */
-  filter: z.enum(['low', 'zero', 'oilLow']).optional(),
+  filter: z.enum(['low', 'zero', 'oilLow', 'needsWeighing']).optional(),
   /** Fragrances hidden from the catalog; the Discovery sets count as visible. */
   visibility: z.enum(['visible', 'hidden']).optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -84,9 +85,11 @@ export const stockListSchema = z.object({
   shown: shownCountsSchema,
   /** The setting `stock.lowAvailableThreshold` (the Discovery sets' boxes). */
   lowThreshold: z.number().int(),
-  /** The settings `stock.lowConcentrateMl` and `stock.lowOilMl` (ADR 0043). */
+  /** The settings `stock.lowConcentrateMl` and `stock.lowOilGrams` (ADR 0043). */
   lowConcentrateMl: z.number(),
-  lowOilMl: z.number(),
+  lowOilGrams: z.number(),
+  /** The setting `cost.liquid.ethanolDensity` as grams per litre: the spirit's litres beside its grams. */
+  ethanolGramsPerLitre: z.number(),
   /** This page's fragrances in name order. */
   fragrances: z.array(stockFragranceRowSchema),
   /** The Discovery sets: page 1 only, when they match. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { planPurchase, type PlanFragrance, type PlanSettings } from '../src/cost/purchase-plan';
-import { defaultCostSettings } from '../src/cost/unit-cost';
+import { calculatorP0 } from './harness/calculator';
 
 /**
  * Seam 2 (ADR 0028): the purchase planner (#78). Every expected figure is the customer's
@@ -41,7 +41,7 @@ const defaults: PlanSettings = {
 
 describe("planPurchase equals the calculator's buyCalc", () => {
   it('at the calculator defaults: 1 kg of oil each, 2000 gift samples', () => {
-    const p = planPurchase(four(1), defaults, defaultCostSettings(), 1);
+    const p = planPurchase(four(1), defaults, calculatorP0(), 1);
     expect(p.investment).toEqual({ oil: 17_340_050, ethanol: 1_400_000, total: 18_740_050 });
     expect(p.liquid).toEqual({ perfumeMl: 12_933, giftMl: 10_000 });
     expect(p.bottles).toEqual({ ml10: 88, ml30: 36, ml50: 16, total: 140 });
@@ -70,7 +70,7 @@ describe("planPurchase equals the calculator's buyCalc", () => {
   });
 
   it('with other inputs: 3 kg each, 200 samples, 10 % discount, half through Uzum', () => {
-    const cost = defaultCostSettings();
+    const cost = calculatorP0();
     cost.order.giftSampleCount = 200;
     const p = planPurchase(
       four(3),
@@ -101,7 +101,7 @@ describe('planPurchase edges', () => {
   it("a fragrance's own kilograms change only its row", () => {
     const list = four(1);
     list[3] = { ...list[3]!, oilKg: 2, overridden: true };
-    const p = planPurchase(list, defaults, defaultCostSettings(), 1);
+    const p = planPurchase(list, defaults, calculatorP0(), 1);
     const d = p.rows.find((r) => r.name === 'D')!;
     expect(d.oilKg).toBe(2);
     expect(d.overridden).toBe(true);
@@ -110,7 +110,7 @@ describe('planPurchase edges', () => {
   });
 
   it('an empty plan is all zeros, not NaN', () => {
-    const p = planPurchase([], defaults, defaultCostSettings(), 1);
+    const p = planPurchase([], defaults, calculatorP0(), 1);
     expect(p.bottles.total).toBe(0);
     expect(p.margin).toBeNull();
     expect(p.payback).toEqual({ units: null, share: null });
@@ -119,7 +119,7 @@ describe('planPurchase edges', () => {
 
   it('a volume without a catalog price is not filled', () => {
     const only30 = { ...frag(1, 'A', 2_000, 1), prices: { 30: 189_000 } };
-    const p = planPurchase([only30], defaults, defaultCostSettings(), 1);
+    const p = planPurchase([only30], defaults, calculatorP0(), 1);
     expect(p.bottles.ml10).toBe(0);
     expect(p.bottles.ml50).toBe(0);
   });

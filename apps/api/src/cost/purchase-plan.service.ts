@@ -47,6 +47,7 @@ export class PurchasePlans {
         name: fragrances.name,
         brand: fragrances.originalBrand,
         oilPrice: fragrances.oilPrice,
+        densityMgPerMl: fragrances.densityMgPerMl,
       })
       .from(fragrances)
       .orderBy(asc(fragrances.id));
@@ -72,6 +73,7 @@ export class PurchasePlans {
         name: f.name,
         brand: f.brand,
         oilPrice: f.oilPrice,
+        densityMgPerMl: f.densityMgPerMl,
         prices,
         oilKg,
         overridden: own.has(f.id),

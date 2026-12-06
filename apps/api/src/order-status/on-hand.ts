@@ -6,6 +6,7 @@ import {
   applyStock,
   linksOf,
   lockStock,
+  recordedFills,
   type AppliedStock,
   type FillLine,
 } from '../warehouse/stock-changes';
@@ -79,9 +80,15 @@ export async function changeOnHand(
   const sets = new Map<string, number>();
   for (const l of move.lines)
     if (l.kind === 'discovery_set') sets.set(setOf(l), (sets.get(setOf(l)) ?? 0) + l.qty);
+  // bottles coming back put back what their handover took (ADR 0046), not today's density's
+  const fillAs =
+    move.sign > 0
+      ? await recordedFills(tx, { orderId }, [...new Set(moved.map((f) => f.fragranceId))])
+      : undefined;
   return applyStock(tx, locked, {
     fills: moved,
     sign: move.sign,
+    fillAs,
     sets: [...sets].map(([key, qty]) => ({ key, change: move.sign * qty })),
     move: { kind, actor, orderId },
     now,

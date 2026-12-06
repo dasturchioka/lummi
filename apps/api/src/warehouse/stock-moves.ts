@@ -14,7 +14,9 @@ export interface StockMoveInput {
   actor: Actor;
   /** Signed change of the oil balance, mg. */
   oilMg?: number;
-  /** Signed change of the ready concentrate, µl. */
+  /** Signed change of the ready concentrate, mg (ADR 0046). */
+  concentrateMg?: number;
+  /** The same change in µl: written beside the mg for one release, so a rollback reads it. */
   concentrateUl?: number;
   /** Bottles filled, handed over or returned, by ml (signed). */
   bottles?: Record<number, number>;
@@ -36,6 +38,7 @@ export async function recordStockMove(tx: DbOrTx, m: StockMoveInput): Promise<vo
     fragranceId: m.fragranceId,
     kind: m.kind,
     oilMg: m.oilMg ?? 0,
+    concentrateMg: m.concentrateMg ?? 0,
     concentrateUl: m.concentrateUl ?? 0,
     bottles: nonZero(m.bottles),
     consumables: nonZero(m.consumables),

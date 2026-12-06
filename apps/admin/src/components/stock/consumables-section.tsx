@@ -43,6 +43,17 @@ type C = AdminMessages['stock']['consumables'];
 type Open = { kind: 'receive' | 'edit' | 'history'; item: Consumable } | { kind: 'add' };
 
 /** A typed whole count (the stock page's one parser), at least `min`. */
+/** A kilogram or litre figure: above zero, up to three decimals, a comma or a dot. */
+const decimal3 = (text: string): number | null => {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d{1,6}(\.\d{1,3})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? n : null;
+};
+/** The spirit's litres beside its grams, at the setting's grams per litre (the server converts by it). */
+const litresOf = (grams: number, gramsPerLitre: number) =>
+  gramsPerLitre > 0 ? Math.round((grams / gramsPerLitre) * 10) / 10 : 0;
+
 const whole = (text: string, min: number): number | null => {
   const n = parseCount(text, 'pcs', MAX_CONSUMABLE_COUNT);
   return n !== null && n >= min ? n : null;
@@ -56,10 +67,13 @@ const whole = (text: string, min: number): number | null => {
  */
 export function ConsumablesSection({
   items,
+  gramsPerLitre,
   language,
   t,
 }: {
   items: Consumable[];
+  /** The spirit's grams per litre, from the setting. */
+  gramsPerLitre: number;
   language: Language;
   t: AdminMessages;
 }) {
@@ -71,7 +85,11 @@ export function ConsumablesSection({
   const archived = items.filter((i) => i.archived);
   const shown = showArchived ? [...active, ...archived] : active;
   const nameOf = (i: Consumable) => (language === 'uz' ? i.nameUz : i.nameRu);
-  const amount = (i: Consumable, n: number) => fill(c.amount, { n: num(n), unit: c.units[i.unit] });
+  const amount = (i: Consumable, n: number) =>
+    fill(c.amount, { n: num(n), unit: c.units[i.unit] }) +
+    (i.use === 'ethanol' && i.unit === 'g'
+      ? ` (${fill(c.approxLitres, { n: num(litresOf(n, gramsPerLitre)) })})`
+      : '');
   const useOf = (i: Consumable) =>
     i.use === 'other'
       ? null
@@ -251,6 +269,7 @@ export function ConsumablesSection({
             <ReceiveForm
               item={open.item}
               c={c}
+              gramsPerLitre={gramsPerLitre}
               failed={t.stock.failed}
               name={nameOf(open.item)}
               onDone={done}
@@ -328,6 +347,7 @@ function ReceiveForm({
   item,
   name,
   c,
+  gramsPerLitre,
   failed,
   onDone,
   onCancel,
@@ -335,26 +355,32 @@ function ReceiveForm({
   item: Consumable;
   name: string;
   c: C;
+  gramsPerLitre: number;
   failed: string;
   onDone: (i: Consumable) => void;
   onCancel: () => void;
 }) {
   const [quantity, setQuantity] = useState('');
+  // the spirit comes in grams, kilograms or litres (V2 TZ); everything else in its own unit
+  const spirit = item.use === 'ethanol' && item.unit === 'g';
+  const [unit, setUnit] = useState<'g' | 'kg' | 'l'>('g');
   const [note, setNote] = useState('');
   const [bad, setBad] = useState(false);
   const submit = useSubmit();
+  const decimal = spirit && unit !== 'g';
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const n = whole(quantity, 1);
+        const n = decimal ? decimal3(quantity) : whole(quantity, 1);
         setBad(n === null);
         if (n === null) return;
+        const amountBody = !decimal ? { quantity: n } : unit === 'kg' ? { kg: n } : { litres: n };
         void submit.run(
           () =>
             browserApi.consumables.receive({
               params: { id: item.id },
-              body: { quantity: n, ...(note.trim() ? { note: note.trim() } : {}) },
+              body: { ...amountBody, ...(note.trim() ? { note: note.trim() } : {}) },
             }),
           (res) => (res.status === 201 ? (onDone(res.body), null) : 'failed'),
         );
@@ -365,14 +391,41 @@ function ReceiveForm({
         {fill(c.amount, { n: num(item.onHand), unit: c.units[item.unit] })}
       </DialogDescription>
       <div className="mt-5 grid gap-4">
+        {spirit && (
+          <Field
+            id="receive-unit"
+            label={c.receiveUnit}
+            hint={unit === 'l' ? fill(c.litresHint, { g: num(gramsPerLitre) }) : undefined}
+          >
+            <Select
+              value={unit}
+              onChange={(e) => {
+                setUnit(e.target.value as 'g' | 'kg' | 'l');
+                setBad(false);
+              }}
+            >
+              <option value="g">{c.units.g}</option>
+              <option value="kg">{c.kg}</option>
+              <option value="l">{c.litres}</option>
+            </Select>
+          </Field>
+        )}
         <Field
           id="receive-qty"
-          label={fill(c.quantity, { unit: c.units[item.unit] })}
-          error={bad ? fill(c.wholeNumber, { min: '1' }) : undefined}
+          label={fill(c.quantity, {
+            unit: spirit
+              ? unit === 'g'
+                ? c.units.g
+                : unit === 'kg'
+                  ? c.kg
+                  : c.litres
+              : c.units[item.unit],
+          })}
+          error={bad ? (decimal ? c.decimalNumber : fill(c.wholeNumber, { min: '1' })) : undefined}
         >
           <Input
             autoFocus
-            inputMode="numeric"
+            inputMode={decimal ? 'decimal' : 'numeric'}
             autoComplete="off"
             className="w-40 tabular-nums"
             value={quantity}
@@ -511,13 +564,13 @@ function AddForm({
   const [nameUz, setNameUz] = useState('');
   const [use, setUse] = useState<ConsumableUse>('other');
   const [ml, setMl] = useState('');
-  const [unit, setUnit] = useState<'pcs' | 'ml'>('pcs');
+  const [unit, setUnit] = useState<'pcs' | 'ml' | 'g'>('pcs');
   const [low, setLow] = useState('0');
   const [bad, setBad] = useState<Set<string>>(new Set());
   const submit = useSubmit();
   const mls: readonly number[] = use === 'flacon' ? FLACON_MLS : use === 'box' ? BOX_MLS : [];
-  // the link decides the unit: a flacon or a box is counted in pieces, the ethanol in ml
-  const fixedUnit = use === 'flacon' || use === 'box' ? 'pcs' : use === 'ethanol' ? 'ml' : null;
+  // the link decides the unit: a flacon or a box is counted in pieces, the ethanol in grams
+  const fixedUnit = use === 'flacon' || use === 'box' ? 'pcs' : use === 'ethanol' ? 'g' : null;
   const unitNow = fixedUnit ?? unit;
   return (
     <form
@@ -602,10 +655,11 @@ function AddForm({
           <Select
             value={unitNow}
             disabled={fixedUnit !== null}
-            onChange={(e) => setUnit(e.target.value as 'pcs' | 'ml')}
+            onChange={(e) => setUnit(e.target.value as 'pcs' | 'ml' | 'g')}
           >
             <option value="pcs">{c.units.pcs}</option>
             <option value="ml">{c.units.ml}</option>
+            <option value="g">{c.units.g}</option>
           </Select>
         </Field>
         <Field

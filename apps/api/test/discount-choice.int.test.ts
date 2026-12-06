@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { samarkandPoint, shopper, slugs as slugsOf, untilWaitingOnLocks } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
-import { concentrateUl, setConcentrateUl } from './harness/stock';
+import { concentrateMg, setConcentrateMg } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 
 /**
@@ -576,12 +576,12 @@ describe('«Не применять»', () => {
     const { c, coupon: b, slugs } = await aliWithCoupon();
     await c.cart.chooseDiscount({ body: { type: 'none' } });
     // the 50 ml sells out: the coupon has nothing to discount, but it is still Ali's
-    const stocked = await concentrateUl(t, slugs[0]!);
-    await setConcentrateUl(t, slugs[0]!, 0);
+    const stocked = await concentrateMg(t, slugs[0]!);
+    await setConcentrateMg(t, slugs[0]!, 0);
     expect((await cartOf(c)).quote).toMatchObject({ discount: null, alternatives: [] });
 
     // restocked: «Не применять» still holds, the coupon still waits
-    await setConcentrateUl(t, slugs[0]!, stocked);
+    await setConcentrateMg(t, slugs[0]!, stocked);
     expect((await cartOf(c)).quote).toMatchObject({
       discount: null,
       total: 244_000,

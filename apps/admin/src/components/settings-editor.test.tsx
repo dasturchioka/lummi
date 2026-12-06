@@ -28,15 +28,15 @@ describe('SettingsEditor search', () => {
 
   it('finds a setting by its Russian label, in any case', () => {
     const box = setup();
-    fireEvent.change(box, { target: { value: 'ПЛОТНОСТЬ масла' } });
-    expect(keysShown()).toEqual(['cost.liquid.oilDensity']);
+    fireEvent.change(box, { target: { value: 'ПЛОТНОСТЬ спирта' } });
+    expect(keysShown()).toEqual(['cost.liquid.ethanolDensity']);
   });
 
   it('finds it by the Uzbek label typed with a plain apostrophe, and by the key', () => {
     const box = setup();
     // other settings may mention it in their hint; the one named so must be among them
-    fireEvent.change(box, { target: { value: 'moy zichligi' } });
-    expect(keysShown()).toContain('cost.liquid.oilDensity');
+    fireEvent.change(box, { target: { value: 'spirt zichligi' } });
+    expect(keysShown()).toContain('cost.liquid.ethanolDensity');
     fireEvent.change(box, { target: { value: 'ethanolDensity' } });
     expect(keysShown()).toEqual(['cost.liquid.ethanolDensity']);
   });
@@ -51,12 +51,12 @@ describe('SettingsEditor search', () => {
 
   it('keeps an unsaved edit while the search hides its row', () => {
     const box = setup();
-    fireEvent.change(box, { target: { value: 'плотность масла' } });
-    const input = screen.getByRole('textbox', { name: 'Плотность масла, г/мл' });
+    fireEvent.change(box, { target: { value: 'плотность спирта' } });
+    const input = screen.getByRole('textbox', { name: 'Плотность спирта, г/мл' });
     fireEvent.change(input, { target: { value: '0.95' } });
     fireEvent.change(box, { target: { value: 'zzzzqqq' } });
     fireEvent.change(box, { target: { value: '' } });
-    const again = screen.getByRole('textbox', { name: 'Плотность масла, г/мл' });
+    const again = screen.getByRole('textbox', { name: 'Плотность спирта, г/мл' });
     expect((again as HTMLInputElement).value).toBe('0.95');
   });
 });

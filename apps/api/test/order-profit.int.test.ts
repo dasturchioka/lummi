@@ -10,6 +10,7 @@ import { shopper, slugs } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
 import { giftSampleOff } from './harness/gift-sample';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
+import { useCalculatorDensities, useCalculatorFragranceDensity } from './harness/calculator';
 
 /**
  * Seam 1 (ADR 0028): order profit (#77). The payment's confirmation freezes the order's costs; the
@@ -45,6 +46,8 @@ beforeEach(async () => {
   t.edges.clock.set(tashkent('2026-11-19 10:00'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
+  await useCalculatorFragranceDensity(t);
   // the seed's concentrate would give each first order a 5 ml sample; not what these tests are about
   await giftSampleOff(t);
   await importBtsPoints(t.db, snapshot);

@@ -3,7 +3,6 @@
 import {
   MAX_CONCENTRATE_ML,
   MAX_OIL_COUNT_GRAMS,
-  MAX_MIX_ML,
   MAX_OIL_RECEIPT_GRAMS,
   OIL_TEXT_MAX,
   round3,
@@ -122,19 +121,26 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
   const ml = (n: number) => fill(w.mlValue, { ml: num(n) });
   const row = {
     key: 'concentrate',
-    onHand: stock.concentrateMl,
-    reserved: stock.reservedMl,
+    // counted in grams, as it is weighed (V2 TZ, ADR 0046); the ml are derived
+    onHand: stock.concentrateGrams,
+    reserved: stock.reservedGrams,
     unit: 'ml' as const,
     max: MAX_CONCENTRATE_ML,
+    tare: true,
   };
-  const count = useCount(async (_key, value, expected, reason) => {
+  const count = useCount(async (_key, value, expected, reason, tareGrams) => {
     const res = await browserApi.warehouse.countConcentrate({
       params: { id: data.fragranceId },
-      body: { ml: value, expectedMl: expected, reason },
+      body: {
+        grams: value,
+        ...(tareGrams !== undefined ? { tareGrams } : {}),
+        expectedMg: Math.round(expected * 1000),
+        reason,
+      },
     });
     if (res.status === 200) return { kind: 'saved' };
-    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMl !== undefined)
-      return { kind: 'changed', current: res.body.currentMl };
+    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMg !== undefined)
+      return { kind: 'changed', current: res.body.currentMg / 1000 };
     return { kind: res.status === 409 ? 'busy' : 'failed' };
   });
   const edit = count.editOf('concentrate');
@@ -196,9 +202,14 @@ function ConcentrateSection({ data, t }: { data: WarehouseFragrance; t: AdminMes
           id="warehouse-concentrate"
           label={t.stock.newConcentrate}
           unit="ml"
-          unitLabel={t.stock.consumables.units.ml}
+          unitLabel={t.stock.consumables.units.g}
           edit={edit}
-          reserved={stock.reservedMl}
+          reserved={stock.reservedGrams}
+          tare={{
+            value: count.tareText,
+            onChange: count.setTareText,
+            densityMgPerMl: stock.densityMgPerMl,
+          }}
           saving={count.saving === 'concentrate'}
           t={t}
           {...count.handlers(row)}
@@ -268,11 +279,9 @@ function OilSection({
             />
           )}
         </p>
-        <p className="font-medium tabular-nums" data-testid="oil-ml">
-          {fill(w.mlValue, { ml: num(stock.oilMl) })}
-        </p>
         <p className="max-w-[60ch] text-small text-pretty text-muted-foreground">
-          {w.oilHint} {fill(w.lowHint, { n: num(data.lowConcentrateMl), oil: num(data.lowOilMl) })}
+          {w.oilHint}{' '}
+          {fill(w.lowHint, { n: num(data.lowConcentrateMl), oil: num(data.lowOilGrams) })}
         </p>
       </div>
       {edit ? (
@@ -346,29 +355,44 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
   const w = t.warehouse;
   const m = w.mixing;
   const router = useRouter();
-  const [text, setText] = useState('');
+  const [oilText, setOilText] = useState('');
+  const [ethanolText, setEthanolText] = useState('');
   const [pending, setPending] = useState(false);
   const [state, setState] = useState<MixingState>({ kind: 'idle' });
-  // grams typed -> ml booked, to the microlitre; null when it is not a usable amount
-  const grams = text.trim() === '' ? null : parseCount(text, 'ml', Number.MAX_SAFE_INTEGER);
+  // weighed grams (V2 TZ): the oil, and the ethanol when typed, else by the shares by weight
+  const oilG = oilText.trim() === '' ? null : parseCount(oilText, 'ml', MAX_OIL_RECEIPT_GRAMS);
+  const ethanolTyped =
+    ethanolText.trim() === '' ? null : parseCount(ethanolText, 'ml', MAX_OIL_RECEIPT_GRAMS * 3);
+  const ethanolG =
+    oilG === null ? null : (ethanolTyped ?? round3(oilG * data.ethanolGramsPerOilGram));
+  // a typed spirit of 0 is not sent (the server would add the default share), so it is not valid
+  const gramsOk =
+    oilG !== null &&
+    oilG > 0 &&
+    ethanolG !== null &&
+    ethanolG >= 0 &&
+    (ethanolTyped === null || ethanolTyped > 0);
+  const total = gramsOk ? round3(oilG + ethanolG) : 0;
   const ml =
-    grams === null || !(data.concentrateGramsPerMl > 0)
-      ? null
-      : round3(grams / data.concentrateGramsPerMl);
-  const mlOk = ml !== null && ml > 0 && ml <= MAX_MIX_ML;
-  const oil = ml === null ? 0 : round3(data.perMl.oilGrams * ml);
-  const ethanol = ml === null ? 0 : Math.round(data.perMl.ethanolMl * ml);
+    gramsOk && data.concentrateGramsPerMl > 0 ? round3(total / data.concentrateGramsPerMl) : null;
 
   async function submit() {
-    if (grams === null || ml === null || !mlOk) return setState({ kind: 'invalid' });
+    if (!gramsOk || oilG === null) return setState({ kind: 'invalid' });
     setPending(true);
     const res = await browserApi.warehouse
-      .mix({ params: { id: data.fragranceId }, body: { ml } })
+      .mix({
+        params: { id: data.fragranceId },
+        body: {
+          oilGrams: oilG,
+          ...(ethanolTyped !== null ? { ethanolGrams: ethanolTyped } : {}),
+        },
+      })
       .catch(() => null);
     setPending(false);
     if (res?.status === 201) {
-      setText('');
-      setState({ kind: 'done', grams });
+      setOilText('');
+      setEthanolText('');
+      setState({ kind: 'done', grams: res.body.concentrateGrams });
       router.refresh();
     } else if (res?.status === 409 && res.body.code === 'oil_short') {
       setState({
@@ -380,8 +404,8 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
     } else if (res?.status === 409 && res.body.code === 'ethanol_short') {
       setState({
         kind: 'ethanol',
-        needed: res.body.neededMl ?? 0,
-        balance: res.body.balanceMl ?? 0,
+        needed: res.body.neededGrams ?? 0,
+        balance: res.body.balanceGrams ?? 0,
       });
       router.refresh();
     } else setState({ kind: res?.status === 409 ? 'busy' : 'failed' });
@@ -398,34 +422,45 @@ function MixingSection({ data, t }: { data: WarehouseFragrance; t: AdminMessages
           void submit();
         }}
       >
-        <Field id="mix-ml" label={m.grams} className="max-w-48">
-          <Input
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0"
-            className="tabular-nums"
-            aria-invalid={state.kind === 'invalid' || undefined}
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setState({ kind: 'idle' });
-            }}
-          />
-        </Field>
-        {ml !== null && mlOk && (
+        <div className="flex flex-wrap gap-4">
+          <Field id="mix-oil" label={m.oilGrams} className="max-w-48">
+            <Input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0"
+              className="tabular-nums"
+              aria-invalid={state.kind === 'invalid' || undefined}
+              value={oilText}
+              onChange={(e) => {
+                setOilText(e.target.value);
+                setState({ kind: 'idle' });
+              }}
+            />
+          </Field>
+          <Field id="mix-ethanol" label={m.ethanolGrams} className="max-w-48">
+            <Input
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder={oilG === null ? '0' : num(round3(oilG * data.ethanolGramsPerOilGram))}
+              className="tabular-nums"
+              value={ethanolText}
+              onChange={(e) => {
+                setEthanolText(e.target.value);
+                setState({ kind: 'idle' });
+              }}
+            />
+          </Field>
+        </div>
+        {gramsOk && ml !== null && (
           <p className="text-sm tabular-nums" aria-live="polite">
-            <span className="text-muted-foreground">
-              {fill(m.equals, { ml: num(ml) })}
-              {' · '}
-            </span>
             <span className="font-medium">
-              {fill(m.needs, { grams: num(oil), ethanol: num(ethanol) })}
+              {fill(m.result, { grams: num(total), ml: num(ml) })}
             </span>
             <span className="text-muted-foreground">
               {' · '}
               {fill(m.left, {
-                grams: num(round3(data.stock.oilGrams - oil)),
-                ethanol: num((data.ethanol?.onHandMl ?? 0) - ethanol),
+                grams: num(round3(data.stock.oilGrams - oilG)),
+                ethanol: num((data.ethanol?.onHandGrams ?? 0) - Math.round(ethanolG ?? 0)),
               })}
             </span>
           </p>
@@ -1010,7 +1045,9 @@ export function HistoryList({
   const what = (m: StockMove) =>
     [
       m.oilGrams ? `${h.oil} ${signed(m.oilGrams)}` : null,
-      m.concentrateMl ? `${h.concentrate} ${signed(m.concentrateMl)}` : null,
+      m.concentrateMl
+        ? `${h.concentrate} ${fill(w.grams, { grams: signed(m.concentrateMg / 1000) })} · ${signed(m.concentrateMl)}`
+        : null,
       bottlesText(m, w) || null,
       consumablesText(m.consumables, language) || null,
     ].filter(Boolean);
@@ -1070,7 +1107,11 @@ export function HistoryList({
                       {signed(m.oilGrams)}
                     </TD>
                     <TD className="h-auto py-2.5 text-right whitespace-nowrap tabular-nums">
-                      {signed(m.concentrateMl)}
+                      {/* grams first, ≈ ml second (V2 TZ) */}
+                      <span className="block">{signed(m.concentrateMg / 1000)}</span>
+                      <span className="block text-small text-muted-foreground">
+                        {signed(m.concentrateMl)}
+                      </span>
                     </TD>
                     <TD className="h-auto max-w-[16rem] py-2.5 tabular-nums">
                       {bottlesText(m, w) && <span className="block">{bottlesText(m, w)}</span>}

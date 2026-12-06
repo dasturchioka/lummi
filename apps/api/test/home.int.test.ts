@@ -33,7 +33,7 @@ import {
 import { shopper, slugs } from './harness/orders';
 import { recordCredit, uniqueReceiptImage } from './harness/payments';
 import type { TestUser } from './harness/sign-init-data';
-import { setConcentrateUl } from './harness/stock';
+import { setConcentrateMg, setConcentrateMl } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 
 /**
@@ -197,9 +197,9 @@ describe('the work queue', () => {
     const out = await volumeOf(outSlug!, 30);
     const low = await volumeOf(lowSlug!, 50);
     const hidden = await volumeOf(hiddenSlug!, 10);
-    await setConcentrateUl(t, out.fragranceId, 0);
-    await setConcentrateUl(t, low.fragranceId, 200_000);
-    await setConcentrateUl(t, hidden.fragranceId, 0);
+    await setConcentrateMg(t, out.fragranceId, 0);
+    await setConcentrateMl(t, low.fragranceId, 200);
+    await setConcentrateMg(t, hidden.fragranceId, 0);
     await t.db
       .update(fragrances)
       .set({ hidden: true })
@@ -320,8 +320,8 @@ describe('the work queue', () => {
     const lowX = await named(x!);
     const lowY = await named(y!);
     // 250.5 ml free and 120 ml free: both under the 300 ml threshold; a set with 2 boxes
-    await setConcentrateUl(t, lowX.fragranceId, 250_500);
-    await setConcentrateUl(t, lowY.fragranceId, 120_000);
+    await setConcentrateMl(t, lowX.fragranceId, 250.5);
+    await setConcentrateMl(t, lowY.fragranceId, 120);
     await t.db.update(discoverySet).set({ onHand: 2 }).where(eq(discoverySet.key, 'discovery'));
     await t.db.update(discoverySet).set({ onHand: 0 }).where(eq(discoverySet.key, 'discovery-5'));
     const home = await homeAs('manager');
@@ -359,7 +359,7 @@ describe('the work queue', () => {
         level: 'low',
       },
       ...[
-        { kind: 'fragrance', name: lowX.name, availableMl: 250.5, level: 'low' },
+        { kind: 'fragrance', name: lowX.name, availableMl: 250.501, level: 'low' },
         { kind: 'fragrance', name: lowY.name, availableMl: 120, level: 'low' },
       ].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
     ]);

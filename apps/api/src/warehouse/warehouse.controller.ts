@@ -1,10 +1,11 @@
+import { round3 } from '@lummi/contracts';
 import { adminContract, REPORT_EXPORT_MIME, warehouseExportQuerySchema } from '@lummi/contracts';
 import type { StaffRow } from '@lummi/db';
 import { Controller, Get, HttpException, Inject, Query, Res, UseGuards } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { Response } from 'express';
 import { CurrentStaff, OwnerGuard, StaffGuard } from '../staff/staff.guard';
-import { gramsFromMg, mlFromUl } from './oil';
+import { gramsFromMg } from './oil';
 import { WarehouseExport } from './warehouse-export';
 import { WarehouseService, type WarehouseFailure } from './warehouse.service';
 
@@ -36,9 +37,9 @@ function failure(f: WarehouseFailure) {
         status: 409 as const,
         body: {
           code: 'ethanol_short' as const,
-          neededMl: f.neededMl,
-          balanceMl: f.balanceMl,
-          shortMl: f.neededMl - f.balanceMl,
+          neededGrams: f.neededGrams,
+          balanceGrams: f.balanceGrams,
+          shortGrams: f.neededGrams - f.balanceGrams,
         },
       };
     case 'concentrate_short':
@@ -47,15 +48,15 @@ function failure(f: WarehouseFailure) {
         body: {
           code: 'concentrate_short' as const,
           fragrance: f.fragrance,
-          neededMl: mlFromUl(f.neededUl),
-          balanceMl: mlFromUl(f.balanceUl),
-          shortMl: mlFromUl(f.neededUl - f.balanceUl),
+          neededMl: f.neededMl,
+          balanceMl: f.balanceMl,
+          shortMl: round3(f.neededMl - f.balanceMl),
         },
       };
     case 'changed':
       return {
         status: 409 as const,
-        body: { code: 'changed' as const, currentMl: mlFromUl(f.currentUl) },
+        body: { code: 'changed' as const, currentMl: f.currentMl, currentMg: f.currentMg },
       };
     case 'oil_changed':
       return {
@@ -148,7 +149,7 @@ export class WarehouseController {
   @TsRestHandler(adminContract.warehouse.mix)
   mix(@CurrentStaff() actor: StaffRow) {
     return tsRestHandler(adminContract.warehouse.mix, async ({ params, body }) => {
-      const res = await this.warehouse.mix(actor, params.id, body.ml);
+      const res = await this.warehouse.mix(actor, params.id, body);
       if (res.ok) return { status: 201 as const, body: res.value };
       const f = failure(res);
       return f.status === 422 ? { status: 404 as const, body: { code: 'not_found' as const } } : f;

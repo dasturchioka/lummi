@@ -44,7 +44,10 @@ export function orderCostSnapshot(
     OrderLineRow,
     'kind' | 'fragranceId' | 'ml' | 'setComposition' | 'qty' | 'giftSample'
   >[],
-  oil: ReadonlyMap<number, { name: string; oilPrice: number | null }>,
+  oil: ReadonlyMap<
+    number,
+    { name: string; oilPrice: number | null; densityMgPerMl?: number | null }
+  >,
   s: CostSettings,
   at: Date,
 ): { snapshot: OrderCostSnapshot; unitCosts: (number | null)[] } {
@@ -90,11 +93,21 @@ export async function freezeOrderCosts(
   ];
   const rows = ids.length
     ? await tx
-        .select({ id: fragrances.id, name: fragrances.name, oilPrice: fragrances.oilPrice })
+        .select({
+          id: fragrances.id,
+          name: fragrances.name,
+          oilPrice: fragrances.oilPrice,
+          densityMgPerMl: fragrances.densityMgPerMl,
+        })
         .from(fragrances)
         .where(inArray(fragrances.id, ids))
     : [];
-  const oil = new Map(rows.map((r) => [r.id, { name: r.name, oilPrice: r.oilPrice }]));
+  const oil = new Map(
+    rows.map((r) => [
+      r.id,
+      { name: r.name, oilPrice: r.oilPrice, densityMgPerMl: r.densityMgPerMl },
+    ]),
+  );
   const { snapshot, unitCosts } = orderCostSnapshot(
     order,
     lines,

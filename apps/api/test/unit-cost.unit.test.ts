@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   bottleCost,
   concentrateCost,
+  concentrateCostByMass,
   defaultCostSettings,
   fillUl,
   giftSampleCost,
@@ -10,8 +11,10 @@ import {
   mixNeeds,
   orderCosts,
   setCost,
+  withDensity,
   type CostSettings,
 } from '../src/cost/unit-cost';
+import { calculatorP0 } from './harness/calculator';
 
 /**
  * Seam 2 (ADR 0028), the cost model (ADR 0040). Every expected figure is the customer's calculator
@@ -40,8 +43,10 @@ const OTHER: CostSettings = {
     ethanolPercent: 75,
     oilDiscountPercent: 10,
     ethanolPerLitre: 160_000,
-    oilDensity: 0.95,
-    ethanolDensity: 0.789,
+    // 25 / 75 % by weight at a perfume of 0.95 g/ml and an ethanol of 0.95 g/ml: the old reading
+    // (25 % oil at 0.95 g/ml, 75 % ethanol by volume)
+    defaultDensity: 0.95,
+    ethanolDensity: 0.95,
     fixativePerMl: 300,
     fillingLossPercent: 4,
     oilImportPercent: 5,
@@ -56,7 +61,7 @@ const OTHER: CostSettings = {
     insert: 1200,
     defectPercent: 3,
   },
-  order: { ...defaultCostSettings().order, giftSampleMl: 3 },
+  order: { ...calculatorP0().order, giftSampleMl: 3 },
 };
 
 describe("bottle cost at the default settings (the calculator's P0)", () => {
@@ -267,13 +272,13 @@ describe("bottle cost at the default settings (the calculator's P0)", () => {
       },
     ],
   ] as const)("oil %i so'm/g, %i ml", (oilPrice, ml, expected) => {
-    expect(bottleCost(oilPrice, ml, defaultCostSettings())).toEqual(expected);
+    expect(bottleCost(oilPrice, ml, calculatorP0())).toEqual(expected);
   });
 });
 
 describe('set cost at the default settings: five vials, one set box, one QR card, defect on top', () => {
   it('Discovery Set 5 × 5 ml', () => {
-    expect(setCost(SET_PICK, 5, defaultCostSettings())).toEqual({
+    expect(setCost(SET_PICK, 5, calculatorP0())).toEqual({
       oil: 18464,
       ethanol: 2704,
       bottle: 10000,
@@ -288,7 +293,7 @@ describe('set cost at the default settings: five vials, one set box, one QR card
     });
   });
   it('Discovery Set 5 × 10 ml', () => {
-    expect(setCost(SET_PICK, 10, defaultCostSettings())).toEqual({
+    expect(setCost(SET_PICK, 10, calculatorP0())).toEqual({
       oil: 36927,
       ethanol: 5408,
       bottle: 10000,
@@ -306,13 +311,13 @@ describe('set cost at the default settings: five vials, one set box, one QR card
 
 describe('gift sample: the average 5 ml vial over the fragrances, scaled to the sample, plus a QR card', () => {
   it('5 ml at the default settings', () => {
-    expect(giftSampleCost(GIFT_LIST, defaultCostSettings())).toBe(11_153);
+    expect(giftSampleCost(GIFT_LIST, calculatorP0())).toBe(11_153);
   });
   it('3 ml at other settings', () => {
     expect(giftSampleCost(GIFT_LIST, OTHER)).toBe(10_336);
   });
   it('nothing to average over: no cost', () => {
-    expect(giftSampleCost([], defaultCostSettings())).toBeNull();
+    expect(giftSampleCost([], calculatorP0())).toBeNull();
   });
 });
 
@@ -465,8 +470,8 @@ describe("the registry defaults are the calculator's P0", () => {
         ethanolPercent: 70,
         oilDiscountPercent: 9,
         ethanolPerLitre: 150_000,
-        oilDensity: 1,
-        ethanolDensity: 0.789,
+        ethanolDensity: 0.807,
+        defaultDensity: 0.853,
         fixativePerMl: 0,
         fillingLossPercent: 3,
         oilImportPercent: 3,
@@ -498,13 +503,13 @@ describe("the registry defaults are the calculator's P0", () => {
 describe('the liquid a bottle takes (its fill, #76, #82)', () => {
   it('50 ml at the defaults: 30 % oil at 1 g/ml and 70 % ethanol, plus 3 % filling loss', () => {
     // worked by hand: 50 × 1.03 × 0.30 × 1 = 15.45 g; 50 × 1.03 × 0.70 = 36.05 ml
-    const need = liquidNeeded(50, defaultCostSettings().liquid);
+    const need = liquidNeeded(50, calculatorP0().liquid);
     expect(need.oilGrams).toBeCloseTo(15.45, 10);
     expect(need.ethanolMl).toBeCloseTo(36.05, 10);
   });
   it('the oil of a bottle costs those grams at the landed price', () => {
     // A, 50 ml: 3950 × 0.91 × 1.03 = 3702.335 so'm/g × 15.45 g = 57 201.1, the table's 57 201
-    const s = defaultCostSettings();
+    const s = calculatorP0();
     expect(landedOilPrice(A, s.liquid)).toBeCloseTo(3702.335, 6);
     expect(Math.round(landedOilPrice(A, s.liquid) * liquidNeeded(50, s.liquid).oilGrams)).toBe(
       57_201,
@@ -518,9 +523,45 @@ describe('the liquid a bottle takes (its fill, #76, #82)', () => {
   });
 });
 
+describe('the liquid by weight (V2 TZ, ADR 0046)', () => {
+  it('a 10 ml bottle at the defaults takes about 2.63 g of oil and 7.62 ml of ethanol, the TZ figures', () => {
+    // TZ: 10.3 ml of the finished perfume weigh about 8.8 g, 30 % of it oil is 2.63 g; 70 % ethanol
+    // by weight at 0.807 g/ml is about 0.74 ml per ml of perfume
+    const need = liquidNeeded(10, defaultCostSettings().liquid);
+    expect(need.oilGrams).toBeCloseTo(2.63, 1);
+    expect(need.ethanolMl).toBeCloseTo(7.62, 1);
+  });
+});
+
+describe("a fragrance's own density in the cost (V2 TZ, ADR 0046)", () => {
+  const base = { ...defaultCostSettings() };
+  it('Aventus (0.852) takes 2.63 g of oil in 10 ml, a heavy amber (0.865) more, a citrus (0.843) less', () => {
+    const oil = (mg: number) => liquidNeeded(10, withDensity(base, mg).liquid).oilGrams;
+    expect(oil(852)).toBeCloseTo(2.63, 2);
+    expect(oil(865)).toBeGreaterThan(oil(852));
+    expect(oil(843)).toBeLessThan(oil(852));
+  });
+  it('the bottle cost follows the density; none given, it stays at the default', () => {
+    const at = (d?: number | null) => bottleCost(A, 10, base, d).total;
+    expect(at(null)).toBe(at(undefined));
+    expect(at(null)).toBe(at(853));
+    expect(at(865)).toBeGreaterThan(at(843));
+  });
+  it('a set takes each vial at its own fragrance density; without them, the default', () => {
+    const plain = setCost(SET_PICK, 10, base).total;
+    expect(setCost(SET_PICK, 10, base, [])).toEqual(setCost(SET_PICK, 10, base));
+    expect(setCost(SET_PICK, 10, base, [853, 853, 853, 853, 853]).total).toBe(plain);
+    expect(setCost(SET_PICK, 10, base, [865, 865, 865, 865, 865]).total).toBeGreaterThan(plain);
+  });
+  it('a gift sample too', () => {
+    const plain = giftSampleCost([A], base)!;
+    expect(giftSampleCost([A], base, [865])!).toBeGreaterThan(plain);
+  });
+});
+
 describe('the ready concentrate (ADR 0043): a fill, a mixing, its value', () => {
   it('a fill is the bottle with the filling loss, whole microlitres', () => {
-    const d = defaultCostSettings().liquid;
+    const d = calculatorP0().liquid;
     // 3 % loss: 5.15, 10.3, 30.9, 51.5 ml
     expect([5, 10, 30, 50].map((ml) => fillUl(ml, d))).toEqual([5150, 10_300, 30_900, 51_500]);
     // 4 % loss: 10 × 1.04 = 10.4 ml
@@ -529,7 +570,7 @@ describe('the ready concentrate (ADR 0043): a fill, a mixing, its value', () => 
   });
   it('a mixing takes the oil and ethanol shares of the ml made, no loss', () => {
     // 100 ml: 30 g of oil (30 % at 1 g/ml), 70 ml of ethanol
-    const need = mixNeeds(100, defaultCostSettings().liquid);
+    const need = mixNeeds(100, calculatorP0().liquid);
     expect(need.oilGrams).toBeCloseTo(30, 10);
     expect(need.ethanolMl).toBeCloseTo(70, 10);
     // 100 ml at 25 % oil, 0.95 g/ml: 23.75 g; ethanol 75 ml
@@ -544,15 +585,23 @@ describe('the ready concentrate (ADR 0043): a fill, a mixing, its value', () => 
   it('a ml of concentrate costs its oil at the landed price and its ethanol with the fixative', () => {
     // A at the defaults: 3 702.335 × 1 g/ml × 30 % = 1 110.7005; ethanol 150 × 70 % + 0 = 105;
     // 1 215.7005 so'm per ml, 100 ml = 121 570.05
-    expect(concentrateCost(A, 100, defaultCostSettings())).toBeCloseTo(121_570.05, 6);
+    expect(concentrateCost(A, 100, calculatorP0())).toBeCloseTo(121_570.05, 6);
     // the same per ml as a 50 ml bottle's liquid: (57 201.1 + 5 407.5) / 51.5
-    const s = defaultCostSettings();
+    const s = calculatorP0();
     expect(concentrateCost(A, 51.5, s)).toBeCloseTo(
       bottleCost(A, 50, s).oil + bottleCost(A, 50, s).ethanol,
       -1,
     );
     // OTHER: 3 950 × 0.9 × 1.05 = 3 732.75 × 0.95 × 25 % = 886.528125; ethanol 160 × 75 % + 300 = 420
     expect(concentrateCost(A, 10, OTHER)).toBeCloseTo(13_065.28125, 6);
+  });
+  it('is valued by its weighed grams, whatever its own density says the ml are (ADR 0046)', () => {
+    // 100 g at the calculator's 1 g/ml is the 100 ml above; half the grams, half the value
+    expect(concentrateCostByMass(A, 100_000, calculatorP0())).toBeCloseTo(121_570.05, 6);
+    expect(concentrateCostByMass(A, 50_000, calculatorP0())).toBeCloseTo(60_785.025, 6);
+    // OTHER's 0.95 g/ml: the 10 ml above weigh 9.5 g
+    expect(concentrateCostByMass(A, 9_500, OTHER)).toBeCloseTo(13_065.28125, 6);
+    expect(concentrateCostByMass(A, 0, OTHER)).toBe(0);
   });
 });
 
@@ -563,7 +612,7 @@ describe('the ready concentrate (ADR 0043): a fill, a mixing, its value', () => 
  */
 describe('orderCosts', () => {
   const delivery = { freeFrom: 250_000, customerFee: 25_000 };
-  const s = defaultCostSettings();
+  const s = calculatorP0();
   it('Mini App below the threshold: the customer pays the delivery fee', () => {
     const c = orderCosts({
       revenue: 189_000,

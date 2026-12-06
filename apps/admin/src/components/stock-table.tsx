@@ -62,7 +62,7 @@ export function StockTable({
   rows,
   shown,
   lowConcentrateMl,
-  lowOilMl,
+  lowOilGrams,
   total,
   language,
   t,
@@ -71,7 +71,7 @@ export function StockTable({
   /** The numbers shown to customers (#83). */
   shown: ShownCounts;
   lowConcentrateMl: number;
-  lowOilMl: number;
+  lowOilGrams: number;
   total: number;
   language: Language;
   t: AdminMessages;
@@ -82,19 +82,26 @@ export function StockTable({
   const keyOf = (r: StockFragranceRow) => `f${r.fragranceId}`;
   const countRow = (r: StockFragranceRow): CountRow => ({
     key: keyOf(r),
-    onHand: r.concentrateMl,
-    reserved: r.reservedMl,
+    // counted in grams, as it is weighed (V2 TZ, ADR 0046)
+    onHand: r.concentrateGrams,
+    reserved: r.reservedGrams,
     unit: 'ml',
     max: MAX_CONCENTRATE_ML,
+    tare: true,
   });
-  const count = useCount(async (key, value, expected, reason) => {
+  const count = useCount(async (key, value, expected, reason, tareGrams) => {
     const res = await browserApi.warehouse.countConcentrate({
       params: { id: Number(key.slice(1)) },
-      body: { ml: value, expectedMl: expected, reason },
+      body: {
+        grams: value,
+        ...(tareGrams !== undefined ? { tareGrams } : {}),
+        expectedMg: Math.round(expected * 1000),
+        reason,
+      },
     });
     if (res.status === 200) return { kind: 'saved' };
-    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMl !== undefined)
-      return { kind: 'changed', current: res.body.currentMl };
+    if (res.status === 409 && res.body.code === 'changed' && res.body.currentMg !== undefined)
+      return { kind: 'changed', current: res.body.currentMg / 1000 };
     return { kind: res.status === 409 ? 'busy' : 'failed' };
   });
 
@@ -105,9 +112,14 @@ export function StockTable({
         id={`${layout}-${keyOf(r)}`}
         label={`${s.newConcentrate} · ${r.name}`}
         unit="ml"
-        unitLabel={s.consumables.units.ml}
+        unitLabel={s.consumables.units.g}
         edit={edit}
-        reserved={r.reservedMl}
+        reserved={r.reservedGrams}
+        tare={{
+          value: count.tareText,
+          onChange: count.setTareText,
+          densityMgPerMl: r.densityMgPerMl,
+        }}
         saving={count.saving === keyOf(r)}
         t={t}
         {...count.handlers(countRow(r))}
@@ -172,7 +184,7 @@ export function StockTable({
     <Card className="@container">
       <p className="border-b border-border px-4 py-3 text-small text-muted-foreground tabular-nums @xl:px-5">
         {plural(language, total, s.total)} ·{' '}
-        {fill(s.lowHint, { n: num(lowConcentrateMl), oil: num(lowOilMl) })}
+        {fill(s.lowHint, { n: num(lowConcentrateMl), oil: num(lowOilGrams) })}
       </p>
       {/* phones and narrow cards: a block per fragrance, its two figures side by side */}
       <ul className="divide-y divide-border @4xl:hidden">
@@ -203,7 +215,7 @@ export function StockTable({
                 {(
                   [
                     [s.concentrate, g(r.concentrateGrams), ml(r.concentrateMl), 'concentrate'],
-                    [s.oil, g(r.oilGrams), ml(r.oilMl), 'oil'],
+                    [s.oil, g(r.oilGrams), null, 'oil'],
                   ] as const
                 ).map(([name, grams, value, id]) => (
                   <div key={id} className="min-w-0">
@@ -215,12 +227,14 @@ export function StockTable({
                     >
                       {grams}
                     </dd>
-                    <dd
-                      className="text-small text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
-                      data-testid={id}
-                    >
-                      {value}
-                    </dd>
+                    {value !== null && (
+                      <dd
+                        className="text-small text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
+                        data-testid={id}
+                      >
+                        {value}
+                      </dd>
+                    )}
                   </div>
                 ))}
               </dl>
@@ -310,17 +324,31 @@ export function StockTable({
                             {s.belowNow}
                           </span>
                         )}
+                        <span
+                          className="text-small text-muted-foreground tabular-nums"
+                          data-testid="density"
+                        >
+                          {fill(s.density, {
+                            value: num(r.densityMgPerMl / 1000),
+                            source:
+                              r.densitySource === 'measured'
+                                ? s.densityMeasured
+                                : s.densityEstimate,
+                          })}
+                        </span>
+                        {r.needsWeighing && (
+                          <span
+                            className="max-w-[18rem] text-small text-muted-foreground"
+                            data-testid="needs-weighing"
+                          >
+                            {s.needsWeighing}
+                          </span>
+                        )}
                       </div>
                     </TD>
                     <TD className="h-auto py-3 text-right">
                       <span className="block font-semibold tabular-nums" data-testid="oil-grams">
                         {g(r.oilGrams)}
-                      </span>
-                      <span
-                        className="block text-small text-muted-foreground tabular-nums"
-                        data-testid="oil"
-                      >
-                        {ml(r.oilMl)}
                       </span>
                     </TD>
                     <TD className="h-auto py-3">

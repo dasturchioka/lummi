@@ -8,11 +8,12 @@ import { readLiquidStock } from '../src/catalog/catalog.service';
 import { reservedDiscovery } from '../src/sets/sets';
 import { orderBody, samarkandPoint, shopper, slugs as slugsOf } from './harness/orders';
 import {
-  concentrateUl,
-  FILL_UL,
+  concentrateMg,
+  FILL_MG,
   fragranceIdOf,
-  setConcentrateUl,
+  setConcentrateMg,
   stockBottles,
+  setConcentrateMl,
 } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 import type { TestUser } from './harness/sign-init-data';
@@ -119,8 +120,8 @@ describe('the rows', () => {
   it('has one row per fragrance plus the Discovery sets, with the same reserve checkout uses', async () => {
     const [slug] = await slugsOf(t, 1);
     await reserve(slug!, 2);
-    const { fragrances: rows, sets, lowThreshold, lowConcentrateMl, lowOilMl } = await list();
-    expect([lowThreshold, lowConcentrateMl, lowOilMl]).toEqual([3, 300, 300]);
+    const { fragrances: rows, sets, lowThreshold, lowConcentrateMl, lowOilGrams } = await list();
+    expect([lowThreshold, lowConcentrateMl, lowOilGrams]).toEqual([3, 300, 300]);
     const all = await t.db.select().from(fragrances);
     expect(rows).toHaveLength(all.length);
     // both Discovery sets (ADR 0042), each with its own row
@@ -131,7 +132,9 @@ describe('the rows', () => {
       all.map((f) => f.id),
     );
     for (const r of rows) {
-      expect(r.reservedMl * 1000).toBe(stock.of(r.fragranceId).reservedUl);
+      expect(r.reservedMl).toBe(
+        Math.round((stock.of(r.fragranceId).reservedMg / 853) * 1000) / 1000,
+      );
       expect(r.availableMl).toBe(Math.max(0, r.concentrateMl - r.reservedMl));
     }
     const id = await fragranceIdOf(t, slug!);
@@ -151,14 +154,15 @@ describe('the rows', () => {
     expect((await discoveryRow()).reserved).toBe(await reservedDiscovery(t.db, 'discovery'));
   });
 
-  it('shows the oil in grams and in ml by the density, with its own level', async () => {
+  it('shows the oil in grams only, with its own level against the threshold in grams', async () => {
     const [slug] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, slug!);
     await t.db.update(fragrances).set({ oilMg: 190_000 }).where(eq(fragrances.id, id));
-    await t.db.insert(settings).values({ key: 'cost.liquid.oilDensity', value: 0.95 });
-    // 190 g ÷ 0.95 g/ml = 200 ml: at or under 300 ml, «Мало масла»
-    expect(await fragranceRow(slug!)).toMatchObject({ oilGrams: 190, oilMl: 200, oilLevel: 'low' });
-    await t.db.insert(settings).values({ key: 'stock.lowOilMl', value: 100 });
+    // 190 g is at or under the 300 g default: «Мало масла»
+    const row = await fragranceRow(slug!);
+    expect(row).toMatchObject({ oilGrams: 190, oilLevel: 'low' });
+    expect(row).not.toHaveProperty('oilMl');
+    await t.db.insert(settings).values({ key: 'stock.lowOilGrams', value: 100 });
     expect((await fragranceRow(slug!)).oilLevel).toBe('ok');
   });
 
@@ -174,18 +178,36 @@ describe('the rows', () => {
     expect((await list()).fragrances.every((r) => r.reservedMl === 0)).toBe(true);
   });
 
+  it("hands the panel the spirit's grams per litre from the setting, for its litres", async () => {
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+    expect((await page()).ethanolGramsPerLitre).toBe(807);
+    await t.db.insert(settings).values({ key: 'cost.liquid.ethanolDensity', value: 0.789 });
+    expect((await page()).ethanolGramsPerLitre).toBe(789);
+    await t.db.delete(settings).where(eq(settings.key, 'cost.liquid.ethanolDensity'));
+  });
+
   it('values the stock at cost for the owner only: the oil at its receipts, the concentrate at its oil price', async () => {
     const [slug] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, slug!);
-    await setConcentrateUl(t, id, 100_000);
+    await setConcentrateMl(t, id, 100);
     await t.db.update(fragrances).set({ oilPrice: 3950 }).where(eq(fragrances.id, id));
-    // 100 ml at (3 950 × 0.91 × 1.03 × 30 % + 150 × 70 %) = 1 215.7005 so'm per ml
+    // 100 ml weigh 85.3 g at 0.853 g/ml: 25.59 g of oil at 3 702.335 so'm/g = 94 742.8, and
+    // 59.71 g of spirit ÷ 0.807 g/ml = 73.99 ml at 150 so'm/ml = 11 098.5: 105 841
     expect((await fragranceRow(slug!, owner)).value).toEqual({
       oil: 0,
-      concentrate: 121_570,
-      total: 121_570,
+      concentrate: 105_841,
+      total: 105_841,
     });
     expect((await fragranceRow(slug!, manager)).value).toBeNull();
+    // the value follows the weighed grams, not the ml its own density turns them into: the same
+    // 85.3 g at 0.800 g/ml (106.6 ml) are worth the same
+    await t.db.update(fragrances).set({ densityMgPerMl: 800 }).where(eq(fragrances.id, id));
+    expect((await fragranceRow(slug!, owner)).value).toEqual({
+      oil: 0,
+      concentrate: 105_841,
+      total: 105_841,
+    });
+    await t.db.update(fragrances).set({ densityMgPerMl: 853 }).where(eq(fragrances.id, id));
     // without an oil price the concentrate has no value, and neither has the total
     await t.db.update(fragrances).set({ oilPrice: null }).where(eq(fragrances.id, id));
     expect((await fragranceRow(slug!, owner)).value).toEqual({
@@ -242,7 +264,11 @@ describe('a concentrate count', () => {
     expect((await count(id, 800, undefined, owner)).status).toBe(200);
     const res = await count(id, 500, 1000);
     expect(res.status).toBe(409);
-    expect(res.status === 409 && res.body).toEqual({ code: 'changed', currentMl: 800 });
+    expect(res.status === 409 && res.body).toEqual({
+      code: 'changed',
+      currentMl: 800,
+      currentMg: 682_400, // 800 ml at the default 0.853 g/ml
+    });
     expect((await fragranceRow(slug!)).concentrateMl).toBe(800);
     expect(await audits('warehouse.concentrate_corrected')).toHaveLength(1);
     // the editor retries from the value it was shown
@@ -268,7 +294,7 @@ describe('a concentrate count', () => {
     expect((await count(id, 1000)).status).toBe(200);
     expect(await audits('warehouse.concentrate_corrected')).toHaveLength(0);
     expect((await count(id, 4)).status).toBe(200);
-    expect(await concentrateUl(t, id)).toBe(4000);
+    expect(await concentrateMg(t, id)).toBe(Math.round(4 * 853));
   });
 });
 
@@ -333,7 +359,7 @@ describe('paging (by fragrance)', () => {
       .from(fragrances)
       .orderBy(sql`lower(${fragrances.name})`);
     const spread = [all[0]!.id, all[30]!.id, all[60]!.id];
-    for (const id of spread) await setConcentrateUl(t, id, 100_000);
+    for (const id of spread) await setConcentrateMl(t, id, 100);
     const one = await page(manager, { filter: 'low', pageSize: '2' });
     expect(one.total).toBe(3);
     expect(ids(one.fragrances)).toEqual([spread[0], spread[1]]);
@@ -361,7 +387,7 @@ describe('filters and search', () => {
     const fa = await fragranceIdOf(t, a!);
     const fb = await fragranceIdOf(t, b!);
     const fc = await fragranceIdOf(t, c!);
-    await setConcentrateUl(t, fa, 250_000); // low: at or under 300 ml
+    await setConcentrateMl(t, fa, 250); // low: at or under 300 ml
     await stockBottles(t, fb, 5, 1); // zero: a 5 ml fill can't fill a 10 ml bottle
     await t.db.update(fragrances).set({ hidden: true }).where(eq(fragrances.id, fc));
     await t.db.update(fragrances).set({ oilMg: 0 });
@@ -375,6 +401,16 @@ describe('filters and search', () => {
     expect(low.map((r) => r.fragranceId).sort()).toEqual([fa, fb].sort());
     const zero = (await list(manager, { filter: 'zero' })).fragrances;
     expect(zero.map((r) => r.fragranceId)).toEqual([fb]);
+  });
+
+  it('«Пересчитайте» lists only the fragrances still to weigh, never a set (the weighing day)', async () => {
+    const { fa, fb } = await arrange();
+    await t.db.update(fragrances).set({ needsWeighing: false });
+    await t.db.update(fragrances).set({ needsWeighing: true }).where(eq(fragrances.id, fb));
+    const res = await list(manager, { filter: 'needsWeighing' });
+    expect(res.fragrances.map((r) => r.fragranceId)).toEqual([fb]);
+    expect(res.fragrances.map((r) => r.fragranceId)).not.toContain(fa);
+    expect(res.sets).toEqual([]);
   });
 
   it('«Мало масла» reads the oil: none and low, a fragrance with plenty left out', async () => {
@@ -470,7 +506,7 @@ describe('the bottles a fragrance still fills', () => {
       { ml: 30, available: 1 },
       { ml: 50, available: 1 },
     ]);
-    await setConcentrateUl(t, slug!, FILL_UL[50] - 1);
+    await setConcentrateMg(t, slug!, FILL_MG[50] - 1);
     expect((await fragranceRow(slug!)).bottles.map((b) => b.available)).toEqual([4, 1, 0]);
   });
 });

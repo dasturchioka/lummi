@@ -15,6 +15,7 @@ import {
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
+import { useCalculatorDensities } from './harness/calculator';
 import { fulfilTo, orderRow, pay, placeOrder, signedIn } from './harness/fulfilment';
 import {
   shopper,
@@ -25,13 +26,14 @@ import {
 } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
 import {
-  concentrateUl,
+  concentrateMg,
   consumable,
-  FILL_UL,
+  FILL_MG,
   fragranceIdOf,
-  setConcentrateUl,
+  setConcentrateMg,
   setConsumable,
   stockBottles,
+  setConcentrateMl,
 } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
@@ -55,6 +57,7 @@ beforeEach(async () => {
   t.edges.clock.set(new Date('2026-11-21T10:00:00Z'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
   await importBtsPoints(t.db, snapshot);
   owner = await t.ownerSession();
   manager = await t.managerSession();
@@ -112,7 +115,7 @@ describe('available bottles come from the ready concentrate', () => {
   it('every volume of a fragrance shares one liquid; the reserve is its fills', async () => {
     const [a] = await slugsOf(t, 1);
     // 61.8 ml = six 10 ml fills
-    await setConcentrateUl(t, a!, 6 * FILL_UL[10]);
+    await setConcentrateMg(t, a!, 6 * FILL_MG[10]);
     expect(await card(a!)).toEqual({ 10: 6, 30: 2, 50: 1 });
 
     // an order for one 30 ml holds 30.9 ml: three 10 ml fills are left, no 50 ml
@@ -123,7 +126,7 @@ describe('available bottles come from the ready concentrate', () => {
     const id = await fragranceIdOf(t, a!);
     const page = await manager.client.admin.warehouse.get({ params: { id } });
     expect(page.status === 200 && page.body.stock).toMatchObject({
-      concentrateMl: 61.8,
+      concentrateMl: 61.801,
       reservedMl: 30.9,
       availableMl: 30.9,
       belowReserve: false,
@@ -137,7 +140,7 @@ describe('available bottles come from the ready concentrate', () => {
 
   it('a cart takes its lines in order from the one liquid', async () => {
     const [a] = await slugsOf(t, 1);
-    await setConcentrateUl(t, a!, 6 * FILL_UL[10]);
+    await setConcentrateMg(t, a!, 6 * FILL_MG[10]);
     const client = await shopper(t, ali, '998901234567');
     await client.cart.addLine({ body: { slug: a!, ml: 30, qty: 1 } });
     const res = await client.cart.addLine({ body: { slug: a!, ml: 10, qty: 5 } });
@@ -151,9 +154,9 @@ describe('available bottles come from the ready concentrate', () => {
 
   it('a builder set takes a 10 ml fill of each of its five', async () => {
     const five = await slugsOf(t, 5);
-    for (const s of five) await setConcentrateUl(t, s, 100_000);
+    for (const s of five) await setConcentrateMl(t, s, 100);
     // the scarcest: two 10 ml fills
-    await setConcentrateUl(t, five[2]!, 2 * FILL_UL[10]);
+    await setConcentrateMg(t, five[2]!, 2 * FILL_MG[10]);
     expect((await card(five[2]!))[10]).toBe(2);
 
     // an order for one builder set holds a fill of each: one 10 ml of the scarcest is left
@@ -162,7 +165,7 @@ describe('available bottles come from the ready concentrate', () => {
     expect(added.status).toBe(200);
     await placeOrder(t, buyer);
     expect((await card(five[2]!))[10]).toBe(1);
-    expect(await concentrateUl(t, five[0]!)).toBe(100_000);
+    expect(await concentrateMg(t, five[0]!)).toBe(85_300);
   });
 });
 
@@ -170,7 +173,7 @@ describe('the last ml is sold once', () => {
   it('two checkouts for different volumes of one liquid: one wins, the other sees it gone', async () => {
     const [a] = await slugsOf(t, 1);
     // 30.9 ml: one 30 ml or three 10 ml, never both a 30 ml and a 10 ml
-    await setConcentrateUl(t, a!, FILL_UL[30]);
+    await setConcentrateMg(t, a!, FILL_MG[30]);
     const point = await samarkandPoint(t);
     const first = await shopper(t, ali, '998901234567');
     const second = await shopper(t, vali, '998907654321');
@@ -202,7 +205,7 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
   it('BTS handover fills the bottles: liquid, flacons and boxes off; a return to stock puts them back', async () => {
     const [a] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, a!);
-    await setConcentrateUl(t, id, 100_000);
+    await setConcentrateMl(t, id, 100);
     const flacon = await consumable(t, 'flacon', 10);
     const box = await consumable(t, 'box', 10);
     await setConsumable(t, flacon.id, 5);
@@ -211,12 +214,12 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
     const { order } = await orderOf(ali, '998901234567', [{ slug: a!, ml: 10, qty: 2 }]);
     await pay(t, order.number);
     await fulfilTo(t, order.number, 'handed_to_bts');
-    expect(await concentrateUl(t, id)).toBe(100_000 - 2 * FILL_UL[10]);
+    expect(await concentrateMg(t, id)).toBe(85_300 - 2 * FILL_MG[10]);
     expect(await onHandOf(flacon.id)).toEqual({ onHand: 3, needsRecount: false });
     expect(await onHandOf(box.id)).toEqual({ onHand: 3, needsRecount: false });
     const sale = (await movesOf(id)).find((m) => m.kind === 'sale')!;
     expect(sale).toMatchObject({
-      concentrateUl: -2 * FILL_UL[10],
+      concentrateMg: -2 * FILL_MG[10],
       bottles: { 10: -2 },
       consumables: { [flacon.id]: -2, [box.id]: -2 },
       orderId: order.id,
@@ -237,18 +240,18 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
       },
     });
     expect(back.status).toBe(200);
-    expect(await concentrateUl(t, id)).toBe(100_000);
+    expect(await concentrateMg(t, id)).toBe(85_300);
     expect((await onHandOf(flacon.id)).onHand).toBe(5);
     expect((await onHandOf(box.id)).onHand).toBe(5);
     expect((await movesOf(id)).find((m) => m.kind === 'returned')).toMatchObject({
-      concentrateUl: 2 * FILL_UL[10],
+      concentrateMg: 2 * FILL_MG[10],
       consumables: { [flacon.id]: 2, [box.id]: 2 },
     });
   });
 
   it('a builder set takes a 10 ml flacon per vial and no box; a parcel back from BTS returns them', async () => {
     const five = await slugsOf(t, 5);
-    for (const s of five) await setConcentrateUl(t, s, 100_000);
+    for (const s of five) await setConcentrateMl(t, s, 100);
     const flacon = await consumable(t, 'flacon', 10);
     const box = await consumable(t, 'box', 10);
     await setConsumable(t, flacon.id, 20);
@@ -260,7 +263,7 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
     await fulfilTo(t, order.number, 'handed_to_bts');
     expect((await onHandOf(flacon.id)).onHand).toBe(15);
     expect((await onHandOf(box.id)).onHand).toBe(20);
-    for (const s of five) expect(await concentrateUl(t, s)).toBe(100_000 - FILL_UL[10]);
+    for (const s of five) expect(await concentrateMg(t, s)).toBe(85_300 - FILL_MG[10]);
 
     const cancel = await manager.client.admin.orders.cancel({
       params: { number: order.number },
@@ -268,7 +271,7 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
     });
     expect(cancel.status).toBe(200);
     expect((await onHandOf(flacon.id)).onHand).toBe(20);
-    for (const s of five) expect(await concentrateUl(t, s)).toBe(100_000);
+    for (const s of five) expect(await concentrateMg(t, s)).toBe(85_300);
   });
 
   it('an Uzum sale fills its bottle at once within available; its void puts it all back', async () => {
@@ -308,7 +311,7 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
       },
     });
     expect(one.status).toBe(201);
-    expect(await concentrateUl(t, id)).toBe(0);
+    expect(await concentrateMg(t, id)).toBe(0);
     expect((await onHandOf(flacon.id)).onHand).toBe(1);
     expect((await onHandOf(box.id)).onHand).toBe(1);
 
@@ -317,12 +320,12 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
       body: { reason: 'Отменён покупателем' },
     });
     expect(voided.status).toBe(200);
-    expect(await concentrateUl(t, id)).toBe(FILL_UL[50]);
+    expect(await concentrateMg(t, id)).toBe(FILL_MG[50]);
     expect((await onHandOf(flacon.id)).onHand).toBe(2);
     expect((await onHandOf(box.id)).onHand).toBe(2);
-    expect((await movesOf(id)).map((m) => [m.kind, m.concentrateUl])).toEqual([
-      ['uzum_sale', -FILL_UL[50]],
-      ['uzum_sale_voided', FILL_UL[50]],
+    expect((await movesOf(id)).map((m) => [m.kind, m.concentrateMg])).toEqual([
+      ['uzum_sale', -FILL_MG[50]],
+      ['uzum_sale_voided', FILL_MG[50]],
     ]);
   });
 
@@ -335,7 +338,7 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
       .values({ key: 'giftSample.fragranceId', value: id })
       .onConflictDoUpdate({ target: settings.key, set: { value: id } });
     // one 10 ml fill and a little: no 5 ml is left once the order's bottle is held
-    await setConcentrateUl(t, id, FILL_UL[10] + FILL_UL[5] - 1);
+    await setConcentrateMg(t, id, FILL_MG[10] + FILL_MG[5] - 1);
     const { order } = await orderOf(ali, '998901234567', [{ slug: a!, ml: 10, qty: 1 }]);
     const first = await t.signIn(ali);
     const mine = await first.client.orders.get({ params: { number: order.number } });
@@ -344,7 +347,7 @@ describe('handover, return, Uzum and void move the liquid and the consumables', 
     ).toBe(false);
 
     // a whole 5 ml left over: the next first order gets it
-    await setConcentrateUl(t, id, 2 * FILL_UL[10] + FILL_UL[5]);
+    await setConcentrateMg(t, id, 2 * FILL_MG[10] + FILL_MG[5]);
     const { order: second } = await orderOf(vali, '998907654321', [{ slug: a!, ml: 10, qty: 1 }]);
     const other = await signedIn(t, vali);
     const theirs = await other.orders.get({ params: { number: second.number } });
@@ -360,21 +363,21 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
   it('takes the oil and the ethanol of the ml made, without the filling loss, or refuses', async () => {
     const [a] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, a!);
-    await setConcentrateUl(t, id, 0);
+    await setConcentrateMg(t, id, 0);
     expect(
       (await owner.client.admin.warehouse.receiveOil({ params: { id }, body: RECEIPT })).status,
     ).toBe(201);
     const ethanol = await consumable(t, 'ethanol');
     await setConsumable(t, ethanol.id, 0);
 
-    // no ethanol yet: 100 ml takes 70 ml
+    // no ethanol yet: 100 ml weigh 85.3 g, 30 g of it oil, so 55 g of spirit (whole grams)
     const dry = await manager.client.admin.warehouse.mix({ params: { id }, body: { ml: 100 } });
     expect(dry.status).toBe(409);
     expect(dry.body).toMatchObject({
       code: 'ethanol_short',
-      neededMl: 70,
-      balanceMl: 0,
-      shortMl: 70,
+      neededGrams: 55,
+      balanceGrams: 0,
+      shortGrams: 55,
     });
 
     const got = await manager.client.admin.consumables.receive({
@@ -384,14 +387,14 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
     expect(got.status).toBe(201);
     const mixed = await manager.client.admin.warehouse.mix({ params: { id }, body: { ml: 100 } });
     expect(mixed.status).toBe(201);
-    expect(mixed.body).toEqual({
+    expect(mixed.body).toMatchObject({
       oilGrams: 30,
-      ethanolMl: 70,
+      ethanolGrams: 55.3,
       oilLeftGrams: 70,
       concentrateMl: 100,
     });
-    expect(await concentrateUl(t, id)).toBe(100_000);
-    expect((await onHandOf(ethanol.id)).onHand).toBe(930);
+    expect(await concentrateMg(t, id)).toBe(85_300);
+    expect((await onHandOf(ethanol.id)).onHand).toBe(945);
 
     // 300 ml would take 90 g of oil: 70 g left, refused and nothing written
     const short = await manager.client.admin.warehouse.mix({ params: { id }, body: { ml: 300 } });
@@ -402,21 +405,21 @@ describe('mixing makes ready concentrate from oil and ethanol', () => {
       balanceGrams: 70,
       shortGrams: 20,
     });
-    expect(await concentrateUl(t, id)).toBe(100_000);
-    expect((await onHandOf(ethanol.id)).onHand).toBe(930);
+    expect(await concentrateMg(t, id)).toBe(85_300);
+    expect((await onHandOf(ethanol.id)).onHand).toBe(945);
 
     const mix = (await movesOf(id)).find((m) => m.kind === 'mixing');
     expect(mix).toMatchObject({
       oilMg: -30_000,
-      concentrateUl: 100_000,
-      consumables: { [ethanol.id]: -70 },
+      concentrateMg: 85_300,
+      consumables: { [ethanol.id]: -55 },
     });
     const page = await owner.client.admin.warehouse.get({ params: { id } });
     expect(page.status === 200 && page.body.history[0]).toMatchObject({
       kind: 'mixing',
       oilGrams: -30,
       concentrateMl: 100,
-      consumables: [{ consumableId: ethanol.id, change: -70 }],
+      consumables: [{ consumableId: ethanol.id, change: -55 }],
     });
   });
 });
@@ -425,7 +428,7 @@ describe('a consumable shortfall never blocks', () => {
   it('the handover goes on; the counts stop at zero, the move says what was short, a count clears it', async () => {
     const [a] = await slugsOf(t, 1);
     const id = await fragranceIdOf(t, a!);
-    await setConcentrateUl(t, id, 100_000);
+    await setConcentrateMl(t, id, 100);
     const flacon = await consumable(t, 'flacon', 10);
     const box = await consumable(t, 'box', 10);
     await setConsumable(t, flacon.id, 1);
@@ -476,9 +479,9 @@ describe('the seed counts the consumables as ours, beside its concentrate', () =
     for (const c of all) {
       expect(c.isPlaceholder, c.nameRu).toBe(true);
       // twenty bottles of each volume per fragrance (the old seed's count), spirit to mix the
-      // seed's 1 000 ml of concentrate once more (70 %)
+      // seed's 1 000 ml of concentrate once more (1 000 ml weigh 853 g, 70 % of it spirit = 597 g)
       expect(c.onHand, c.nameRu).toBe(
-        c.use === 'ethanol' ? fragrances.length * 700 : fragrances.length * 20,
+        c.use === 'ethanol' ? fragrances.length * 597 : fragrances.length * 20,
       );
     }
 
@@ -572,8 +575,10 @@ describe('the migration folds the bottles on hand into concentrate and consumabl
       const f = await pool.query<{ id: string; concentrate_ul: string }>(
         'SELECT id, concentrate_ul FROM fragrances ORDER BY id',
       );
-      // 4 × 5.25 + 3 × 10.5 + 2 × 31.5 + 1 × 52.5 = 168 ml
-      expect(f.rows.map((r) => Number(r.concentrate_ul))).toEqual([168_000, 0]);
+      // 4 × 5.25 + 3 × 10.5 + 2 × 31.5 + 1 × 52.5 = 168 ml were poured (the move below says so). The
+      // whole chain has run, so the µl mirror is the grams of 0049 over the 0.853 default density
+      // (migration 0052): 168 000 µl × the settings' factor ÷ 0.853 = 167 862 µl
+      expect(f.rows.map((r) => Number(r.concentrate_ul))).toEqual([167_862, 0]);
       const c = await pool.query<{ use: string; ml: number | null; unit: string; on_hand: number }>(
         'SELECT use, ml, unit, on_hand FROM consumables ORDER BY id',
       );
@@ -607,7 +612,7 @@ describe('the migration folds the bottles on hand into concentrate and consumabl
         { use: 'box', ml: 10, unit: 'pcs', on_hand: 3 },
         { use: 'box', ml: 30, unit: 'pcs', on_hand: 2 },
         { use: 'box', ml: 50, unit: 'pcs', on_hand: 1 },
-        { use: 'ethanol', ml: null, unit: 'ml', on_hand: 0 },
+        { use: 'ethanol', ml: null, unit: 'g', on_hand: 0 },
       ]);
       const ids = (
         await pool.query<{ id: string; use: string; ml: number | null }>(

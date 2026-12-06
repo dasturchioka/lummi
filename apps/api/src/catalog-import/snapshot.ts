@@ -12,13 +12,9 @@ import {
 } from '@lummi/db';
 import { normalizeUzbek } from '@lummi/i18n';
 import { saleEndDay } from '../admin/catalog-admin.service';
-import { mlFromUl } from '../warehouse/oil';
-import type {
-  CatalogData,
-  DictionaryDraft,
-  FragranceDraft,
-  VolumeDraft,
-} from './workbook';
+import { round3 } from '@lummi/contracts';
+import { mlFromMg } from '../warehouse/oil';
+import type { CatalogData, DictionaryDraft, FragranceDraft, VolumeDraft } from './workbook';
 
 export interface SnapVolume extends VolumeDraft {
   id: number;
@@ -151,7 +147,7 @@ export async function readSnapshot(db: DbOrTx): Promise<Snapshot> {
         tier: f.tier,
         oilSupplier: f.oilSupplier ?? '',
         oilInvoice: f.oilInvoice ?? '',
-        concentrateMl: mlFromUl(f.concentrateUl),
+        concentrateMl: round3(mlFromMg(f.concentrateMg, f.densityMgPerMl)),
       }),
     });
   }

@@ -12,7 +12,7 @@ import {
   whileTableLocked as lockedWhile,
 } from './harness/orders';
 import { giftSampleOff } from './harness/gift-sample';
-import { FILL_UL, stockBottles } from './harness/stock';
+import { stockBottles } from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 import type { TestUser } from './harness/sign-init-data';
 
@@ -58,7 +58,7 @@ async function reservedOf(slug: string) {
   const res = await manager.client.admin.stock.list({ query: { q: f!.name } });
   if (res.status !== 200) throw new Error(`stock list: ${res.status}`);
   const row = res.body.fragrances.find((r) => r.fragranceId === fragranceId);
-  return row && Math.round(row.reservedMl * 1000) / FILL_UL[10];
+  return row && Math.round((row.reservedMl / 10.3) * 1000) / 1000;
 }
 
 describe('a Discovery set order (ADR 0009)', () => {

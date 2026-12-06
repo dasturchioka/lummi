@@ -1,4 +1,5 @@
 import {
+  MAX_CONSUMABLE_COUNT,
   WAREHOUSE_HISTORY_LIMIT,
   type Consumable,
   type ConsumableCountBody,
@@ -20,6 +21,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import type { Edges } from '../edges';
+import { readSettings } from '../settings/settings.service';
 import { isOwner } from '../staff/staff.guard';
 import { DB, EDGES } from '../tokens';
 import { retryOrTryAgain, uniqueViolation } from '../util/transient';
@@ -28,7 +30,10 @@ import { recordStockMove } from './stock-moves';
 import { stockHistory } from './warehouse.service';
 
 export type ConsumableFailure =
-  | { ok: false; reason: 'not_found' | 'link_taken' | 'try_again' }
+  | {
+      ok: false;
+      reason: 'not_found' | 'link_taken' | 'try_again' | 'wrong_unit' | 'invalid_amount';
+    }
   | { ok: false; reason: 'changed'; current: number };
 export type ConsumableOutcome<T> = { ok: true; value: T } | ConsumableFailure;
 
@@ -167,10 +172,28 @@ export class ConsumablesService {
       this.db.transaction(async (tx) => {
         const old = await lockItem(tx, id);
         if (!old) return notFound;
+        // litres and kilograms are for an item counted in grams; they come in as whole grams (half up)
+        let quantity = body.quantity ?? 0;
+        if (body.quantity === undefined) {
+          if (old.unit !== 'g') return { ok: false, reason: 'wrong_unit' } as const;
+          const grams =
+            body.kg !== undefined
+              ? body.kg * 1000
+              : body.litres! *
+                1000 *
+                (await readSettings(tx, ['cost.liquid.ethanolDensity']))[
+                  'cost.liquid.ethanolDensity'
+                ];
+          quantity = Math.round(grams);
+          if (quantity < 1) return { ok: false, reason: 'invalid_amount' } as const;
+        }
+        // the same top every count keeps, and the 32-bit column the balance lives in
+        if (quantity > MAX_CONSUMABLE_COUNT || old.onHand + quantity > MAX_CONSUMABLE_COUNT)
+          return { ok: false, reason: 'invalid_amount' } as const;
         const [row] = await tx
           .update(consumables)
           // added to a placeholder count, the total is still partly ours: only a count clears it
-          .set({ onHand: old.onHand + body.quantity, updatedAt: this.edges.clock.now() })
+          .set({ onHand: old.onHand + quantity, updatedAt: this.edges.clock.now() })
           .where(eq(consumables.id, id))
           .returning();
         const actorRef = { type: 'staff' as const, id: actor.id };
@@ -178,7 +201,7 @@ export class ConsumablesService {
           fragranceId: null,
           kind: 'consumable_received',
           actor: actorRef,
-          consumables: { [id]: body.quantity },
+          consumables: { [id]: quantity },
           details: body.note ? { note: body.note } : {},
         });
         await this.audit.record(tx, {
@@ -190,7 +213,8 @@ export class ConsumablesService {
             nameRu: old.nameRu,
             nameUz: old.nameUz,
             unit: old.unit,
-            quantity: body.quantity,
+            quantity,
+            ...(body.quantity === undefined ? { litres: body.litres, kg: body.kg } : {}),
             onHand: [old.onHand, row!.onHand],
             ...(body.note ? { note: body.note } : {}),
           },

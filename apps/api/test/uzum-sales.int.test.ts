@@ -20,8 +20,9 @@ import { readLiquidStock } from '../src/catalog/catalog.service';
 import { fulfilTo, orderRow, pay, placeOrder, tashkent } from './harness/fulfilment';
 import { orderBody, samarkandPoint, shopper, slugs, untilWaitingOnLocks } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
-import { concentrateUl, consumable, FILL_UL, setConsumable, stockBottles } from './harness/stock';
+import { concentrateMg, consumable, FILL_MG, setConsumable, stockBottles } from './harness/stock';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
+import { useCalculatorDensities } from './harness/calculator';
 
 /** The two first sets' keys by vial ml (ADR 0044). */
 const keyOf = (vialMl: number) => (vialMl === 5 ? 'discovery-5' : 'discovery');
@@ -63,6 +64,7 @@ beforeEach(async () => {
   t.edges.clock.set(tashkent('2026-11-19 10:00'));
   await t.reset();
   await t.seedCatalog();
+  await useCalculatorDensities(t);
   await importBtsPoints(t.db, snapshot);
   owner = await t.ownerSession();
   manager = await t.managerSession();
@@ -113,7 +115,7 @@ async function page(id: number): Promise<WarehouseFragrance> {
   return res.body;
 }
 /** A fragrance's ready concentrate, in 10 ml fills (206 ml = 20). */
-const tens = async (fragranceId: number) => (await concentrateUl(t, fragranceId)) / FILL_UL[10];
+const tens = async (fragranceId: number) => (await concentrateMg(t, fragranceId)) / FILL_MG[10];
 const items = async (use: 'flacon' | 'box', ml: number) => (await consumable(t, use, ml)).onHand;
 const setOnHand = async (vialMl: number) =>
   (
@@ -167,11 +169,11 @@ describe('recording an Uzum sale', () => {
 
   it("freezes the sale's profit on the Uzum channel, as the calculator counts it", async () => {
     const one = await recorded(sale(), owner);
-    // the calculator's A 10 ml on Uzum: 69 000 − 22 462 − 14 145 − 3 000 − 690
+    // A 10 ml on Uzum at the fragrance's own 0.853 g/ml (the calculator's 22 462 is at 1 g/ml, in unit-cost.unit.test): 69 000 − 20 585 − 14 145 − 3 000 − 690
     expect(one.costs?.profit).toMatchObject({
       channel: 'uzum',
       revenue: 69_000,
-      goods: 22_462,
+      goods: 20_585,
       mailer: 0,
       btsCharge: 0,
       deliveryPaid: 0,
@@ -179,11 +181,11 @@ describe('recording an Uzum sale', () => {
       commission: 14_145,
       adPerSale: 3_000,
       tax: 690,
-      profit: 28_703,
+      profit: 30_580,
     });
-    expect(one.lines[0]!.unitCost).toBe(22_462);
+    expect(one.lines[0]!.unitCost).toBe(20_585);
 
-    // one sale, one ad: 258 000 − (52 086 + 17 145) − 52 890 − 3 000 − 2 580
+    // one sale, one ad: 258 000 − 62 503 − 52 890 − 3 000 − 2 580
     const two = await recorded(
       sale({
         uzumOrder: 'UZ-1002',
@@ -194,12 +196,12 @@ describe('recording an Uzum sale', () => {
       }),
       owner,
     );
-    expect(two.costs?.profit).toMatchObject({ revenue: 258_000, goods: 69_231, profit: 130_299 });
+    expect(two.costs?.profit).toMatchObject({ revenue: 258_000, goods: 62_503, profit: 137_027 });
 
     // the sale's own commission, not the setting's
     const own = await recorded(sale({ uzumOrder: 'UZ-1003', commissionPercent: 15 }), owner);
-    // 69 000 − 22 462 − 10 350 − 3 000 − 690
-    expect(own.costs?.profit).toMatchObject({ commissionPercent: 15, profit: 32_498 });
+    // 69 000 − 20 585 − 10 350 − 3 000 − 690
+    expect(own.costs?.profit).toMatchObject({ commissionPercent: 15, profit: 34_375 });
   });
 
   it('has no profit without an oil price, and names the fragrance', async () => {
@@ -386,7 +388,7 @@ describe('recording an Uzum sale', () => {
       }),
     );
     expect(two.units).toBe(3);
-    expect(await concentrateUl(t, A.id)).toBe(0);
+    expect(await concentrateMg(t, A.id)).toBe(0);
     expect([await items('flacon', 30), await items('flacon', 10)]).toEqual([99, 98]);
   });
 
@@ -434,8 +436,8 @@ describe('voiding an Uzum sale', () => {
     const s = await recorded(
       sale({ lines: [{ kind: 'volume', volumeId: A.vol[30]!, qty: 3, price: 189_000 }] }),
     );
-    // 206 − 3 × 30.9 = 113.3 ml
-    expect(await concentrateUl(t, A.id)).toBe(113_300);
+    // twenty 10 ml fills − 3 × a 30 ml fill
+    expect(await concentrateMg(t, A.id)).toBe(20 * FILL_MG[10] - 3 * FILL_MG[30]);
     expect(await items('box', 30)).toBe(97);
 
     const res = await voidSale(s.id, 'Возврат на Uzum');
@@ -449,7 +451,7 @@ describe('voiding an Uzum sale', () => {
     expect([await items('flacon', 30), await items('box', 30)]).toEqual([100, 100]);
     expect((await page(A.id)).history[0]).toMatchObject({
       kind: 'uzum_sale_voided',
-      concentrateMl: 92.7,
+      concentrateMl: 92.701,
       bottles: [{ ml: 30, change: 3 }],
       reason: 'Возврат на Uzum',
       uzumOrder: 'UZ-1001',
@@ -510,9 +512,9 @@ describe('an Uzum sale and a Mini App order at once', () => {
 
   /** Nothing overdrawn: the concentrate covers what open orders reserve, to the microlitre. */
   async function expectNoOverdraw(left: number) {
-    const reserved = (await readLiquidStock(t.db, [A.id])).of(A.id).reservedUl;
+    const reserved = (await readLiquidStock(t.db, [A.id])).of(A.id).reservedMg;
     expect(await tens(A.id)).toBe(left);
-    expect(left * FILL_UL[10] - reserved).toBe(0);
+    expect(left * FILL_MG[10] - reserved).toBe(0);
   }
 
   it('refuses the sale when the order took the last bottle first', async () => {
@@ -577,9 +579,9 @@ describe('the sales report', () => {
         sales: 1,
         uncosted: 1,
         revenue: 69_000,
-        cost: 69_000 - 28_703,
-        profit: 28_703,
-        margin: 28_703 / 69_000,
+        cost: 69_000 - 30_580,
+        profit: 30_580,
+        margin: 30_580 / 69_000,
       },
     });
     expect(channels.total).toEqual({
@@ -590,9 +592,9 @@ describe('the sales report', () => {
         sales: 2,
         uncosted: 1,
         revenue: 138_000,
-        cost: 138_000 - miniapp.profit - 28_703,
-        profit: miniapp.profit + 28_703,
-        margin: (miniapp.profit + 28_703) / 138_000,
+        cost: 138_000 - miniapp.profit - 30_580,
+        profit: miniapp.profit + 30_580,
+        margin: (miniapp.profit + 30_580) / 138_000,
       },
     });
 
@@ -606,8 +608,8 @@ describe('the sales report', () => {
     const rows = wb.getWorksheet('Каналы')!.getSheetValues().slice(2) as unknown[][];
     expect(rows.map((r) => [r[1], r[2], r[3], r[9]])).toEqual([
       ['Мини-приложение', 1, 69_000, miniapp.profit],
-      ['Uzum', 2, 139_000, 28_703],
-      ['Всего', 3, 208_000, miniapp.profit + 28_703],
+      ['Uzum', 2, 139_000, 30_580],
+      ['Всего', 3, 208_000, miniapp.profit + 30_580],
     ]);
   });
 });
@@ -636,6 +638,6 @@ describe('who sees what', () => {
     expect(m.body.items).toContainEqual(expect.objectContaining({ kind: 'discovery_set' }));
 
     const o = await owner.client.admin.uzum.list({ query: {} });
-    expect(o.status === 200 && o.body.sales[0]!.costs?.profit?.profit).toBe(28_703);
+    expect(o.status === 200 && o.body.sales[0]!.costs?.profit?.profit).toBe(30_580);
   });
 });

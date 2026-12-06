@@ -1,5 +1,4 @@
 import type { StockLevel } from '@lummi/contracts';
-import { ulFromMl } from '@lummi/contracts';
 import { landedOilPrice, mixNeeds, type LiquidSettings } from '../cost/unit-cost';
 
 /**
@@ -12,7 +11,7 @@ export const MG_PER_GRAM = 1000;
 export const mgFromGrams = (grams: number) => Math.round(grams * MG_PER_GRAM);
 export const gramsFromMg = (mg: number) => mg / MG_PER_GRAM;
 // ml and µl: the contracts' one pair, here beside grams and mg
-export { mlFromUl, ulFromMl } from '@lummi/contracts';
+export { mlFromMg, mgFromMl, mlFromUl, ulFromMl } from '@lummi/contracts';
 
 /**
  * The oil (mg) and ethanol (whole ml) mixing `ml` of ready concentrate takes: the cost model's
@@ -23,14 +22,10 @@ export function mixingNeeds(ml: number, l: LiquidSettings): { oilMg: number; eth
   return { oilMg: mgFromGrams(need.oilGrams), ethanolMl: Math.round(need.ethanolMl) };
 }
 
-/** Ml of oil in `grams`, by the oil density setting. */
-export const oilMlOf = (grams: number, l: Pick<LiquidSettings, 'oilDensity'>) =>
-  l.oilDensity > 0 ? grams / l.oilDensity : 0;
-
 /**
  * THE low-stock rule (ADR 0041, 0043): none left at or under 0, running low at or under the
  * threshold, else fine; a threshold of 0 warns only when nothing is left. The oil in ml
- * (`stock.lowOilMl`), a consumable against its own threshold, a Discovery set's boxes
+ * (`stock.lowOilGrams`), a consumable against its own threshold, a Discovery set's boxes
  * (`stock.lowAvailableThreshold`) and the gift samples (`giftSample.lowStock`) all read it; the
  * concentrate's «none» is «can't fill the smallest bottle» (`concentrateLevel`).
  */
@@ -40,16 +35,18 @@ export function stockLevelOf(amount: number, low: number): StockLevel {
 }
 
 /**
- * The low-concentrate warning (ADR 0043): none while the free concentrate can't fill the smallest
- * bottle sold (`smallestFillUl`), at or under the `stock.lowConcentrateMl` setting, or fine.
+ * The low-concentrate warning (ADR 0043, 0046): none while the free concentrate can't fill the
+ * smallest bottle sold (`smallestFillMg`), at or under the `stock.lowConcentrateMl` setting (read
+ * in ml at this fragrance's density: `freeMl`), or fine.
  */
 export function concentrateLevel(
-  freeUl: number,
-  smallestFillUl: number,
+  freeMg: number,
+  smallestFillMg: number,
+  freeMl: number,
   lowMl: number,
 ): StockLevel {
-  if (freeUl < smallestFillUl) return 'zero';
-  return freeUl <= ulFromMl(lowMl) ? 'low' : 'ok';
+  if (freeMg < smallestFillMg) return 'zero';
+  return freeMl <= lowMl ? 'low' : 'ok';
 }
 
 /** What an oil receipt's oil cost, as typed from the invoice. */

@@ -394,6 +394,49 @@ const table: [string, Record<string, unknown>, Partial<AuditEntryDto>, string[],
     ['Tygar: 100 ml konsentrat tayyorlandi', '30 g moy, 70 ml spirt'],
   ],
   [
+    // since the gram ledger (ADR 0046) a mixing is weighed grams of oil and spirit
+    'warehouse.mixed',
+    {
+      fragrance: 'Tygar',
+      ml: 111.111,
+      concentrateGrams: 100,
+      ethanolGrams: 70,
+      oilGrams: 30,
+      oilPercent: 30,
+      ethanolPercent: 70,
+    },
+    {},
+    ['Tygar: приготовлено 111,111 мл концентрата', 'Масла 30 г, спирта 70 г'],
+    ['Tygar: 111,111 ml konsentrat tayyorlandi', '30 g moy, 70 g spirt'],
+  ],
+  [
+    'warehouse.concentrate_corrected',
+    {
+      fragrance: 'Tygar',
+      concentrateMl: [100, 111.111],
+      concentrateMg: [85_300, 100_000],
+      reason: 'Взвешивание',
+    },
+    {},
+    ['Tygar: концентрат 100 → 111,111 мл', 'Причина: Взвешивание'],
+    ['Tygar: konsentrat 100 → 111,111 ml', 'Sabab: Взвешивание'],
+  ],
+  [
+    // the spirit received in litres: the grams are what was booked
+    'consumable.received',
+    {
+      nameRu: 'Спирт',
+      nameUz: 'Spirt',
+      unit: 'g',
+      quantity: 8070,
+      litres: 10,
+      onHand: [46_322, 54_392],
+    },
+    {},
+    ['Спирт: приход 8 070 г, было 46 322 г, стало 54 392 г'],
+    ['Spirt: kirim 8 070 g, 46 322 g edi, 54 392 g boʻldi'],
+  ],
+  [
     'warehouse.set_assembled',
     {
       vialMl: 10,
