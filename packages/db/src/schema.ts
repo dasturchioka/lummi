@@ -867,7 +867,7 @@ export const discoverySet = pgTable(
   ],
 );
 
-/** Each Discovery set's fragrances in the order the owner picked; exactly five when it is for sale. */
+/** Each Discovery set's fragrances in the order the owner picked; 2 to 9 when it is for sale (five for the main set and the 5 × 5 ml one, ADR 0047). */
 export const discoverySetItems = pgTable(
   'discovery_set_items',
   {
@@ -882,7 +882,7 @@ export const discoverySetItems = pgTable(
   (t) => [
     primaryKey({ columns: [t.setKey, t.position] }),
     uniqueIndex('discovery_set_items_fragrance_idx').on(t.setKey, t.fragranceId),
-    check('discovery_set_items_position', sql`${t.position} between 1 and 5`),
+    check('discovery_set_items_position', sql`${t.position} between 1 and 9`),
   ],
 );
 
@@ -1170,7 +1170,7 @@ export const orderLines = pgTable(
     check('order_lines_qty_check', sql`${t.qty} > 0`),
     check(
       'order_lines_kind_check',
-      sql`(${t.kind}::text = 'volume' and ${t.volumeId} is not null and ${t.setVolumeIds} is null) or (${t.kind}::text = 'builder_set' and ${t.volumeId} is null and cardinality(${t.setVolumeIds}) = 5 and jsonb_array_length(${t.setComposition}) = 5) or (${t.kind}::text = 'discovery_set' and ${t.volumeId} is null and ${t.setVolumeIds} is null and ${t.setKey} is not null and jsonb_array_length(${t.setComposition}) = 5)`,
+      sql`(${t.kind}::text = 'volume' and ${t.volumeId} is not null and ${t.setVolumeIds} is null) or (${t.kind}::text = 'builder_set' and ${t.volumeId} is null and cardinality(${t.setVolumeIds}) = 5 and jsonb_array_length(${t.setComposition}) = 5) or (${t.kind}::text = 'discovery_set' and ${t.volumeId} is null and ${t.setVolumeIds} is null and ${t.setKey} is not null and jsonb_array_length(${t.setComposition}) between 2 and 9)`,
     ),
     check(
       'order_lines_money_check',
@@ -1272,7 +1272,7 @@ export const upgradeRights = pgTable(
     index('upgrade_rights_customer_idx').on(t.customerId, t.expiresAt),
     check(
       'upgrade_rights_terms_check',
-      sql`${t.percent} between 1 and 100 and ${t.expiresAt} > ${t.openedAt} and jsonb_array_length(${t.fragrances}) between 1 and 5 and ${t.sourceUnit} >= 0`,
+      sql`${t.percent} between 1 and 100 and ${t.expiresAt} > ${t.openedAt} and jsonb_array_length(${t.fragrances}) between 1 and 9 and ${t.sourceUnit} >= 0`,
     ),
   ],
 );

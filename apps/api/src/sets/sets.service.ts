@@ -1,5 +1,10 @@
 import type { Builder, DiscoverySet } from '@lummi/contracts';
-import { asDiscoveryVialMl, MAIN_SET_KEY, SET_SIZE } from '@lummi/contracts/constants';
+import {
+  asDiscoveryVialMl,
+  isSetComplete,
+  MAIN_SET_KEY,
+  SET_SIZE,
+} from '@lummi/contracts/constants';
 import type { Db } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { CatalogService } from '../catalog/catalog.service';
@@ -21,13 +26,13 @@ export class SetsService {
     @Inject(CatalogService) private readonly catalog: CatalogService,
   ) {}
 
-  /** The sets on sale (not hidden, five fragrances chosen), in the owner's order. */
+  /** The sets on sale (not hidden, composition complete), in the owner's order. */
   async list(): Promise<DiscoverySet[]> {
     const rows = await listDiscoverySets(this.db);
     const states = await Promise.all(
       rows.filter((r) => !r.hidden).map((r) => withState(this.db, r)),
     );
-    return states.filter((s) => s.composition.length === SET_SIZE).map(toShop);
+    return states.filter((s) => isSetComplete(s.key, s.composition.length)).map(toShop);
   }
 
   /** One set; null for a hidden or unknown key (the shop never confirms a hidden set exists). */
