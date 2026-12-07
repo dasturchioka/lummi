@@ -860,7 +860,7 @@ export const discoverySet = pgTable(
   {
     /** Its key: the Mini App route `/sets/<key>`, the stock row, the audit target, the photo slot. */
     key: text('key').primaryKey(),
-    /** The ml of its five vials: 10 or 5. */
+    /** The ml of its vials: 10, 5 or 30 (30 only for the owner's own sets). */
     vialMl: smallint('vial_ml').notNull(),
     nameRu: text('name_ru').notNull(),
     nameUz: text('name_uz').notNull(),
@@ -876,12 +876,15 @@ export const discoverySet = pgTable(
     photoHash: text('photo_hash'),
     /** The set's page on Uzum Market (https); null hides the «Купить на Uzum» button. */
     uzumUrl: text('uzum_url'),
+    /** The owner's description of the set, per language (2026-12-06); null shows none. */
+    descriptionRu: text('description_ru'),
+    descriptionUz: text('description_uz'),
     /** Seed price that is ours, not the customer's; none may reach launch. */
     isPlaceholder: boolean('is_placeholder').notNull().default(true),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check('discovery_set_vial_ml_check', sql`${t.vialMl} in (5, 10)`),
+    check('discovery_set_vial_ml_check', sql`${t.vialMl} in (5, 10, 30)`),
     check('discovery_set_key_check', sql`${t.key} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check('discovery_set_money_check', sql`${t.price} >= 0 and ${t.onHand} >= 0`),
   ],

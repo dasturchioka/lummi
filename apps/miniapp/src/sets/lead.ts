@@ -1,5 +1,5 @@
 import type { DiscoverySet } from '@lummi/contracts';
-import { fixedSetSize } from '@lummi/contracts/constants';
+import { FIVE_ML_SET_KEY, fixedSetSize } from '@lummi/contracts/constants';
 import { fill } from '@lummi/i18n';
 
 /**
@@ -9,11 +9,11 @@ import { fill } from '@lummi/i18n';
 export function setLead(
   s: {
     leadAny: string;
-    discovery: Record<DiscoverySet['vialMl'], { lead: string }>;
+    discovery: Record<5 | 10, { lead: string }>;
   },
   set: Pick<DiscoverySet, 'key' | 'vialMl'>,
 ): string {
   return fixedSetSize(set.key) === null
     ? fill(s.leadAny, { ml: String(set.vialMl) })
-    : s.discovery[set.vialMl].lead;
+    : s.discovery[set.key === FIVE_ML_SET_KEY ? 5 : 10].lead;
 }

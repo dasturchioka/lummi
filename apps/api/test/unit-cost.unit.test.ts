@@ -57,7 +57,7 @@ const OTHER: CostSettings = {
     spray: 800,
     filling: 1200,
     box: { 10: 5100, 30: 6000, 50: 7000 },
-    setBox: { 5: 4000, 10: 6500 },
+    setBox: { 5: 4000, 10: 6500, 30: 7500 },
     insert: 1200,
     defectPercent: 3,
   },
@@ -482,7 +482,8 @@ describe("the registry defaults are the calculator's P0", () => {
         spray: 0,
         filling: 1000,
         box: { 10: 5000, 30: 5000, 50: 5000 },
-        setBox: { 5: 5000, 10: 5000 },
+        // the calculator has no 30 ml set: its box starts at a placeholder like the other boxes
+        setBox: { 5: 5000, 10: 5000, 30: 5000 },
         insert: 1000,
         defectPercent: 2,
       },
@@ -656,5 +657,35 @@ describe('orderCosts', () => {
     expect(
       orderCosts({ revenue: 0, goods: 0, channel: 'uzum', delivery, settings: s }).margin,
     ).toBe(0);
+  });
+});
+
+describe('a set of 30 ml vials (the owner, 2026-12-07: His & Hers 2 × 30 ml)', () => {
+  // The calculator has no 30 ml set. A vial in a set is the same filled bottle as the 30 ml one the
+  // calculator prices (`unit`), without its own box and card; the set adds one box and one card.
+  const withSetBox30: CostSettings = {
+    ...OTHER,
+    packaging: { ...OTHER.packaging, setBox: { 5: 4000, 10: 6500, 30: 9000 } },
+  };
+
+  it('is the 30 ml bottles of its fragrances, with the set box and one card instead of their own', () => {
+    const pair = setCost([A, B], 30, withSetBox30);
+    const a = bottleCost(A, 30, withSetBox30);
+    const b = bottleCost(B, 30, withSetBox30);
+    // the filled vials add up (each part is rounded to whole so'm, so a so'm of drift is allowed)
+    for (const part of ['oil', 'ethanol', 'bottle', 'label', 'spray', 'filling'] as const) {
+      expect(Math.abs(pair[part] - (a[part] + b[part]))).toBeLessThanOrEqual(1);
+    }
+    expect(pair.box).toBe(9000);
+    expect(pair.insert).toBe(OTHER.packaging.insert);
+  });
+
+  it('takes its own box setting, not the 10 ml set box', () => {
+    const cheap = setCost([A, B], 30, {
+      ...withSetBox30,
+      packaging: { ...withSetBox30.packaging, setBox: { 5: 4000, 10: 6500, 30: 1000 } },
+    });
+    expect(setCost([A, B], 30, withSetBox30).total).toBeGreaterThan(cheap.total);
+    expect(setCost([A, B], 30, withSetBox30).box - cheap.box).toBe(8000);
   });
 });

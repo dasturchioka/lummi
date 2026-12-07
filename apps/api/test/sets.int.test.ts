@@ -324,6 +324,76 @@ describe('admin: the Discovery set', () => {
     expect((await shop()).body).toMatchObject({ uzumUrl: null });
   });
 
+  it('keeps a description in both languages, shows it in the shop, and keeps it on a save without one', async () => {
+    const got = await owner.client.admin.sets.get();
+    const ids = (got.body as { composition: { id: number }[] }).composition.map((c) => c.id);
+    expect(got.body).toMatchObject({ description: { ru: '', uz: '' } });
+    const { client } = await t.signIn(ali);
+    expect((await client.sets.discovery()).body).toMatchObject({ description: { ru: '', uz: '' } });
+
+    const saved = await owner.client.admin.sets.update({
+      body: {
+        name: MAIN_NAME,
+        price: 299_000,
+        composition: ids,
+        description: { ru: '  Пять ароматов для знакомства  ', uz: 'Tanishuv uchun besh xushboʻy' },
+      },
+    });
+    expect(saved.status === 200 && saved.body.description).toEqual({
+      ru: 'Пять ароматов для знакомства',
+      uz: 'Tanishuv uchun besh xushboʻy',
+    });
+    expect((await client.sets.discovery()).body).toMatchObject({
+      description: { ru: 'Пять ароматов для знакомства', uz: 'Tanishuv uchun besh xushboʻy' },
+    });
+    const [audit] = await t.db
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.action, 'sets.discovery_changed'));
+    expect(audit?.payload).toMatchObject({
+      description: [
+        { ru: '', uz: '' },
+        { ru: 'Пять ароматов для знакомства', uz: 'Tanishuv uchun besh xushboʻy' },
+      ],
+    });
+
+    // a save that sends none keeps it; an empty language clears just that one
+    const kept = await owner.client.admin.sets.update({
+      body: { name: MAIN_NAME, price: 299_000, composition: ids },
+    });
+    expect(kept.status === 200 && kept.body.description.ru).toBe('Пять ароматов для знакомства');
+    const cleared = await owner.client.admin.sets.update({
+      body: {
+        name: MAIN_NAME,
+        price: 299_000,
+        composition: ids,
+        description: { ru: 'Пять ароматов для знакомства', uz: '' },
+      },
+    });
+    expect(cleared.status === 200 && cleared.body.description).toEqual({
+      ru: 'Пять ароматов для знакомства',
+      uz: '',
+    });
+  });
+
+  it('takes a description on a new set', async () => {
+    const got = await owner.client.admin.sets.get();
+    const ids = (got.body as { composition: { id: number }[] }).composition.map((c) => c.id);
+    const res = await owner.client.admin.sets.create({
+      body: {
+        name: { ru: 'Парный', uz: 'Juftlik' },
+        price: 150_000,
+        vialMl: 10,
+        composition: ids.slice(0, 2),
+        description: { ru: 'Для двоих', uz: 'Ikkovi uchun' },
+      },
+    });
+    expect(res.status === 201 && res.body.description).toEqual({
+      ru: 'Для двоих',
+      uz: 'Ikkovi uchun',
+    });
+  });
+
   it('refuses a repeat, a wrong count and an unknown fragrance', async () => {
     const got = await owner.client.admin.sets.get();
     const ids = (got.body as { composition: { id: number }[] }).composition.map((c) => c.id);

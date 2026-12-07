@@ -2533,7 +2533,7 @@ export const adminMessages = defineMessages(
         description:
           'Готовые коробки из пяти ароматов по 10 мл или по 5 мл, у каждой своё название, цена, состав и остаток. Свой набор клиент собирает сам из пяти разных ароматов, пока у каждого есть 10 мл, по цене основного Discovery set.',
         /** A set's size under its name (ADR 0042, 0044). */
-        setSub: '5 × {ml} мл',
+        setSub: 'флаконы по {ml} мл',
         mainTag: 'Основной',
         hiddenTag: 'Скрыт',
         add: 'Добавить набор',
@@ -2545,8 +2545,9 @@ export const adminMessages = defineMessages(
         nameUz: 'Название на узбекском',
         nameHint: 'Так набор называется в приложении, корзине и заказе.',
         vialMl: 'Флаконы в коробке',
-        vialOption: '5 × {ml} мл',
-        vialHint: 'После создания не меняется.',
+        vialOption: 'Флаконы по {ml} мл',
+        vialHint:
+          'После создания не меняется. 30 мл — для парных подарочных наборов из полноразмерных флаконов (например, His & Hers).',
         onSale: 'Продаётся в приложении',
         onSaleHint:
           'Без галочки набор скрыт из приложения. Коробки на складе, заказы и продажи на Uzum остаются.',
@@ -2572,6 +2573,11 @@ export const adminMessages = defineMessages(
         uzumHint:
           'Адрес начинается с https://. Пусто — кнопка «Купить на Uzum» на экране набора скрыта.',
         uzumInvalid: 'Укажите ссылку, которая начинается с https://',
+        descriptionRu: 'Описание набора (русский)',
+        descriptionUz: 'Описание набора (узбекский)',
+        descriptionHint:
+          'Необязательно, до 1000 знаков. Показывается на экране набора под названием; пусто — ничего не показывается.',
+        descriptionLabel: 'Описание',
         placeholderPrice: 'Цена пока ориентировочная: уточните и сохраните её до запуска.',
         composition: 'Состав',
         compositionHint: 'От {min} до {max} разных ароматов. Порядок показывается клиенту.',
@@ -6191,7 +6197,7 @@ export const adminMessages = defineMessages(
         title: 'Toʻplamlar',
         description:
           'Beshta atirdan 10 ml’dan yoki 5 ml’dan iborat tayyor qutilar, har birining oʻz nomi, narxi, tarkibi va qoldigʻi bor. Oʻz toʻplamini mijoz oʻzi yigʻadi: har birida 10 ml bor beshta turli atir, asosiy Discovery set narxida.',
-        setSub: '5 × {ml} ml',
+        setSub: '{ml} ml’lik flakonlar',
         mainTag: 'Asosiy',
         hiddenTag: 'Yashirin',
         add: 'Toʻplam qoʻshish',
@@ -6203,8 +6209,9 @@ export const adminMessages = defineMessages(
         nameUz: 'Oʻzbekcha nomi',
         nameHint: 'Toʻplam ilovada, savatda va buyurtmada shu nom bilan chiqadi.',
         vialMl: 'Qutidagi flakonlar',
-        vialOption: '5 × {ml} ml',
-        vialHint: 'Yaratilgandan keyin oʻzgarmaydi.',
+        vialOption: '{ml} ml’lik flakonlar',
+        vialHint:
+          'Yaratilgandan keyin oʻzgarmaydi. 30 ml — toʻliq oʻlchamdagi flakonlardan juft sovgʻa toʻplami uchun (masalan, His & Hers).',
         onSale: 'Ilovada sotiladi',
         onSaleHint:
           'Belgi olib tashlansa, toʻplam ilovadan yashiriladi. Ombordagi qutilar, buyurtmalar va Uzum savdolari qoladi.',
@@ -6229,6 +6236,11 @@ export const adminMessages = defineMessages(
         uzumHint:
           'Manzil https:// bilan boshlanadi. Boʻsh qoldirilsa, toʻplam ekranidagi «Uzum’da sotib olish» tugmasi yashiriladi.',
         uzumInvalid: 'https:// bilan boshlanadigan havolani kiriting',
+        descriptionRu: 'Toʻplam tavsifi (ruscha)',
+        descriptionUz: 'Toʻplam tavsifi (oʻzbekcha)',
+        descriptionHint:
+          'Majburiy emas, 1000 belgigacha. Toʻplam ekranida nomi tagida koʻrsatiladi; boʻsh boʻlsa, hech narsa koʻrsatilmaydi.',
+        descriptionLabel: 'Tavsif',
         placeholderPrice: 'Narx hozircha taxminiy: ishga tushirishdan oldin aniqlashtirib saqlang.',
         composition: 'Tarkib',
         compositionHint:

@@ -118,6 +118,8 @@ describe('the dry run', () => {
         ['2026-11-17', 'UZ-1', A.name, 50, 1, 249_000, null],
         ['2026-11-18', 'UZ-7', A.name, 10, 1, 69_000, '120'],
         ['2026-11-18', 'UZ-8', A.name, 10, 1, '69 000,50', null],
+        // a Discovery set by a generic name is the 5 × 10 or the 5 × 5 ml one, never a 30 ml set
+        ['2026-11-18', 'UZ-9', 'Набор Discovery', 30, 1, 299_000, null],
       ]),
     );
     expect(report.errors).toEqual([
@@ -139,8 +141,14 @@ describe('the dry run', () => {
         code: 'bad_number',
         params: { min: 1, max: 100_000_000 },
       },
+      {
+        row: 12,
+        column: 'Объём, мл',
+        code: 'bad_ml',
+        params: { name: 'Набор Discovery', value: '30' },
+      },
     ]);
-    expect(report.errorTotal).toBe(8);
+    expect(report.errorTotal).toBe(9);
     expect(report.token).toBeNull();
     // the rows that are fine still group: UZ-1's two lines
     expect(report.sales).toEqual([

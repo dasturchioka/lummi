@@ -23,6 +23,7 @@ import { uzumUrlSchema } from './uzum';
 export const discoveryVialMlSchema = z.union([
   z.literal(DISCOVERY_VIAL_MLS[0]),
   z.literal(DISCOVERY_VIAL_MLS[1]),
+  z.literal(DISCOVERY_VIAL_MLS[2]),
 ]);
 
 /** Which Discovery set: its key (`SET_KEY`). */
@@ -57,6 +58,8 @@ export const discoverySetSchema = z.object({
   photo: z.string().nullable(),
   /** The set's page on Uzum Market; null hides the button. */
   uzumUrl: z.string().nullable(),
+  /** The owner's text; an empty language shows nothing. */
+  description: z.object({ ru: z.string(), uz: z.string() }),
   /** The set's fragrances in the owner's order. */
   fragrances: z.array(setFragranceSchema),
 });
@@ -113,6 +116,8 @@ export const adminDiscoverySetSchema = z.object({
   belowReserve: z.boolean(),
   photo: z.string().nullable(),
   uzumUrl: z.string().nullable(),
+  /** Empty strings when the owner wrote none. */
+  description: z.object({ ru: z.string(), uz: z.string() }),
   isPlaceholder: z.boolean(),
   /** Ordered; below the set's size (`isSetComplete`) until the owner completes it. `hidden`: the catalog hides it (the box still sells). */
   composition: z.array(z.object({ id: z.number().int(), name: z.string(), hidden: z.boolean() })),
@@ -120,6 +125,8 @@ export const adminDiscoverySetSchema = z.object({
 export type AdminDiscoverySet = z.infer<typeof adminDiscoverySetSchema>;
 
 const setNameText = z.string().trim().min(1).max(60);
+/** A set's description in one language: up to 1000 characters; empty means none. */
+const setDescriptionText = z.string().trim().max(1000);
 
 /** The owner's edit of one Discovery set: its name, price (the main one's is the builder's too), whether it is on sale, and its fragrances, in order. */
 export const discoverySetInputSchema = z.object({
@@ -134,6 +141,8 @@ export const discoverySetInputSchema = z.object({
   price: z.number().int().min(0).max(MAX_PRICE),
   /** Omitted keeps the link as it is; empty clears it. */
   uzumUrl: uzumUrlSchema.optional(),
+  /** Omitted keeps the description as it is; an empty language clears it. */
+  description: z.object({ ru: setDescriptionText, uz: setDescriptionText }).optional(),
   /** 2 to 10 different fragrances; the main set and the 5 × 5 ml set take exactly five (the service judges that by key). */
   composition: z
     .array(z.number().int().positive())

@@ -77,6 +77,8 @@ export class SetsAdminService {
         hidden: input.hidden,
         price: input.price,
         uzumUrl: input.uzumUrl || null,
+        descriptionRu: input.description?.ru || null,
+        descriptionUz: input.description?.uz || null,
         isPlaceholder: false,
       });
       await tx.insert(discoverySetItems).values(
@@ -97,6 +99,7 @@ export class SetsAdminService {
           name: input.name,
           price: input.price,
           hidden: input.hidden,
+          ...(input.description ? { description: input.description } : {}),
           composition: after.map((f) => f.name),
         },
       });
@@ -138,6 +141,12 @@ export class SetsAdminService {
           hidden: input.hidden,
           price: input.price,
           ...(input.uzumUrl === undefined ? {} : { uzumUrl: input.uzumUrl || null }),
+          ...(input.description === undefined
+            ? {}
+            : {
+                descriptionRu: input.description.ru || null,
+                descriptionUz: input.description.uz || null,
+              }),
           // any owner save of the price is a real decision, even confirming the seed value
           isPlaceholder: false,
           updatedAt: this.edges.clock.now(),
@@ -162,6 +171,16 @@ export class SetsAdminService {
           ...(old.hidden === input.hidden ? {} : { hidden: [old.hidden, input.hidden] }),
           price: [old.price, input.price],
           ...(input.uzumUrl === undefined ? {} : { uzumUrl: [old.uzumUrl, input.uzumUrl || null] }),
+          ...(input.description === undefined ||
+          ((old.descriptionRu ?? '') === input.description.ru &&
+            (old.descriptionUz ?? '') === input.description.uz)
+            ? {}
+            : {
+                description: [
+                  { ru: old.descriptionRu ?? '', uz: old.descriptionUz ?? '' },
+                  input.description,
+                ],
+              }),
           composition: [before.map((f) => f.name), after.map((f) => f.name)],
         },
       });
@@ -244,6 +263,7 @@ function toAdmin({ row, composition, reserved, available }: DiscoveryState): Adm
     belowReserve: belowReserve(row.onHand, reserved),
     photo: row.photoHash,
     uzumUrl: row.uzumUrl,
+    description: { ru: row.descriptionRu ?? '', uz: row.descriptionUz ?? '' },
     isPlaceholder: row.isPlaceholder,
     composition: composition.map((f) => ({ id: f.id, name: f.name, hidden: f.hidden })),
   };

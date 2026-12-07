@@ -95,10 +95,12 @@ export const SET_MAX_SIZE = 10;
 /** The ml of a builder set's vials and of the first Discovery set, «Discovery Set 5×10 мл» (ADR 0009). */
 export const SET_VIAL_ML = 10;
 /**
- * The ml of a Discovery set's five vials (ADR 0042): 10 or 5. Every set, the two first and the
+ * The ml of a Discovery set's vials (ADR 0042, 0048): 10, 5 or 30. Every set, the two first and the
  * ones the owner adds (ADR 0044), is one of these, with its own price, photo, composition and stock.
+ * The two first sets are 10 and 5 only; 30 ml is for the owner's own sets, a pair or a trio of
+ * full 30 ml bottles in a gift box (the owner, 2026-12-07: «His & Hers», 2 × 30 ml).
  */
-export const DISCOVERY_VIAL_MLS = [10, 5] as const;
+export const DISCOVERY_VIAL_MLS = [10, 5, 30] as const;
 export type DiscoveryVialMl = (typeof DISCOVERY_VIAL_MLS)[number];
 
 /**
