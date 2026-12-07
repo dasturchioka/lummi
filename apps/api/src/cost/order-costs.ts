@@ -90,7 +90,9 @@ export function lineUnitCost(
   const known = prices as number[];
   if (item.kind === 'volume') {
     return {
-      unitCost: isBottleMl(item.ml) ? bottleCost(known[0]!, item.ml, s, densityOf(item.fragranceId)).total : null,
+      unitCost: isBottleMl(item.ml)
+        ? bottleCost(known[0]!, item.ml, s, densityOf(item.fragranceId)).total
+        : null,
       missing,
     };
   }
@@ -100,7 +102,7 @@ export function lineUnitCost(
   };
 }
 
-const isSetVialMl = (ml: number): ml is SetVialMl => ml === 5 || ml === 10;
+const isSetVialMl = (ml: number): ml is SetVialMl => ml === 5 || ml === 10 || ml === 30;
 
 /**
  * A sale's cost snapshot (#77, #80): each line at its unit cost (`lineUnitCost`), then

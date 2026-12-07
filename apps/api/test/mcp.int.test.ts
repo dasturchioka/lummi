@@ -480,6 +480,83 @@ describe('files over MCP: one-time links (ADR 0045)', () => {
     await client.close();
   });
 
+  it('adds a set of 30 ml vials with a description through Claude, and edits it without losing either (ADR 0048)', async () => {
+    await t.seedCatalog();
+    const { client } = await owned();
+
+    // the tool schemas Claude reads name the new field and the new size
+    const { tools } = await client.listTools();
+    const schema = JSON.stringify(tools.find((x) => x.name === 'sets_create')?.inputSchema);
+    expect(schema).toContain('description');
+    expect(schema).toContain('30');
+    expect(JSON.stringify(tools.find((x) => x.name === 'settings_list'))).toBeTruthy();
+
+    const main = json(await client.callTool({ name: 'sets_get', arguments: {} }));
+    const ids = (main.composition as { id: number }[]).map((c) => c.id).slice(0, 2);
+    const created = await client.callTool({
+      name: 'sets_create',
+      arguments: {
+        body: {
+          name: { ru: 'His & Hers', uz: 'His & Hers' },
+          vialMl: 30,
+          price: 199_000,
+          composition: ids,
+          description: { ru: 'Пара для двоих', uz: 'Ikkovi uchun juftlik' },
+        },
+      },
+    });
+    expect(created.isError ? text(created) : '').toBe('');
+    const set = json(created);
+    expect(set).toMatchObject({
+      key: 'set-3',
+      vialMl: 30,
+      description: { ru: 'Пара для двоих', uz: 'Ikkovi uchun juftlik' },
+    });
+
+    // an edit that sends no description keeps it; one that sends it changes it
+    const edit = async (description?: { ru: string; uz: string }) =>
+      json(
+        await client.callTool({
+          name: 'sets_update',
+          arguments: {
+            query: { key: 'set-3' },
+            body: {
+              name: set.name,
+              price: 209_000,
+              composition: ids,
+              ...(description ? { description } : {}),
+            },
+          },
+        }),
+      );
+    expect(await edit()).toMatchObject({
+      price: 209_000,
+      description: { ru: 'Пара для двоих', uz: 'Ikkovi uchun juftlik' },
+    });
+    expect(await edit({ ru: 'Новое', uz: '' })).toMatchObject({
+      description: { ru: 'Новое', uz: '' },
+    });
+
+    // a 20 ml vial is refused with a message Claude can act on, not a crash
+    const bad = await client.callTool({
+      name: 'sets_create',
+      arguments: {
+        body: { name: { ru: 'X', uz: 'X' }, vialMl: 20, price: 1, composition: ids },
+      },
+    });
+    expect(bad.isError).toBe(true);
+
+    // the new box cost is a setting Claude can read and change
+    const list = json(await client.callTool({ name: 'settings_list', arguments: {} }));
+    expect(JSON.stringify(list)).toContain('cost.packaging.setBox30Ml');
+    const upd = await client.callTool({
+      name: 'settings_update',
+      arguments: { key: 'cost.packaging.setBox30Ml', body: { value: 9000 } },
+    });
+    expect(upd.isError ? text(upd) : '').toBe('');
+    await client.close();
+  });
+
   it('hides the main set when the owner asks', async () => {
     await t.seedCatalog();
     const { client } = await owned();

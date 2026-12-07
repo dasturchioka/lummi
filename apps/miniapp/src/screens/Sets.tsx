@@ -165,6 +165,14 @@ export function DiscoverySetView({
           </h1>
           <LabelDivider />
           <p className="type-body mt-3 text-pretty text-muted">{text.lead}</p>
+          {set.description[language] ? (
+            <p
+              data-testid="set-description"
+              className="type-body mt-3 whitespace-pre-line text-pretty text-ink [overflow-wrap:anywhere]"
+            >
+              {set.description[language]}
+            </p>
+          ) : null}
           <p className="mt-2 text-ink">
             <Money amount={set.price} />
           </p>

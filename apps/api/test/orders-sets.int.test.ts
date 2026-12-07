@@ -318,7 +318,7 @@ describe('one 10 ml shared by several lines of one order (ADR 0010)', () => {
 
 describe("the owner's own Discovery sets (ADR 0044)", () => {
   const evening = { ru: 'Вечерний', uz: 'Kechki' };
-  async function newSet(hidden = false, count = 5) {
+  async function newSet(hidden = false, count = 5, vialMl: 5 | 10 | 30 = 10) {
     const owner = await t.ownerSession();
     const ids = (await t.db.select({ id: fragrances.id }).from(fragrances).limit(10)).map(
       (f) => f.id,
@@ -326,7 +326,7 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
     const res = await owner.client.admin.sets.create({
       body: {
         name: evening,
-        vialMl: 10,
+        vialMl,
         price: 350_000,
         hidden,
         composition: count === 5 ? ids.slice(5, 10) : ids.slice(0, count),
@@ -387,6 +387,20 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
       2,
       3, // 4 boxes, one of them in the order above
     ]);
+  });
+
+  it('sells a set of 30 ml vials, a pair for two, and its order line carries the 30 ml', async () => {
+    const point = await samarkandPoint();
+    const { set } = await newSet(false, 2, 30);
+    expect(set).toMatchObject({ vialMl: 30, composition: expect.any(Array) });
+    const client = await signedUp(ali, '998901234567');
+    const shop = await client.sets.discovery({ query: { key: set.key } });
+    expect(shop.status === 200 && shop.body).toMatchObject({ vialMl: 30, available: 4 });
+    expect((await client.cart.addDiscovery({ body: { qty: 1, key: set.key } })).status).toBe(200);
+    expect((await client.orders.create({ body: orderBody(point.id, 350_000) })).status).toBe(201);
+    const [line] = await t.db.select().from(orderLines);
+    expect(line).toMatchObject({ kind: 'discovery_set', setKey: set.key, ml: 30 });
+    expect(line!.setComposition).toHaveLength(2);
   });
 
   it('refuses a set of one or eleven, and a main set that is not five', async () => {

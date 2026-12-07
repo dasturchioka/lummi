@@ -1063,6 +1063,13 @@ export const settingDefinitions = {
       uz: 'Toʻplamdagi flakonlar alohida quti va otkritkasiz: toʻplamga bitta quti va bitta otkritka.',
     },
   }),
+  'cost.packaging.setBox30Ml': costSom('costPackaging', 5_000, {
+    label: { ru: 'Коробка набора из флаконов 30 мл', uz: '30 ml flakonli toʻplam qutisi' },
+    hint: {
+      ru: 'Подарочная коробка набора, в котором флаконы по 30 мл (например, пара His & Hers). Цена пока ориентировочная: уточните.',
+      uz: '30 ml flakonli toʻplamning sovgʻa qutisi (masalan, His & Hers juftligi). Narx hozircha taxminiy: aniqlashtiring.',
+    },
+  }),
   'cost.packaging.insert': costSom('costPackaging', 1_000, {
     label: { ru: 'Открытка с QR', uz: 'QR kodli otkritka' },
     hint: {
