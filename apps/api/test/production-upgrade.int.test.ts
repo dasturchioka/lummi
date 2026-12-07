@@ -13,7 +13,7 @@ import { describe, expect, it, inject } from 'vitest';
  * migration after each release; until then it guards the deploy of the next one (CLAUDE.md:
  * migrations stay backward compatible for one release).
  */
-const PRODUCTION = '0046_mcp_file_links'; // v1.0.9
+const PRODUCTION = '0053_fragrance_low_oil'; // v1.0.14
 
 const drizzleDir = fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url));
 const COLUMNS = `slug, code, name, original_brand, type, season, time_of_day, longevity_ru,
@@ -48,86 +48,37 @@ async function productionDb() {
 }
 
 describe('upgrading the production database to this release', () => {
-  it('keeps every row, converts the stock to grams, and takes the new sets and descriptions', async () => {
+  it('keeps every row and takes the set descriptions and 30 ml vials', async () => {
     const { url, pool } = await productionDb();
     try {
       // what a running shop holds
       await pool.query(
-        `INSERT INTO settings (key, value) VALUES ('cost.liquid.oilDensity', '1'),
-           ('cost.liquid.ethanolDensity', '0.789'), ('cost.liquid.oilPercent', '26.1'),
-           ('cost.liquid.ethanolPercent', '73.9'), ('stock.lowOilMl', '500'),
-           ('mcp.refreshTokenTtlDays', '14')`,
+        `INSERT INTO fragrances (${COLUMNS}) VALUES ${fragrance('nuit', '901')}, ${fragrance('rain', '902')}`,
       );
-      const f = await pool.query<{ id: string }>(
-        `INSERT INTO fragrances (${COLUMNS}) VALUES ${fragrance('nuit', '901')}, ${fragrance('rain', '902')} RETURNING id`,
-      );
-      const [nuit] = f.rows.map((r) => Number(r.id));
-      await pool.query(`UPDATE fragrances SET concentrate_ul = 250000 WHERE id = $1`, [nuit]);
-      // the shop already has its spirit and flacons (the seed's rows): the owner's counts
-      const eth = await pool.query<{ id: string }>(
-        `UPDATE consumables SET on_hand = 5000, low_threshold = 1000 WHERE use = 'ethanol' RETURNING id`,
-      );
-      expect(eth.rows).toHaveLength(1);
-      const ethId = Number(eth.rows[0]!.id);
-      await pool.query(`UPDATE consumables SET on_hand = 20 WHERE use = 'flacon' AND ml = 10`);
-      await pool.query(
-        `INSERT INTO stock_moves (fragrance_id, kind, concentrate_ul, consumables, details, actor_type)
-         VALUES ($1, 'mixing', 250000, $2::jsonb, '{}', 'system')`,
-        [nuit, JSON.stringify({ [ethId]: -700 })],
-      );
+      await pool.query(`UPDATE fragrances SET concentrate_mg = 250000 WHERE slug = 'nuit'`);
+      await pool.query(`UPDATE consumables SET on_hand = 4035 WHERE use = 'ethanol'`);
       await pool.query(
         `INSERT INTO discovery_set (key, vial_ml, name_ru, name_uz, price, position)
          VALUES ('set-3', 10, 'Вечерний', 'Kechki', 350000, 2)`,
       );
-      const setsBefore = (await pool.query(`SELECT key FROM discovery_set ORDER BY key`)).rows;
+      const setsBefore = (
+        await pool.query(`SELECT key, vial_ml, price FROM discovery_set ORDER BY key`)
+      ).rows;
 
       await migrateDb(url); // every migration after the released one
 
       // nothing lost
-      expect((await pool.query(`SELECT key FROM discovery_set ORDER BY key`)).rows).toEqual(
-        setsBefore,
-      );
+      expect(
+        (await pool.query(`SELECT key, vial_ml, price FROM discovery_set ORDER BY key`)).rows,
+      ).toEqual(setsBefore);
       expect((await pool.query(`SELECT count(*)::int AS n FROM fragrances`)).rows[0].n).toBe(2);
       expect(
-        (await pool.query(`SELECT value FROM settings WHERE key = 'mcp.refreshTokenTtlDays'`))
-          .rows[0].value,
-      ).toBe(14);
-      // the ethanol is kept in grams at 0.807 g/ml: 5 l -> 4 035 g, threshold 1 l -> 807 g
-      const e = (
-        await pool.query(`SELECT unit, on_hand, low_threshold FROM consumables WHERE id = $1`, [
-          ethId,
-        ])
-      ).rows[0];
-      expect(e).toEqual({ unit: 'g', on_hand: 4035, low_threshold: 807 });
-      const mv = (
-        await pool.query(`SELECT consumables ->> $1 AS g FROM stock_moves WHERE consumables ? $1`, [
-          String(ethId),
-        ])
-      ).rows[0];
-      expect(Number(mv.g)).toBe(-565); // -700 ml × 0.807
-      // the flacons stay pieces
+        (await pool.query(`SELECT concentrate_mg FROM fragrances WHERE slug = 'nuit'`)).rows[0]
+          .concentrate_mg,
+      ).toBe('250000');
       expect(
-        (await pool.query(`SELECT unit, on_hand FROM consumables WHERE use = 'flacon' AND ml = 10`))
-          .rows[0],
-      ).toEqual({ unit: 'pcs', on_hand: 20 });
-      // the oil's old settings are gone, the old low threshold became grams, the shares are 30 / 70
-      const keys = (await pool.query(`SELECT key, value FROM settings`)).rows as {
-        key: string;
-        value: unknown;
-      }[];
-      const has = (k: string) => keys.find((r) => r.key === k)?.value;
-      expect(has('cost.liquid.oilDensity')).toBeUndefined();
-      expect(has('stock.lowOilMl')).toBeUndefined();
-      expect(has('stock.lowOilGrams')).toBe(500);
-      expect([has('cost.liquid.oilPercent'), has('cost.liquid.ethanolPercent')]).toEqual([30, 70]);
-      // every count is flagged to be weighed again on the transition day, an empty one is not
-      const flagged = (
-        await pool.query(`SELECT slug, needs_weighing FROM fragrances ORDER BY slug`)
-      ).rows;
-      expect(flagged).toEqual([
-        { slug: 'nuit', needs_weighing: true },
-        { slug: 'rain', needs_weighing: false },
-      ]);
+        (await pool.query(`SELECT unit, on_hand FROM consumables WHERE use = 'ethanol'`)).rows[0],
+      ).toEqual({ unit: 'g', on_hand: 4035 });
       // the old sets read no description; 30 ml vials are allowed now, 20 ml are not
       const d = (await pool.query(`SELECT description_ru, description_uz FROM discovery_set`)).rows;
       expect(d.every((r) => r.description_ru === null && r.description_uz === null)).toBe(true);
