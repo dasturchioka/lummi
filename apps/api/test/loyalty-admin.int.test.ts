@@ -2,7 +2,7 @@ import { auditLog, settings as settingsTable } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { shopper } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
-import { createTestApp, type TestApp } from './harness/test-app';
+import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
 /** Staff grant or take back points by hand (ADR 0049): a reason is required, it is audited, the balance never goes negative. */
 
@@ -81,7 +81,7 @@ describe('a manual adjustment', () => {
 });
 
 describe('who may change points by hand', () => {
-  const adjust = (s: { client: any }, id: number) =>
+  const adjust = (s: Pick<StaffSession, 'client'>, id: number) =>
     s.client.admin.customers.adjustLoyalty({
       params: { id },
       body: { amount: 1_000, reason: 'Проверка доступа' },
@@ -125,7 +125,7 @@ describe('who may change points by hand', () => {
     const id = await aliId();
     const owner = await t.ownerSession();
     const manager = await t.managerSession();
-    const read = async (s: { client: any }) => {
+    const read = async (s: Pick<StaffSession, 'client'>) => {
       const r = await s.client.admin.customers.loyalty({ params: { id } });
       if (r.status !== 200) throw new Error(`loyalty ${r.status}`);
       return r.body;
