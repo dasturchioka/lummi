@@ -949,7 +949,7 @@ const describers: Record<string, Describer> = {
     ];
   },
   'sets.discovery_changed': (c) => {
-    c.take('vialMl', 'name', 'hidden', 'price', 'uzumUrl', 'composition');
+    c.take('vialMl', 'name', 'hidden', 'price', 'uzumUrl', 'description', 'composition');
     const d = c.t.audit.detail;
     const s = c.t.sets;
     const setNames = asPair(c.p.name);
@@ -970,6 +970,7 @@ const describers: Record<string, Describer> = {
       .filter(Boolean)
       .join('; ');
     const uzum = asPair(c.p.uzumUrl);
+    const desc = asPair(c.p.description);
     return [
       ...(setNames
         ? (['ru', 'uz'] as const).map(
@@ -990,6 +991,7 @@ const describers: Record<string, Describer> = {
         price[0] !== price[1] &&
         fill(d.price, { old: money(c, int(price[0]) ?? 0), new: money(c, int(price[1]) ?? 0) }),
       change && fill(d.composition, { list: change }),
+      desc && fill(d.field, { label: s.descriptionLabel, value: '✎' }),
       uzum &&
         uzum[0] !== uzum[1] &&
         fill(d.field, {

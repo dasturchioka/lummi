@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Section } from '@/components/ui/section';
 import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { browserApi } from '@/lib/api';
 import type { AdminMessages } from '@/lib/i18n';
 import { num } from '@/lib/setting-copy';
@@ -479,6 +480,13 @@ function ReadOnly({
           ))}
         </ol>
       </div>
+      {(set.description.ru || set.description.uz) && (
+        <div>
+          <p className="text-small text-muted-foreground">{s.descriptionLabel}</p>
+          {set.description.ru && <p className="mt-0.5 whitespace-pre-line">{set.description.ru}</p>}
+          {set.description.uz && <p className="mt-0.5 whitespace-pre-line">{set.description.uz}</p>}
+        </div>
+      )}
       {set.uzumUrl && (
         <div>
           <p className="text-small text-muted-foreground">{s.uzumUrl}</p>
@@ -532,6 +540,8 @@ export function SetForm({
     ),
   );
   const [uzumUrl, setUzumUrl] = useState(set?.uzumUrl ?? '');
+  const [descRu, setDescRu] = useState(set?.description.ru ?? '');
+  const [descUz, setDescUz] = useState(set?.description.uz ?? '');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const validUzum = isUzumUrl(uzumUrl);
@@ -559,6 +569,7 @@ export function SetForm({
           hidden: !onSale,
           price: Number(price),
           uzumUrl: uzumUrl.trim(),
+          description: { ru: descRu.trim(), uz: descUz.trim() },
           composition: chosen.map(Number),
         };
         if (set) {
@@ -691,6 +702,28 @@ export function SetForm({
           value={uzumUrl}
           onChange={(e) => {
             setUzumUrl(e.target.value);
+            edited();
+          }}
+        />
+      </Field>
+      <Field id={`${base}-desc-ru`} label={s.descriptionRu} hint={s.descriptionHint}>
+        <Textarea
+          rows={3}
+          maxLength={1000}
+          value={descRu}
+          onChange={(e) => {
+            setDescRu(e.target.value);
+            edited();
+          }}
+        />
+      </Field>
+      <Field id={`${base}-desc-uz`} label={s.descriptionUz}>
+        <Textarea
+          rows={3}
+          maxLength={1000}
+          value={descUz}
+          onChange={(e) => {
+            setDescUz(e.target.value);
             edited();
           }}
         />

@@ -273,7 +273,8 @@ export function planUzumImport(
       } else if (set !== undefined) {
         // the vial ml from the name, else from «Объём, мл» (empty: the 5 × 10 ml set)
         const ml = set ?? (cells.ml === '' ? SET_VIAL_ML : wholeNumber(cells.ml));
-        const vialMl = DISCOVERY_VIAL_MLS.find((v) => v === ml);
+        // a bare «Discovery set» is one of the two first sets (5 or 10 ml); a 30 ml set has its own name
+        const vialMl = DISCOVERY_VIAL_MLS.find((v) => v === ml && v !== 30);
         if (vialMl === undefined) issue(row, 'ml', 'bad_ml', { name: cells.item, value: cells.ml });
         else
           line = {

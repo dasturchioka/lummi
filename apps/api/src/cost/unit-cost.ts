@@ -19,8 +19,8 @@ import {
 
 /** A bottle size the cost is known for: 5 ml exists for sets and samples only (#79). */
 export type BottleMl = 5 | 10 | 30 | 50;
-/** The vial size of a set: Discovery Set 5 × 5 ml or 5 × 10 ml. */
-export type SetVialMl = 5 | 10;
+/** The vial size of a set: 5 × 5 ml, 5 × 10 ml, or the owner's own sets of 30 ml vials (2026-12-07). */
+export type SetVialMl = 5 | 10 | 30;
 
 export interface LiquidSettings {
   /** So'm per $1. */
@@ -101,6 +101,7 @@ export const COST_SETTING_KEYS = [
   'cost.packaging.box50Ml',
   'cost.packaging.setBox5Ml',
   'cost.packaging.setBox10Ml',
+  'cost.packaging.setBox30Ml',
   'cost.packaging.insert',
   'cost.packaging.defectPercent',
   'cost.order.mailer',
@@ -144,7 +145,11 @@ export function costSettingsFrom(v: Record<CostSettingKey, number>): CostSetting
         30: v['cost.packaging.box30Ml'],
         50: v['cost.packaging.box50Ml'],
       },
-      setBox: { 5: v['cost.packaging.setBox5Ml'], 10: v['cost.packaging.setBox10Ml'] },
+      setBox: {
+        5: v['cost.packaging.setBox5Ml'],
+        10: v['cost.packaging.setBox10Ml'],
+        30: v['cost.packaging.setBox30Ml'],
+      },
       insert: v['cost.packaging.insert'],
       defectPercent: v['cost.packaging.defectPercent'],
     },

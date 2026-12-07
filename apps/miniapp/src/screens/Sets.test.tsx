@@ -53,6 +53,7 @@ const set = (over: Partial<DiscoverySet> = {}): DiscoverySet => ({
   soldOut: false,
   photo: null,
   uzumUrl: null,
+  description: { ru: '', uz: '' },
   fragrances: Array.from({ length: 5 }, (_, i) => ({
     slug: `f-${i}`,
     name: `Fragrance ${i}`,
@@ -105,6 +106,20 @@ describe('DiscoverySetView', () => {
     expect(screen.getAllByText(/Louis Vuitton/i).length).toBeGreaterThanOrEqual(5);
     fireEvent.click(screen.getByRole('button', { name: /В корзину/ }));
     expect(onAdd).toHaveBeenCalled();
+  });
+
+  it("shows the owner's description in the language of the page, and nothing without one", () => {
+    const text = { ru: 'Пять ароматов для знакомства', uz: 'Tanishuv uchun besh xushboʻy' };
+    const { rerender } = render(<DiscoverySetView set={set()} />);
+    expect(screen.queryByTestId('set-description')).toBeNull();
+    rerender(<DiscoverySetView set={set({ description: text })} />);
+    expect(screen.getByTestId('set-description').textContent).toBe(text.ru);
+    language = 'uz';
+    rerender(<DiscoverySetView set={set({ description: text })} />);
+    expect(screen.getByTestId('set-description').textContent).toBe(text.uz);
+    // one language left empty shows nothing, not the other one's text
+    rerender(<DiscoverySetView set={set({ description: { ru: 'Только русский', uz: '' } })} />);
+    expect(screen.queryByTestId('set-description')).toBeNull();
   });
 
   it('shows «Купить на Uzum» only with a link, and shares the set', () => {

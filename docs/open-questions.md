@@ -208,3 +208,8 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 - **Net weight with a tare** (container minus tare, in a count): built on the owner's instruction (2026-12-06) although the customer said the same day it was not needed. It is an optional field: `tareGrams` on the concentrate count, valid only with `grams` (then the gross), never above it; the count is gross less tare, exact to the milligram, and the history records `grossMg` and `tareMg`. A count without it behaves as before. (The spirit's receipt in litres or kg is built.)
 - **Cost uses each fragrance's own density** (done 2026-12-06, as the TZ writes). New costs move by up to 1.3 % against the default-density figures; order costs already frozen keep theirs.
 
+
+## Sets of 30 ml vials (owner's request 2026-12-06, ADR 0048)
+- **His & Hers and any other 2 × 30 ml set:** the owner adds it in the panel or through Claude (vial ml 30, 2 to 10 fragrances, price, description, photo). Asked of the customer: which fragrances go in each pair, the price, the photo.
+- **The 30 ml set's box price:** `cost.packaging.setBox30Ml` starts at 5 000 so'm, a placeholder like the other boxes (the calculator has no 30 ml set); the customer confirms it, or the profit of these sets is off by the difference.
+
