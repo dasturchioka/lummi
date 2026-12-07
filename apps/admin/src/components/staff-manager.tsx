@@ -2,9 +2,9 @@
 
 import { Avatar } from '@/components/avatar';
 import { normalizeLogin, STAFF_LOGIN_PATTERN, type StaffDto } from '@lummi/contracts';
-import { Plus } from 'lucide-react';
+import { ArrowLeftRight, KeyRound, Plus, Power, PowerOff, Trash2, Unlink } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import {
@@ -100,47 +100,60 @@ export function StaffManager({
     else setRowError(res ? errorText(res.status) : t.errors.generic);
   };
 
-  // Row actions are quiet text buttons. In the list they wrap after one another; in the table
-  // they sit in two fixed columns (reset, switch | unlink, remove), each as wide as its longest
-  // label, so every row's buttons line up. Outline and primary buttons are kept for the page
-  // header and dialogs.
-  const width = (...labels: string[]) =>
-    `calc(${Math.max(...labels.map((l) => l.length))}ch + 1.5rem)`;
-  const columns = `${width(t.staff.resetPassword, t.staff.deactivate, t.staff.activate)} ${width(t.staff.unlink, t.staff.remove)}`;
-  const action = (label: string, onClick: () => void, loading = false) => (
-    <Button variant="ghost" size="sm" className="justify-start" loading={loading} onClick={onClick}>
-      {label}
+  // Row actions are icon buttons (name in the tooltip and for screen readers), in one right-aligned
+  // row. Every action keeps its place by role, so rows line up; «unlink» and the rest appear only
+  // when they apply.
+  const action = (
+    label: string,
+    icon: ReactNode,
+    onClick: () => void,
+    { loading = false, tone }: { loading?: boolean; tone?: 'danger' } = {},
+  ) => (
+    <Button
+      key={label}
+      variant="ghost"
+      size="icon"
+      className={`size-9 [&_svg]:size-[18px] ${tone === 'danger' ? 'text-muted-foreground hover:text-foreground' : ''}`}
+      aria-label={label}
+      title={label}
+      loading={loading}
+      onClick={onClick}
+    >
+      {icon}
     </Button>
   );
-  const roleButton = (s: StaffDto) =>
-    action(t.staff.changeRole, () => ask(s.role === 'owner' ? 'toManager' : 'toOwner', s));
-  const actions = (s: StaffDto, table = false) => {
+  // five fixed slots (reset, unlink, role, switch, remove): an action that does not apply leaves
+  // its slot empty, so the icons of every row stand in the same columns
+  const gap = (key: string) => <span key={key} className="size-9" aria-hidden />;
+  const actions = (s: StaffDto) => {
     if (s.id === meId) return null;
-    // in the table «Сменить роль» sits under the name (it needs the room there), not in a column
-    const changeRole = !table && roleButton(s);
-    // the other actions are for managers; an owner is demoted first
-    if (s.role !== 'manager') return changeRole || null;
-    const reset = action(t.staff.resetPassword, () => {
-      setRowError(null);
-      setResetting(s);
-    });
-    const unlink =
-      s.telegramId !== null && s.hasPassword
-        ? action(t.staff.unlink, () => ask('unlink', s))
-        : table && <span aria-hidden />;
-    const toggle = s.active
-      ? action(t.staff.deactivate, () => ask('deactivate', s))
-      : action(t.staff.activate, () => activate(s), busyId === s.id);
-    const remove = action(t.staff.remove, () => ask('remove', s));
-    return (
-      <>
-        {reset}
-        {unlink}
-        {changeRole}
-        {toggle}
-        {remove}
-      </>
+    const changeRole = action(
+      t.staff.changeRole,
+      <ArrowLeftRight strokeWidth={1.5} aria-hidden />,
+      () => ask(s.role === 'owner' ? 'toManager' : 'toOwner', s),
     );
+    // the other actions are for managers; an owner is demoted first
+    if (s.role !== 'manager') return [gap('a'), gap('b'), changeRole, gap('c'), gap('d')];
+    return [
+      action(t.staff.resetPassword, <KeyRound strokeWidth={1.5} aria-hidden />, () => {
+        setRowError(null);
+        setResetting(s);
+      }),
+      s.telegramId !== null && s.hasPassword
+        ? action(t.staff.unlink, <Unlink strokeWidth={1.5} aria-hidden />, () => ask('unlink', s))
+        : gap('b'),
+      changeRole,
+      s.active
+        ? action(t.staff.deactivate, <PowerOff strokeWidth={1.5} aria-hidden />, () =>
+            ask('deactivate', s),
+          )
+        : action(t.staff.activate, <Power strokeWidth={1.5} aria-hidden />, () => activate(s), {
+            loading: busyId === s.id,
+          }),
+      action(t.staff.remove, <Trash2 strokeWidth={1.5} aria-hidden />, () => ask('remove', s), {
+        tone: 'danger',
+      }),
+    ];
   };
 
   const status = (s: StaffDto) => (
@@ -168,7 +181,7 @@ export function StaffManager({
     );
 
   return (
-    <>
+    <div data-wide>
       <PageHeader
         title={t.staff.title}
         description={t.staff.description}
@@ -224,7 +237,7 @@ export function StaffManager({
                       </div>
                     )}
                     {rowActions && (
-                      <div className="-ml-3 flex basis-full flex-wrap gap-x-1.5">{rowActions}</div>
+                      <div className="-ml-2 flex basis-full gap-0.5">{rowActions}</div>
                     )}
                   </li>
                 );
@@ -245,7 +258,7 @@ export function StaffManager({
                 <TBody>
                   {initial.map((s) => (
                     <TR key={s.id}>
-                      <TD className="min-w-64 [overflow-wrap:anywhere]">
+                      <TD className="min-w-64 py-2.5 [overflow-wrap:anywhere]">
                         <div className="flex items-start gap-3">
                           <Avatar name={s.name} photo={s.photo} />
                           <div className="min-w-0">
@@ -256,7 +269,6 @@ export function StaffManager({
                             <p className="mt-0.5 text-[13px] text-muted-foreground">
                               {t.roles[s.role]}
                             </p>
-                            {s.id !== meId && <div className="-ml-3 mt-1">{roleButton(s)}</div>}
                           </div>
                         </div>
                       </TD>
@@ -273,9 +285,7 @@ export function StaffManager({
                       </TD>
                       <TD>{status(s)}</TD>
                       <TD className="w-px">
-                        <div className="grid gap-x-1.5" style={{ gridTemplateColumns: columns }}>
-                          {actions(s, true)}
-                        </div>
+                        <div className="flex justify-end gap-0.5">{actions(s)}</div>
                       </TD>
                     </TR>
                   ))}
@@ -325,7 +335,7 @@ export function StaffManager({
           />
         )}
       </AlertDialog>
-    </>
+    </div>
   );
 }
 
