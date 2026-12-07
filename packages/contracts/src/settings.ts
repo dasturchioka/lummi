@@ -598,6 +598,89 @@ export const settingDefinitions = {
       after: { ru: 'После скидки', uz: 'Chegirmadan keyin' },
     },
   },
+  /** LUMMI Club (ADR 0049): off until the owner turns it on, so a release changes nothing by itself. */
+  'loyalty.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'pricing',
+    label: { ru: 'LUMMI Club включён', uz: 'LUMMI Club yoqilgan' },
+    hint: {
+      ru: 'Баллы можно тратить на заказ. Выключение не сжигает уже начисленные баллы.',
+      uz: 'Ballarni buyurtmaga sarflash mumkin. Oʻchirish yigʻilgan ballarni kuydirmaydi.',
+    },
+  },
+  'loyalty.maxSpendPercent': {
+    schema: z.number().int().min(1).max(100),
+    default: 30,
+    area: 'pricing',
+    unit: 'none',
+    label: { ru: 'Баллами можно оплатить, % товаров', uz: 'Ball bilan toʻlash mumkin, % tovardan' },
+    hint: {
+      ru: 'Не больше этой доли суммы товаров в заказе, без доставки.',
+      uz: 'Buyurtmadagi tovarlar summasining shu ulushidan koʻp emas, yetkazib berishsiz.',
+    },
+  },
+  /** The cashback share of the items, by tier (TZ 2.4): LUMMI, Gold, Signature. */
+  'loyalty.cashbackPercents': {
+    schema: z.array(z.number().int().min(0).max(100)).min(1),
+    default: [5, 7, 10] as number[],
+    area: 'pricing',
+    unit: 'none',
+    label: { ru: 'Кешбэк по уровням, %', uz: 'Daraja boʻyicha keshbek, %' },
+    hint: {
+      ru: 'Через запятую, от первого уровня к высшему: 5, 7, 10. Считается от товаров после скидки, без доставки.',
+      uz: 'Vergul bilan, birinchi darajadan yuqorisigacha: 5, 7, 10. Chegirmadan keyingi tovarlardan, yetkazib berishsiz.',
+    },
+  },
+  'loyalty.accrualDelayDays': {
+    schema: z.number().int().min(0).max(60),
+    default: 7,
+    area: 'pricing',
+    unit: 'days',
+    label: { ru: 'Баллы приходят через, дней', uz: 'Ballar necha kundan keyin keladi' },
+    hint: {
+      ru: 'После статуса «Доставлен»: время на возврат.',
+      uz: '«Yetkazildi» holatidan keyin: qaytarish uchun vaqt.',
+    },
+  },
+  'loyalty.lifetimeDays': {
+    schema: z.number().int().min(1).max(730),
+    default: 120,
+    area: 'pricing',
+    unit: 'days',
+    label: { ru: 'Срок жизни баллов, дней', uz: 'Ballarning amal qilish muddati, kun' },
+    hint: {
+      ru: 'Считается с момента, когда баллы стали доступны.',
+      uz: 'Ballar mavjud boʻlgan paytdan boshlab hisoblanadi.',
+    },
+  },
+  /** LUMMI Club (ADR 0050): per option, is the free-delivery threshold compared before or after it (TZ Etap 2 v1.3 2.7). */
+  'loyalty.thresholdBase': {
+    schema: z.object({
+      certificate: thresholdBaseSchema,
+      friendGift: thresholdBaseSchema,
+      points: thresholdBaseSchema,
+    }),
+    default: { certificate: 'before', friendGift: 'after', points: 'after' } as const,
+    area: 'pricing',
+    label: {
+      ru: 'Клуб: с какой суммы считать порог бесплатной доставки',
+      uz: 'Klub: bepul yetkazib berish chegarasi qaysi summadan hisoblanadi',
+    },
+    hint: {
+      ru: 'Для сертификата, подарка от друга и баллов: сумма товаров до или после них.',
+      uz: 'Sertifikat, doʻst sovgʻasi va ballar uchun: tovarlar summasi ulardan oldin yoki keyin.',
+    },
+    fields: {
+      certificate: { ru: 'Сертификат', uz: 'Sertifikat' },
+      friendGift: { ru: 'Подарок от друга', uz: 'Doʻst sovgʻasi' },
+      points: { ru: 'Баллы', uz: 'Ballar' },
+    },
+    optionLabels: {
+      before: { ru: 'До скидки', uz: 'Chegirmadan oldin' },
+      after: { ru: 'После скидки', uz: 'Chegirmadan keyin' },
+    },
+  },
   /**
    * The struck price over every price in the Mini App (Sardor 2026-11-24): the price plus this
    * percent, rounded up to a whole 1 000 so'm. Display only, the server never charges it; a real

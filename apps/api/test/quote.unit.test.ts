@@ -37,6 +37,7 @@ const DEFAULTS: PricingSettings = {
   discountsApplyToMarkedDown: settingDefinitions['pricing.discountsApplyToMarkedDown'].default,
   fullSizeVolumesMl: settingDefinitions['pricing.fullSizeVolumesMl'].default,
   setDiscountScope: settingDefinitions['entitlements.setDiscountScope'].default,
+  clubThresholdBase: settingDefinitions['loyalty.thresholdBase'].default,
 };
 /** The owner's calculator: a set's right on any fragrance's full-size bottle (#79). */
 const ANY_FRAGRANCE: PricingSettings = { ...DEFAULTS, setDiscountScope: 'any_fragrance' };

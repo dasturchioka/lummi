@@ -32,6 +32,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { MetaLine } from '@/components/ui/meta-line';
 import { Notice } from '@/components/ui/notice';
+import { Switch } from '@/components/ui/switch';
 import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table';
 import { browserApi } from '@/lib/api';
 import type { AdminMessages } from '@/lib/i18n';
@@ -99,6 +100,30 @@ export function StaffManager({
     if (res?.status === 200) router.refresh();
     else setRowError(res ? errorText(res.status) : t.errors.generic);
   };
+
+  // «Баллы вручную»: the owner lets a manager change Club points by hand. Reversible and audited,
+  // so no confirmation; the switch waits on the server and the page refreshes with the answer.
+  const togglePoints = async (member: StaffDto, allowed: boolean) => {
+    setRowError(null);
+    setBusyId(member.id);
+    const res = await browserApi.staff
+      .setPointsAccess({ params: { id: member.id }, body: { allowed } })
+      .catch(() => null);
+    setBusyId(null);
+    if (res?.status === 200) router.refresh();
+    else setRowError(res ? errorText(res.status) : t.errors.generic);
+  };
+  const pointsAccess = (s: StaffDto) =>
+    s.role === 'owner' ? (
+      <span className="text-[13px] text-muted-foreground">{t.staff.pointsAccessOwner}</span>
+    ) : (
+      <Switch
+        checked={s.canAdjustPoints}
+        disabled={busyId === s.id}
+        aria-label={t.staff.pointsAccessAria.replace('{name}', s.name)}
+        onCheckedChange={(allowed) => void togglePoints(s, allowed)}
+      />
+    );
 
   // Row actions are icon buttons (name in the tooltip and for screen readers), in one right-aligned
   // row. Every action keeps its place by role, so rows line up; «unlink» and the rest appear only
@@ -231,6 +256,15 @@ export function StaffManager({
                       />
                     </div>
                     <div className="shrink-0">{status(s)}</div>
+                    <div className="flex basis-full items-center justify-between gap-3 border-t border-border pt-2">
+                      <div className="min-w-0">
+                        <p className="text-[13.5px] font-medium">{t.staff.pointsAccess}</p>
+                        <p className="text-[12.5px] text-muted-foreground">
+                          {t.staff.pointsAccessHint}
+                        </p>
+                      </div>
+                      {pointsAccess(s)}
+                    </div>
                     {pending(s) && (
                       <div className="basis-full">
                         <p>{pending(s)}</p>
@@ -250,6 +284,7 @@ export function StaffManager({
                     <TH>{t.staff.name}</TH>
                     <TH>{t.staff.signIn}</TH>
                     <TH>{t.staff.status}</TH>
+                    <TH>{t.staff.pointsAccess}</TH>
                     <TH>
                       <span className="sr-only">{t.staff.actions}</span>
                     </TH>
@@ -284,6 +319,7 @@ export function StaffManager({
                         {pending(s) && <p>{pending(s)}</p>}
                       </TD>
                       <TD>{status(s)}</TD>
+                      <TD className="w-px">{pointsAccess(s)}</TD>
                       <TD className="w-px">
                         <div className="flex justify-end gap-0.5">{actions(s)}</div>
                       </TD>

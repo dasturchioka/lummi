@@ -8,6 +8,8 @@ import {
   asc,
   credits,
   eq,
+  loyaltyEntries,
+  loyaltyLots,
   orders,
   refunds,
   sql,
@@ -34,6 +36,17 @@ export const refundedSum = () =>
   );
 
 /**
+ * The cashback this order earned and the customer already spent, taken back with the order
+ * (TZ 2.4): the lot was granted for the order, arrived, then was voided by the return, and its
+ * spends are what no claw-back could reach. 0 for an order that earned nothing or whose points
+ * were never spent. A subquery for a select over `orders` (not aliased), like `refundedSum`.
+ */
+export const heldBackSum = () =>
+  sql<number>`(select coalesce(-sum(e.amount), 0) from ${loyaltyEntries} e join ${loyaltyLots} l on l.id = e.lot_id where l.order_id = "orders"."id" and l.kind = 'cashback' and l.accrued_at is not null and l.voided_at is not null and e.kind in ('spend', 'refund_spend'))`.mapWith(
+    Number,
+  );
+
+/**
  * The order owes money back (`orderMoney`'s `owed` above 0): it ended cancelled or returned, a
  * Credit paid it, and its Refunds sent back less than that Credit in whole so'm. A condition for
  * a select over `orders` (not aliased): the orders list's `refund_owed` filter and the admin
@@ -43,7 +56,7 @@ export const refundOwed = () =>
   sql`("orders"."status" in (${sql.join(
     ENDED.map((s) => sql`${s}`),
     sql`, `,
-  )}) and "orders"."credit_id" is not null and (select c.amount_tiyin / 100 from ${credits} c where c.id = "orders"."credit_id") > ${refundedSum()})`;
+  )}) and "orders"."credit_id" is not null and (select c.amount_tiyin / 100 from ${credits} c where c.id = "orders"."credit_id") > ${refundedSum()} + ${heldBackSum()})`;
 
 /** Where an order's money stands against its Refunds (the page's `money`). */
 export type OrderMoney = AdminOrderDto['money'];
@@ -54,23 +67,26 @@ export type OrderMoney = AdminOrderDto['money'];
  * amount that staff linked with a reason is what came in, and what may go back. Null while unpaid.
  */
 export async function orderMoney(db: DbOrTx, order: OrderRow): Promise<OrderMoney> {
-  const [{ refunded } = { refunded: 0 }] = await db
-    .select({ refunded: refundedSum() })
+  const [{ refunded, heldBack } = { refunded: 0, heldBack: 0 }] = await db
+    .select({ refunded: refundedSum(), heldBack: heldBackSum() })
     .from(orders)
     .where(eq(orders.id, order.id));
   if (order.creditId === null)
-    return { paid: null, paidOn: null, refunded, refundable: 0, owed: 0 };
+    return { paid: null, paidOn: null, refunded, heldBack: 0, refundable: 0, owed: 0 };
   const [credit] = await db
     .select({ amountTiyin: credits.amountTiyin, occurredAt: credits.occurredAt })
     .from(credits)
     .where(eq(credits.id, order.creditId));
   if (!credit) throw new Error(`order ${order.number}: its credit is gone`);
   const paid = Math.floor(credit.amountTiyin / 100);
-  const refundable = Math.max(0, paid - refunded);
+  // held back only while the order has ended: before that, nothing was taken from the points
+  const held = ENDED.includes(order.status) ? Math.min(heldBack, Math.max(0, paid - refunded)) : 0;
+  const refundable = Math.max(0, paid - refunded - held);
   return {
     paid,
     paidOn: formatLocalDate(tashkentDay(credit.occurredAt)),
     refunded,
+    heldBack: held,
     refundable,
     owed: ENDED.includes(order.status) ? refundable : 0,
   };

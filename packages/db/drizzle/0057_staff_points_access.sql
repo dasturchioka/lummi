@@ -1,0 +1,1 @@
+ALTER TABLE "staff" ADD COLUMN "can_adjust_points" boolean DEFAULT false NOT NULL;

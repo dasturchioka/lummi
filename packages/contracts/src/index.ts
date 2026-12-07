@@ -29,6 +29,7 @@ export * from './catalog-import';
 export * from './payment';
 export * from './order-transition-payloads';
 export * from './admin-stock';
+export * from './admin-loyalty';
 export * from './promo';
 export * from './campaign';
 export * from './birthday';

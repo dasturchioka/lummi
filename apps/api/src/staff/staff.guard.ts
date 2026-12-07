@@ -64,6 +64,10 @@ export class StaffGuard implements CanActivate {
 /** The owner's role, one spelling for every owner-only check (guards, owner-only figures). */
 export const isOwner = (member: Pick<StaffRow, 'role'>): boolean => member.role === 'owner';
 
+/** Club points by hand: the owner always, a manager only while the owner has allowed it. */
+export const canAdjustPoints = (member: Pick<StaffRow, 'role' | 'canAdjustPoints'>): boolean =>
+  isOwner(member) || member.canAdjustPoints;
+
 /**
  * Owner-only endpoints (card details, settings, promo codes, campaign links, broadcasts, staff):
  * `@UseGuards(StaffGuard, OwnerGuard)`. Order matters; OwnerGuard reads what StaffGuard resolved.

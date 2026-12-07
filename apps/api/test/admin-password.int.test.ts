@@ -81,6 +81,7 @@ describe('sign-in with login and password', () => {
       mustChangePassword: true,
       role: 'manager',
       active: true,
+      canAdjustPoints: false,
     });
 
     const res = await signIn('DILNOZA', TEMP);

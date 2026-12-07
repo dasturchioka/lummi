@@ -45,6 +45,8 @@ export const staffSchema = z.object({
   photo: z.string().nullable(),
   role: staffRoleSchema,
   active: z.boolean(),
+  /** May change Club points by hand: always for an owner, for a manager only when the owner allows it. */
+  canAdjustPoints: z.boolean(),
 });
 export type StaffDto = z.infer<typeof staffSchema>;
 
@@ -94,6 +96,7 @@ export const createStaffBodySchema = z.object({
 export const updateStaffBodySchema = z.object({ active: z.boolean() });
 /** Changing a member's role (#64). */
 export const setStaffRoleBodySchema = z.object({ role: staffRoleSchema });
+export const setStaffPointsAccessBodySchema = z.object({ allowed: z.boolean() });
 
 /** «Сбросить пароль»: a new temporary password; a manager without a login gets one with it. */
 export const resetPasswordBodySchema = z.object({

@@ -48,6 +48,7 @@ import { BirthdayAdminService } from './birthday/birthday-admin.service';
 import { DiscountsController } from './birthday/discounts.controller';
 import { OrderStatusService } from './order-status/order-status.service';
 import { ReserveSweeps } from './order-status/reserve-sweeps';
+import { LoyaltySweep } from './loyalty/loyalty-sweep';
 import { UpgradeRightReminders } from './upgrade-rights/upgrade-right-reminders';
 import { CatalogController } from './catalog/catalog.controller';
 import { CatalogService } from './catalog/catalog.service';
@@ -241,6 +242,7 @@ export class AppModule {
         DiscountSourceHooks,
         ReserveSweeps,
         UpgradeRightReminders,
+        LoyaltySweep,
         CatalogAdminService,
         CatalogImportService,
         SetsAdminService,

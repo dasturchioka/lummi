@@ -301,6 +301,29 @@ export class StaffService {
     });
   }
 
+  /** The owner lets a manager change Club points by hand, or takes it back; audited, effective at once. */
+  async setPointsAccess(actor: StaffRow, id: number, allowed: boolean): Promise<StaffOutcome> {
+    return this.db.transaction(async (tx) => {
+      const locked = await this.lockManager(tx, id);
+      if (!locked.ok) return locked;
+      const target = locked.staff;
+      if (target.canAdjustPoints === allowed) return locked;
+      const [updated] = await tx
+        .update(staff)
+        .set({ canAdjustPoints: allowed, updatedAt: this.edges.clock.now() })
+        .where(eq(staff.id, id))
+        .returning();
+      await this.audit.record(tx, {
+        actor: { type: 'staff', id: actor.id },
+        action: 'staff.points_access',
+        targetType: 'staff',
+        targetId: id,
+        payload: { name: target.name, login: target.login, allowed },
+      });
+      return { ok: true, staff: updated as StaffRow } as const;
+    });
+  }
+
   /** Sessions go with the row (FK cascade). The audit entry keeps the name for the history. */
   async remove(actor: StaffRow, id: number): Promise<StaffOutcome> {
     const res = await this.removeRow(actor, id);

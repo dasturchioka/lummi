@@ -31,6 +31,7 @@ import {
 import { bottlesOf, readLiquidStock } from '../catalog/catalog.service';
 import { readDeliveryCity } from '../delivery/delivery.service';
 import { loadEntitlements } from '../entitlements/entitlements';
+import { spendableLots } from '../loyalty/ledger';
 import { readPricingSettings } from '../pricing/pricing-settings';
 import {
   quote,
@@ -402,7 +403,11 @@ export async function loadQuote(
             : null,
         })
       : null;
-  const settings = await readSettings(tx, ['delivery.defaultTariff']);
+  const settings = await readSettings(tx, [
+    'delivery.defaultTariff',
+    'loyalty.enabled',
+    'loyalty.maxSpendPercent',
+  ]);
   const quoteLines: QuoteLineInput[] = [
     ...volumeLines.map((l): QuoteLineInput => ({
       key: String(l.lineId),
@@ -428,6 +433,12 @@ export async function loadQuote(
   const q = quote({
     lines: quoteLines,
     entitlements,
+    points: settings['loyalty.enabled']
+      ? {
+          lots: await spendableLots(tx, customerId, now),
+          maxSharePercent: settings['loyalty.maxSpendPercent'],
+        }
+      : null,
     promoCode: terms && withPromoGift(terms, promoGift),
     choice: cartState?.discountChoice ?? null,
     deliveryTariff:

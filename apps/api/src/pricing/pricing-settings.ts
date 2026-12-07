@@ -10,6 +10,7 @@ export async function readPricingSettings(tx: DbOrTx): Promise<PricingSettings> 
     'pricing.discountsApplyToMarkedDown',
     'pricing.fullSizeVolumesMl',
     'entitlements.setDiscountScope',
+    'loyalty.thresholdBase',
   ]);
   return {
     freeDeliveryThreshold: s['pricing.freeDeliveryThreshold'],
@@ -17,5 +18,6 @@ export async function readPricingSettings(tx: DbOrTx): Promise<PricingSettings> 
     discountsApplyToMarkedDown: s['pricing.discountsApplyToMarkedDown'],
     fullSizeVolumesMl: s['pricing.fullSizeVolumesMl'],
     setDiscountScope: s['entitlements.setDiscountScope'],
+    clubThresholdBase: s['loyalty.thresholdBase'],
   };
 }

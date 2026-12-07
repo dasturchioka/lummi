@@ -206,6 +206,7 @@ export class OrderStatusService {
         break;
       case 'open_rights':
         move.openedRights = await this.discountSources.openRights(tx, order, move.lines);
+        await this.discountSources.earn(tx, order);
         break;
     }
 

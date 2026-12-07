@@ -2,7 +2,7 @@ import { adminContract } from '@lummi/contracts';
 import { Controller, Inject, UseGuards } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { StaffRow } from '@lummi/db';
-import { CurrentStaff, OwnerGuard, StaffGuard } from '../staff/staff.guard';
+import { canAdjustPoints, CurrentStaff, OwnerGuard, StaffGuard } from '../staff/staff.guard';
 import { CustomersAdminService } from './customers-admin.service';
 
 /**
@@ -29,6 +29,30 @@ export class CustomersAdminController {
       return customer
         ? { status: 200 as const, body: customer }
         : { status: 404 as const, body: { code: 'not_found' as const } };
+    });
+  }
+
+  @TsRestHandler(adminContract.customers.loyalty)
+  loyalty(@CurrentStaff() actor: StaffRow) {
+    return tsRestHandler(adminContract.customers.loyalty, async ({ params }) => {
+      const r = await this.customers.loyalty(params.id, canAdjustPoints(actor));
+      return r === 'not_found'
+        ? { status: 404 as const, body: { code: r } }
+        : { status: 200 as const, body: r };
+    });
+  }
+
+  /** Staff grant or take back points by hand, with a reason (ADR 0049); owner and manager. */
+  @TsRestHandler(adminContract.customers.adjustLoyalty)
+  adjustLoyalty(@CurrentStaff() actor: StaffRow) {
+    return tsRestHandler(adminContract.customers.adjustLoyalty, async ({ params, body }) => {
+      // by hand: the owner, or a manager the owner allowed (staff.can_adjust_points)
+      if (!canAdjustPoints(actor))
+        return { status: 403 as const, body: { code: 'forbidden' as const } };
+      const r = await this.customers.adjustLoyalty(actor.id, params.id, body, true);
+      if (r === 'not_found') return { status: 404 as const, body: { code: r } };
+      if (r === 'insufficient_points') return { status: 409 as const, body: { code: r } };
+      return { status: 200 as const, body: r };
     });
   }
 

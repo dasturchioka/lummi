@@ -17,6 +17,10 @@ export type ThresholdBase = z.infer<typeof thresholdBaseSchema>;
 export const upgradeRightSourceSchema = z.enum(UPGRADE_RIGHT_SOURCES);
 export type UpgradeRightSource = z.infer<typeof upgradeRightSourceSchema>;
 
+/** What issued a certificate: a delivered Discovery set in the Mini App, or the code from the box card (ADR 0050). */
+export const certificateSourceSchema = z.enum(['set', 'uzum_code']);
+export type CertificateSource = z.infer<typeof certificateSourceSchema>;
+
 /**
  * What a gift promo code gives (ADR 0039): one Volume, or the Discovery set, quantity 1, free.
  * `value` is its regular price: the customer pays 0 for it, the reports count it as the discount.
@@ -42,6 +46,17 @@ export const discountSchema = z.discriminatedUnion('type', [
     lineKey: z.string(),
   }),
   z.object({ type: z.literal('birthday_coupon'), id, amount: som }),
+  /** LUMMI Club points spent on the order, in so'm (ADR 0049, 0050). */
+  z.object({ type: z.literal('points'), amount: som }),
+  z.object({
+    /** The fixed certificate after a Discovery set or an Uzum code (ADR 0050). */
+    type: z.literal('certificate'),
+    id,
+    source: certificateSourceSchema,
+    amount: som,
+    /** The line holding the one 30/50 ml unit it discounts. */
+    lineKey: z.string(),
+  }),
   z.object({
     type: z.literal('promo_code'),
     code: z.string(),

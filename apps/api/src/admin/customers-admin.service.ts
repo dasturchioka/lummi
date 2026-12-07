@@ -1,15 +1,35 @@
 import type {
   AdminCustomer,
   AdminCustomerDetail,
+  AdminLoyalty,
+  AdminLoyaltyAdjustBody,
   AdminCustomersPage,
   CustomersQuery,
 } from '@lummi/contracts';
-import { customers, desc, eq, orders, sql, type CustomerRow, type Db, type SQL } from '@lummi/db';
+import {
+  customers,
+  desc,
+  eq,
+  orders,
+  sql,
+  type CustomerRow,
+  type Db,
+  type DbOrTx,
+  type SQL,
+} from '@lummi/db';
 import { AuditService } from '../audit/audit.service';
 import { isPlausibleBirthDate } from '../birthday/birthday.service';
 import type { Edges } from '../edges';
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  balanceOf,
+  grantLot,
+  historyOf,
+  InsufficientPointsError,
+  takeBack,
+} from '../loyalty/ledger';
 import { fulfilledTotal } from '../orders/fulfilled';
+import { readSettings } from '../settings/settings.service';
 import { DB, EDGES } from '../tokens';
 import { containsIgnoringApostrophes } from '../util/apostrophe-match';
 
@@ -150,6 +170,88 @@ export class CustomersAdminService {
     if (done !== 'ok') return done;
     const detail = await this.get(id);
     return detail ?? 'not_found';
+  }
+
+  /** A customer's points: balance, tier and the ledger (ADR 0049). */
+  async loyalty(id: number, canAdjust: boolean): Promise<AdminLoyalty | 'not_found'> {
+    const [c] = await this.db
+      .select({ id: customers.id, tier: customers.loyaltyTier })
+      .from(customers)
+      .where(eq(customers.id, id));
+    if (!c) return 'not_found';
+    return this.loyaltyOf(this.db, c.id, c.tier, canAdjust);
+  }
+
+  private async loyaltyOf(
+    tx: DbOrTx,
+    id: number,
+    tier: number,
+    canAdjust: boolean,
+  ): Promise<AdminLoyalty> {
+    const now = this.edges.clock.now();
+    const { 'loyalty.enabled': enabled } = await readSettings(tx, ['loyalty.enabled']);
+    const history = await historyOf(tx, id);
+    return {
+      enabled,
+      canAdjust,
+      balance: await balanceOf(tx, id, now),
+      tier,
+      history: history.map((e) => ({
+        id: e.id,
+        kind: e.kind,
+        amount: e.amount,
+        orderId: e.orderId,
+        actorType: e.actorType,
+        actorId: e.actorId,
+        reason: e.reason,
+        createdAt: e.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * Staff grant (spendable at once, living `loyalty.lifetimeDays`) or take back points, with a
+   * reason, audited. A take-back never goes below zero.
+   */
+  async adjustLoyalty(
+    staffId: number,
+    id: number,
+    body: AdminLoyaltyAdjustBody,
+    canAdjust: boolean,
+  ): Promise<AdminLoyalty | 'not_found' | 'insufficient_points'> {
+    const now = this.edges.clock.now();
+    try {
+      return await this.db.transaction(async (tx) => {
+        const [c] = await tx.select().from(customers).where(eq(customers.id, id)).for('update');
+        if (!c) return 'not_found' as const;
+        const by = { staffId, reason: body.reason };
+        if (body.amount > 0) {
+          const { 'loyalty.lifetimeDays': days } = await readSettings(tx, ['loyalty.lifetimeDays']);
+          await grantLot(tx, {
+            customerId: id,
+            kind: 'manual',
+            amount: body.amount,
+            availableAt: now,
+            expiresAt: new Date(now.getTime() + days * 86_400_000),
+            now,
+            by,
+          });
+        } else {
+          await takeBack(tx, { customerId: id, amount: -body.amount, now, by });
+        }
+        await this.audit.record(tx, {
+          actor: { type: 'staff', id: staffId },
+          action: 'loyalty.adjusted',
+          targetType: 'customer',
+          targetId: id,
+          payload: { amount: body.amount, reason: body.reason },
+        });
+        return this.loyaltyOf(tx, id, c.loyaltyTier, canAdjust);
+      });
+    } catch (e) {
+      if (e instanceof InsufficientPointsError) return 'insufficient_points';
+      throw e;
+    }
   }
 
   private dto(c: CustomerRow, ordersCount: number, totalSpent: number): AdminCustomer {

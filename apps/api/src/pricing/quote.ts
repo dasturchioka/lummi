@@ -1,4 +1,5 @@
 import type {
+  CertificateSource,
   Discount,
   PromoGiftItem,
   PromoCodeInvalid,
@@ -48,7 +49,9 @@ export type Entitlement =
       fragranceIds: number[];
       expiresAt: Date;
     }
-  | { type: 'birthday_coupon'; id: number; percent: number; maxAmount: number; expiresAt: Date };
+  | { type: 'birthday_coupon'; id: number; percent: number; maxAmount: number; expiresAt: Date }
+  /** A fixed so'm amount off one 30/50 ml bottle, from a Discovery set or an Uzum code (ADR 0050). */
+  | { type: 'certificate'; id: number; source: CertificateSource; amount: number; expiresAt: Date };
 
 /**
  * A gift code's free item (ADR 0039) as the caller found it: its regular price (the value reports
@@ -83,8 +86,9 @@ export interface RefusedPromoCode {
  * or `none` («Не применять», #39), which applies no discount so the entitlements keep for later.
  */
 export type DiscountChoice =
-  | { type: 'upgrade_right' | 'birthday_coupon'; id: number }
+  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
   | { type: 'promo_code' }
+  | { type: 'points' }
   | { type: 'none' };
 
 export interface PricingSettings {
@@ -94,11 +98,27 @@ export interface PricingSettings {
   fullSizeVolumesMl: SettingValue<'pricing.fullSizeVolumesMl'>;
   /** What a right from a set covers: its own five fragrances, or any fragrance (#79). */
   setDiscountScope: SettingValue<'entitlements.setDiscountScope'>;
+  /** LUMMI Club: is the free-delivery threshold measured before or after each of its options (ADR 0050). */
+  clubThresholdBase: SettingValue<'loyalty.thresholdBase'>;
+}
+
+/** One lot of LUMMI Club points the customer can spend now (ADR 0049); welcome points carry a minimum order. */
+export interface PointsLot {
+  remaining: number;
+  minOrderTotal: number | null;
+}
+
+/** The points the customer may spend and the share of the items they may pay (setting `loyalty.maxSpendPercent`). */
+export interface PointsInput {
+  lots: PointsLot[];
+  maxSharePercent: number;
 }
 
 export interface QuoteInput {
   lines: QuoteLineInput[];
   entitlements: Entitlement[];
+  /** Points to offer as one more discount option (ADR 0050); absent or null when the customer has none. */
+  points?: PointsInput | null;
   /** The entered code: priced when it passed the DB checks, else echoed with why it was refused. */
   promoCode: PromoCode | RefusedPromoCode | null;
   choice: DiscountChoice | null;
@@ -155,13 +175,16 @@ export function quote(input: QuoteInput): Quote {
     const option = entitlementOption(e, billable, settings);
     return option ? [option] : [];
   });
+  const fromPoints = input.points ? pointsOption(input.points, itemsSubtotal, settings) : null;
+  // the entitlements and the points compete for the automatic pick (ADR 0050); a typed code still wins (ADR 0002)
+  const automatic = fromPoints ? [...fromEntitlements, fromPoints] : fromEntitlements;
   const entered = input.promoCode;
   const promo = !entered
     ? null
     : 'refused' in entered
       ? { option: null, invalid: { reason: entered.refused } }
       : promoOutcome(entered, billable, itemsSubtotal, settings);
-  const options = promo?.option ? [...fromEntitlements, promo.option] : fromEntitlements;
+  const options = promo?.option ? [...automatic, promo.option] : automatic;
 
   // ADR 0002: the customer's switch while it still applies («Не применять» always does); else an
   // entered valid code; else the entitlement giving the lowest total.
@@ -171,7 +194,7 @@ export function quote(input: QuoteInput): Quote {
     choice && !declined ? (options.find((o) => matchesChoice(o, choice)) ?? null) : null;
   const applied = declined
     ? null
-    : (chosen ?? promo?.option ?? automaticChoice(fromEntitlements, itemsSubtotal, delivery));
+    : (chosen ?? promo?.option ?? automaticChoice(automatic, itemsSubtotal, delivery));
   const totals = totalsWith(itemsSubtotal, applied, delivery);
   const bare = totalsWith(itemsSubtotal, null, delivery);
 
@@ -214,6 +237,7 @@ function matchesChoice(
 ): boolean {
   const d = o.discount;
   if (choice.type === 'promo_code') return d.type === 'promo_code';
+  if (choice.type === 'points') return d.type === 'points';
   return d.type === choice.type && d.id === choice.id;
 }
 
@@ -274,9 +298,61 @@ function entitlementOption(
   billable: PricedLine[],
   settings: PricingSettings,
 ): DiscountOption | null {
-  return e.type === 'upgrade_right'
-    ? upgradeRightOption(e, billable, settings)
-    : birthdayOption(e, billable, settings);
+  if (e.type === 'upgrade_right') return upgradeRightOption(e, billable, settings);
+  if (e.type === 'certificate') return certificateOption(e, billable, settings);
+  return birthdayOption(e, billable, settings);
+}
+
+/**
+ * Points (ADR 0049, 0050; TZ 2.4): the spendable lots up to `maxSharePercent` of the items. A lot with a
+ * minimum order (welcome points) counts only when the items reach it. Measured after, per the setting.
+ */
+function pointsOption(
+  points: PointsInput,
+  itemsSubtotal: number,
+  settings: PricingSettings,
+): DiscountOption | null {
+  const spendable = sum(
+    points.lots
+      .filter((l) => l.minOrderTotal === null || itemsSubtotal >= l.minOrderTotal)
+      .map((l) => l.remaining),
+  );
+  const amount = Math.min(spendable, percentOf(itemsSubtotal, points.maxSharePercent));
+  if (amount === 0) return null;
+  return {
+    discount: { type: 'points', amount },
+    base: settings.clubThresholdBase.points,
+    expiresAt: null,
+    growth: { eligibleSubtotal: itemsSubtotal, percent: points.maxSharePercent, cap: spendable },
+  };
+}
+
+/**
+ * Certificate (ADR 0050, TZ 2.3): a fixed amount off the single dearest covered 30/50 ml unit, never
+ * more than that unit costs. Sets and 10 ml bottles are not covered; the threshold base is the
+ * `loyalty.thresholdBase` setting (before: 50 ml for 299 000 − 50 000 still ships free).
+ */
+function certificateOption(
+  e: Extract<Entitlement, { type: 'certificate' }>,
+  billable: PricedLine[],
+  settings: PricingSettings,
+): DiscountOption | null {
+  let target: PricedLine | null = null;
+  for (const l of billable) {
+    if (l.item.kind !== 'volume') continue;
+    if (!settings.fullSizeVolumesMl.includes(l.item.volumeMl)) continue;
+    if (!discountApplies(l, settings.discountsApplyToMarkedDown.upgradeRight)) continue;
+    if (!target || l.unitPrice > target.unitPrice) target = l;
+  }
+  if (!target) return null;
+  const amount = Math.min(e.amount, target.unitPrice);
+  if (amount === 0) return null;
+  return {
+    discount: { type: 'certificate', id: e.id, source: e.source, amount, lineKey: target.key },
+    base: settings.clubThresholdBase.certificate,
+    expiresAt: e.expiresAt,
+    growth: null,
+  };
 }
 
 /**
@@ -422,7 +498,7 @@ function automaticChoice(
 function tieBreak(a: DiscountOption, b: DiscountOption): number {
   const key = (o: DiscountOption) => ({
     expiry: o.expiresAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
-    id: o.discount.type === 'promo_code' ? 0 : o.discount.id,
+    id: 'id' in o.discount ? o.discount.id : 0,
   });
   const ka = key(a);
   const kb = key(b);
@@ -500,8 +576,19 @@ function assertWholeInputs(input: QuoteInput): void {
   assertSom('delivery tariff', input.deliveryTariff);
   assertSom('free-delivery threshold', input.settings.freeDeliveryThreshold);
   for (const e of input.entitlements) {
+    if (e.type === 'certificate') {
+      assertSom(`certificate ${e.id} amount`, e.amount);
+      continue;
+    }
     assertPercent(`${e.type} ${e.id} percent`, e.percent);
     if (e.type === 'birthday_coupon') assertSom(`birthday coupon ${e.id} max`, e.maxAmount);
+  }
+  if (input.points) {
+    assertPercent('points share', input.points.maxSharePercent);
+    for (const l of input.points.lots) {
+      assertSom('points lot remaining', l.remaining);
+      if (l.minOrderTotal !== null) assertSom('points lot minimum', l.minOrderTotal);
+    }
   }
   const p = input.promoCode;
   if (p && !('refused' in p)) {

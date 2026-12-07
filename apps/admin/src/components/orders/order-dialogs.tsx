@@ -951,6 +951,11 @@ export function RefundDialog({
             })
           : fill(r.reference, { paid: money(m.paid ?? 0), max: money(max) })}
       </p>
+      {m.heldBack > 0 && (
+        <p className="-mt-2 text-[13px] text-muted-foreground tabular-nums" data-held-back>
+          {fill(r.heldBack, { held: money(m.heldBack) })}
+        </p>
+      )}
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           id="refund-amount"

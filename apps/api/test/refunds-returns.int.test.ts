@@ -199,6 +199,7 @@ describe('a Refund: money sent back, recorded (ADR 0006)', () => {
       paid: amountDue,
       paidOn: '2026-11-09',
       refunded: 50_000,
+      heldBack: 0,
       refundable: amountDue - 50_000,
       // a delivered order owes nothing back: this refund was the manager's call
       owed: 0,
@@ -390,6 +391,7 @@ describe('which orders take a refund, and what it needs', () => {
       paid: null,
       paidOn: null,
       refunded: 0,
+      heldBack: 0,
       refundable: 0,
       owed: 0,
     });

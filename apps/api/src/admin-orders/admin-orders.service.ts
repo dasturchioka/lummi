@@ -852,6 +852,8 @@ export class AdminOrdersService {
     const d = o.discount;
     if (d === null) return null;
     if (d.type === 'promo_code') return { type: 'promo_code', code: d.code };
+    // points go back to their lots by the ledger on a cancel or return (ADR 0049), not by an entitlement hold
+    if (d.type === 'points') return null;
     const held = await heldEntitlement(this.db, d, o.id, now);
     if (!held) return null;
     return {

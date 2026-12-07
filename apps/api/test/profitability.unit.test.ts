@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SalesChannel } from '@lummi/contracts';
+import { settingDefinitions, type SalesChannel } from '@lummi/contracts';
 import { costSale, type SaleContext, type SaleLine } from '../src/profitability/cost-sale';
 import { bottleCost, giftSampleCost, setCost } from '../src/cost/unit-cost';
 import { calculatorP0 } from './harness/calculator';
@@ -28,6 +28,7 @@ const PRICING: PricingSettings = {
   discountsApplyToMarkedDown: { upgradeRight: false, birthdayCoupon: false },
   fullSizeVolumesMl: [30, 50],
   setDiscountScope: 'set_fragrances',
+  clubThresholdBase: settingDefinitions['loyalty.thresholdBase'].default,
 };
 const GIFT = giftSampleCost(Object.values(OIL), S)!;
 

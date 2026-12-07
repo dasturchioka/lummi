@@ -364,6 +364,17 @@ const describers: Record<string, Describer> = {
       }),
     ];
   },
+  'staff.points_access': (c) => {
+    c.take('name', 'login', 'allowed');
+    return [
+      fill(
+        c.p.allowed === true ? c.t.audit.detail.pointsAccessOn : c.t.audit.detail.pointsAccessOff,
+        {
+          name: staffName(c),
+        },
+      ),
+    ];
+  },
   'staff.removed': (c) => {
     c.take('name', 'login', 'role', 'telegramId');
     return [
@@ -470,6 +481,17 @@ const describers: Record<string, Describer> = {
   'customer.birth_date_corrected': (c) => {
     c.take('changed');
     return [c.t.audit.detail.birthCorrected];
+  },
+
+  'loyalty.adjusted': (c) => {
+    c.take('amount', 'reason');
+    const amount = int(c.p.amount) ?? 0;
+    return [
+      fill(c.t.audit.detail.loyaltyAdjusted, {
+        amount: `${amount > 0 ? '+' : '−'}${Math.abs(amount)}`,
+        reason: str(c.p.reason) ?? '',
+      }),
+    ];
   },
 
   'order.created': (c) => {

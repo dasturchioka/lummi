@@ -12,4 +12,5 @@ export const toStaffDto = (s: StaffRow): StaffDto => ({
   photo: s.photoKey,
   role: s.role,
   active: s.active,
+  canAdjustPoints: s.role === 'owner' || s.canAdjustPoints,
 });

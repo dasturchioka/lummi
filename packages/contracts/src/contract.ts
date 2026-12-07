@@ -98,6 +98,11 @@ import {
   stockQuerySchema,
 } from './admin-stock';
 import {
+  adminLoyaltyAdjustBodySchema,
+  adminLoyaltyErrorSchema,
+  adminLoyaltySchema,
+} from './admin-loyalty';
+import {
   concentrateCountBodySchema,
   oilCountBodySchema,
   mixingBodySchema,
@@ -161,6 +166,7 @@ import {
   passwordPolicySchema,
   resetPasswordBodySchema,
   setStaffRoleBodySchema,
+  setStaffPointsAccessBodySchema,
   staffSchema,
   telegramLinkSchema,
   updateStaffBodySchema,
@@ -849,6 +855,21 @@ const adminCore = c.router({
       summary:
         "Owner only: change a member's role, effective at once (guards read the role per request); 409 own_role for yourself, last_owner when no other active owner would remain, inactive for promoting a switched-off member",
     },
+    setPointsAccess: {
+      method: 'PUT',
+      path: '/admin/staff/:id/points-access',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: setStaffPointsAccessBodySchema,
+      responses: {
+        200: staffSchema,
+        401: adminErrorSchema,
+        403: adminErrorSchema,
+        404: adminErrorSchema,
+        409: adminErrorSchema,
+      },
+      summary:
+        'Owner only: let a manager change Club points by hand, or take it back; audited. An owner always may',
+    },
     remove: {
       method: 'DELETE',
       path: '/admin/staff/:id',
@@ -1305,6 +1326,35 @@ const adminCore = c.router({
       },
       summary:
         'Owner only: correct the date of birth (the customer enters it once); needs the account phone; audited as the fact',
+    },
+    loyalty: {
+      method: 'GET',
+      path: '/admin/customers/:id/loyalty',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      responses: {
+        200: adminLoyaltySchema,
+        401: adminLoyaltyErrorSchema,
+        403: adminLoyaltyErrorSchema,
+        404: adminLoyaltyErrorSchema,
+      },
+      summary: "Owner and manager: a customer's LUMMI Club points: balance, tier and history",
+    },
+    adjustLoyalty: {
+      method: 'POST',
+      path: '/admin/customers/:id/loyalty',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: adminLoyaltyAdjustBodySchema,
+      responses: {
+        200: adminLoyaltySchema,
+        /** The body failed validation: a missing reason, a zero amount. */
+        400: z.unknown(),
+        401: adminLoyaltyErrorSchema,
+        403: adminLoyaltyErrorSchema,
+        404: adminLoyaltyErrorSchema,
+        409: adminLoyaltyErrorSchema,
+      },
+      summary:
+        'Owner, or a manager the owner allowed (403 otherwise): grant (positive) or take back (negative) points by hand, with a reason; audited, never below zero',
     },
   },
   shownCount: {

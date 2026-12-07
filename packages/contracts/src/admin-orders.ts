@@ -384,6 +384,8 @@ export const adminOrderSchema = z.object({
     paid: som.nullable(),
     paidOn: tashkentDaySchema.nullable(),
     refunded: som,
+    /** Spent cashback of a returned order, kept out of what goes back (TZ 2.4). */
+    heldBack: som,
     refundable: som,
     owed: som,
   }),
@@ -418,7 +420,7 @@ export const adminOrderSchema = z.object({
         .discriminatedUnion('type', [
           z.object({ type: z.literal('promo_code'), code: z.string() }),
           z.object({
-            type: z.enum(['birthday_coupon', 'upgrade_right']),
+            type: z.enum(['birthday_coupon', 'upgrade_right', 'certificate']),
             lost: z.enum(['expired', 'closed']).nullable(),
             lastDay: tashkentDaySchema,
           }),

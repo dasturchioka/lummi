@@ -5,6 +5,7 @@ import {
   type CartDto,
   type CartLineDto,
   type CartSuggestionDto,
+  type Quote,
   type RepeatResultDto,
   type RepeatShortReason,
 } from '@lummi/contracts';
@@ -97,7 +98,10 @@ export class CartService {
       promoGift,
     } = await loadCartQuote(tx, now, customerId);
     const choice = cartState?.discountChoice ?? null;
-    if (choice && (q.staleChoice || declinesNothing(choice, entitlements, promoCodeId)))
+    if (
+      choice &&
+      (q.staleChoice || declinesNothing(choice, entitlements, promoCodeId, offersPoints(q)))
+    )
       // only the choice this quote judged: a switch made meanwhile stays
       await tx
         .update(carts)
@@ -457,8 +461,13 @@ export class CartService {
       else if (choice.type === 'promo_code') {
         if (!offered.some((d) => d?.type === 'promo_code')) return 'unavailable';
         stored = null;
+      } else if (choice.type === 'points') {
+        if (!offered.some((d) => d?.type === 'points')) return 'unavailable';
+        stored = { type: 'points' };
       } else {
-        const held = offered.some((d) => d?.type === choice.type && d.id === choice.id);
+        const held = offered.some(
+          (d) => d !== null && 'id' in d && d.type === choice.type && d.id === choice.id,
+        );
         if (!held) return 'unavailable';
         stored = { type: choice.type, id: choice.id };
       }
@@ -588,8 +597,14 @@ function declinesNothing(
   choice: DiscountChoice,
   held: readonly Entitlement[],
   acceptedCodeId: number | null,
+  pointsHeld: boolean,
 ): boolean {
-  return choice.type === 'none' && held.length === 0 && acceptedCodeId === null;
+  return choice.type === 'none' && held.length === 0 && acceptedCodeId === null && !pointsHeld;
+}
+
+/** The quote has points to spend, applied or set aside: declining them is a real choice (ADR 0050). */
+function offersPoints(q: Pick<Quote, 'discount' | 'alternatives'>): boolean {
+  return q.discount?.type === 'points' || q.alternatives.some((a) => a.discount?.type === 'points');
 }
 
 /** The Sage thread's fill, whole percent: 100 once reached (or with no threshold), never 100 before. */

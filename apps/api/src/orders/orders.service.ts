@@ -65,6 +65,7 @@ import {
   holdEntitlement,
   isEntitlementDiscount,
 } from '../entitlements/entitlements';
+import { InsufficientPointsError, spend as spendPoints } from '../loyalty/ledger';
 import type { Edges } from '../edges';
 import type { Env } from '../env';
 import { cancellationOf } from '../order-status/history';
@@ -102,7 +103,8 @@ export function sameDiscount(a: Discount | null, b: Discount | null): boolean {
       a.code === b.code &&
       samePromoGift(a.promoGift ?? null, b.promoGift ?? null)
     );
-  return 'id' in b && a.id === b.id;
+  if (a.type === 'points') return b.type === 'points';
+  return 'id' in b && 'id' in a && a.id === b.id;
 }
 
 /** The Promo gift the code names changed between checkout's read and its lock (ADR 0039): run it again. */
@@ -234,11 +236,15 @@ export class OrdersService {
       } catch (e) {
         // The entitlement the quote applied could not be held (ADR 0005): once more, where the
         // re-quote no longer has it, so the shopper gets 409 with the new total.
-        if (!(e instanceof EntitlementLostError)) throw e;
+        if (!(e instanceof EntitlementLostError || e instanceof InsufficientPointsError)) throw e;
         return await attempt();
       }
     } catch (e) {
-      if (e instanceof TryAgainError || e instanceof EntitlementLostError)
+      if (
+        e instanceof TryAgainError ||
+        e instanceof EntitlementLostError ||
+        e instanceof InsufficientPointsError
+      )
         return { kind: 'try_again' };
       throw e;
     }
@@ -441,6 +447,15 @@ export class OrdersService {
         }))
       )
         throw new EntitlementLostError(heldEntitlement);
+      // the points the quote applied leave their lots in the same transaction (ADR 0049)
+      if (quote.discount?.type === 'points')
+        await spendPoints(tx, {
+          customerId: c.id,
+          orderId: order.id,
+          amount: quote.discount.amount,
+          itemsTotal: quote.itemsSubtotal,
+          now,
+        });
       if (heldPromoCodeId !== null)
         await recordPromoUse(tx, {
           promoCodeId: heldPromoCodeId,

@@ -2,6 +2,7 @@ import { promoGiftOf, type Discount } from '@lummi/contracts';
 import { Fragment, type ReactNode } from 'react';
 import { usePrefs } from '../lib/prefs';
 import { Figure } from './Figure';
+import { TagIcon } from './icons';
 
 type T = ReturnType<typeof usePrefs>['t'];
 
@@ -32,6 +33,8 @@ function source(d: Discount, t: T): ReactNode {
     );
   }
   if (d.type === 'birthday_coupon') return t.cart.sourceBirthday;
+  if (d.type === 'certificate') return t.cart.sourceCertificate;
+  if (d.type === 'points') return t.cart.sourcePoints;
   return d.source === 'set' ? t.cart.sourceSet : t.cart.sourceSingle;
 }
 
@@ -60,7 +63,10 @@ export function DiscountRow({
       className={`grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 ${was ? 'text-totals-ink/60' : 'text-totals-accent'}`}
       data-testid={testId}
     >
-      <dt className="min-w-0">{gift ? t.cart.promoGift : t.cart.discount}</dt>
+      <dt className="flex min-w-0 items-center gap-1.5">
+        {gift || was ? null : <TagIcon size={16} className="shrink-0" />}
+        {gift ? t.cart.promoGift : t.cart.discount}
+      </dt>
       <dd className="type-price">
         {was ? (
           <s className="font-medium decoration-totals-ink/60">

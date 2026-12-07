@@ -74,6 +74,15 @@ export class StaffController {
     });
   }
 
+  @TsRestHandler(adminContract.staff.setPointsAccess)
+  setPointsAccess(@CurrentStaff() actor: StaffRow) {
+    return tsRestHandler(adminContract.staff.setPointsAccess, async ({ params, body }) => {
+      const res = await this.staff.setPointsAccess(actor, params.id, body.allowed);
+      if (res.ok) return { status: 200 as const, body: toStaffDto(res.staff) };
+      return failure(res.reason);
+    });
+  }
+
   @TsRestHandler(adminContract.staff.remove)
   remove(@CurrentStaff() actor: StaffRow) {
     return tsRestHandler(adminContract.staff.remove, async ({ params }) => {

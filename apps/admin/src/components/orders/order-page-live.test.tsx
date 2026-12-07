@@ -55,7 +55,7 @@ const page = (s: string) =>
     payment: 'confirmed',
     returned: null,
     returnPreview: null,
-    money: { paid: null, refunded: 0, owed: 0, refundable: 0 },
+    money: { paid: null, refunded: 0, heldBack: 0, owed: 0, refundable: 0 },
   }) as unknown as ComponentProps<typeof OrderPage>['initial'];
 
 const view = () => <OrderPage initial={page('payment_confirmed')} t={t} language="ru" />;

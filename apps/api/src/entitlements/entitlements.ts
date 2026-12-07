@@ -87,7 +87,7 @@ const SOURCES: readonly EntitlementSource[] = [birthdayCouponSource, upgradeRigh
 export type EntitlementDiscount = Extract<Discount, { type: Entitlement['type'] }>;
 
 export function isEntitlementDiscount(d: Discount | null): d is EntitlementDiscount {
-  return d !== null && d.type !== 'promo_code';
+  return d !== null && d.type !== 'promo_code' && d.type !== 'points';
 }
 
 /** The entitlement a quote's discount came from (the same type and id); null for a code or none. */
@@ -156,8 +156,9 @@ export function entitlementWaitingBehindCode(
   if (q.discount?.type !== 'promo_code') return null;
   for (const { discount, cheaperBy } of q.alternatives) {
     const e = entitlementOf(entitlements, discount);
-    if (!e) continue;
-    const terms = { ...termsOf(e), cheaperBy };
+    // a certificate is a fixed amount: the «waiting behind a code» hint speaks of percents only
+    if (!e || e.type === 'certificate') continue;
+    const terms = { percent: e.percent, lastDay: termsOf(e).lastDay, cheaperBy };
     return e.type === 'upgrade_right'
       ? { type: e.type, id: e.id, source: e.source, ...terms }
       : { type: e.type, id: e.id, ...terms };
@@ -175,6 +176,8 @@ export async function lapsedDiscountOf(
   choice: DiscountChoice,
 ): Promise<CartDto['lapsedDiscount']> {
   if (choice.type === 'birthday_coupon') return { type: 'birthday_coupon' };
+  if (choice.type === 'certificate') return { type: 'certificate' };
+  if (choice.type === 'points') return { type: 'points' };
   if (choice.type !== 'upgrade_right') return null;
   const source = await readUpgradeRightSource(tx, customerId, choice.id);
   return source ? { type: 'upgrade_right', source } : null;
@@ -182,7 +185,10 @@ export async function lapsedDiscountOf(
 
 /** An entitlement's percent and last day (Tashkent), as «Мои скидки» and the cart name it. */
 function termsOf(e: Entitlement): NonNullable<DiscountOptionDto['terms']> {
-  return { percent: e.percent, lastDay: formatLocalDate(lastDayOf(e.expiresAt)) };
+  return {
+    percent: e.type === 'certificate' ? null : e.percent,
+    lastDay: formatLocalDate(lastDayOf(e.expiresAt)),
+  };
 }
 
 /**
@@ -206,9 +212,11 @@ export function discountOptionsOf(
     const e = entitlementOf(entitlements, discount);
     return { discount, deliveryFee, total, applied, terms: e ? termsOf(e) : null, e };
   });
+  // points are a choice too (the shopper may keep them for later, ADR 0050), though they are no Entitlement
   const choosing =
     rows.length > 1 &&
-    (rows.some((r) => r.e !== null) || rows.find((r) => r.applied)!.discount === null);
+    (rows.some((r) => r.e !== null || r.discount?.type === 'points') ||
+      rows.find((r) => r.applied)!.discount === null);
   if (!choosing) return [];
   const last = Number.MAX_SAFE_INTEGER;
   const key = (r: (typeof rows)[number]) => ({

@@ -2,6 +2,8 @@ import type { DbOrTx, OrderLineRow, OrderRow, UpgradeRightRow } from '@lummi/db'
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
 import { releaseEntitlements } from '../entitlements/entitlements';
+import { grantCashback, revokeCashback } from '../loyalty/cashback';
+import { refundSpend } from '../loyalty/ledger';
 import { voidPromoUse } from '../promo/promo-codes';
 import { EDGES } from '../tokens';
 import { closeUpgradeRightsOpenedBy, openUpgradeRights } from '../upgrade-rights/upgrade-rights';
@@ -27,6 +29,15 @@ export class DiscountSourceHooks {
     const now = this.edges.clock.now();
     await voidPromoUse(tx, order.id, now);
     await releaseEntitlements(tx, order.id, now);
+    // the points it spent go back to their lots while those are in date (ADR 0049)
+    await refundSpend(tx, order.id, now);
+    // and the cashback it earned is taken away (ADR 0049, TZ 2.4)
+    await revokeCashback(tx, order.id, now);
+  }
+
+  /** «Доставлен»: the order earns its cashback, which waits for the return window (ADR 0049). */
+  async earn(tx: DbOrTx, order: OrderRow): Promise<void> {
+    await grantCashback(tx, order, this.edges.clock.now());
   }
 
   /** «Доставлен»: the order's sets (and single 10 ml bottles, once switched on) open their upgrade rights. */

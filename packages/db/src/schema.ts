@@ -100,6 +100,9 @@ export const customers = pgTable(
      */
     birthDate: date('birth_date', { mode: 'string' }),
     birthDateSetAt: timestamp('birth_date_set_at', { withTimezone: true }),
+    /** LUMMI Club tier index (ADR 0049): 0 = the first tier; written by the daily tier job, never typed. */
+    loyaltyTier: smallint('loyalty_tier').notNull().default(0),
+    loyaltyTierSince: timestamp('loyalty_tier_since', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -177,6 +180,8 @@ export const staff = pgTable(
     photoKey: text('photo_key'),
     role: staffRoleEnum('role').notNull(),
     active: boolean('active').notNull().default(true),
+    /** The owner lets this manager grant or take back Club points by hand; owners always may. */
+    canAdjustPoints: boolean('can_adjust_points').notNull().default(false),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -796,8 +801,9 @@ export type ActorType = (typeof actorTypeEnum.enumValues)[number];
  * module's `DiscountChoice` has this same shape.
  */
 export type StoredDiscountChoice =
-  | { type: 'upgrade_right' | 'birthday_coupon'; id: number }
+  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
   | { type: 'promo_code' }
+  | { type: 'points' }
   | { type: 'none' };
 
 export const carts = pgTable('carts', {
@@ -2307,3 +2313,105 @@ export const stockMoves = pgTable(
   ],
 );
 export type StockMoveRow = typeof stockMoves.$inferSelect;
+
+export const LOYALTY_LOT_KINDS = ['cashback', 'review', 'welcome', 'referral', 'manual'] as const;
+export type LoyaltyLotKind = (typeof LOYALTY_LOT_KINDS)[number];
+export const loyaltyLotKindEnum = pgEnum('loyalty_lot_kind', LOYALTY_LOT_KINDS);
+
+export const LOYALTY_ENTRY_KINDS = [
+  'accrual',
+  'spend',
+  'refund_spend',
+  'expire',
+  'clawback',
+  'manual',
+] as const;
+export type LoyaltyEntryKind = (typeof LOYALTY_ENTRY_KINDS)[number];
+export const loyaltyEntryKindEnum = pgEnum('loyalty_entry_kind', LOYALTY_ENTRY_KINDS);
+
+/**
+ * LUMMI Club points, one row per grant (ADR 0049), in whole so'm. `remaining` only goes down (a spend,
+ * an expiry, a claw-back) under a row lock, and goes back up only by a refund of a spend still in
+ * date. The lot counts for spending once `accrued_at` is set (a sweep sets it when `available_at`
+ * passes); `voided_at` takes a grant that never became real (its order was cancelled first) out.
+ */
+export const loyaltyLots = pgTable(
+  'loyalty_lots',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    kind: loyaltyLotKindEnum('kind').notNull(),
+    amount: integer('amount').notNull(),
+    remaining: integer('remaining').notNull(),
+    availableAt: timestamp('available_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** Welcome points only count on an order whose items reach this (TZ 2.2); null = no minimum. */
+    minOrderTotal: integer('min_order_total'),
+    /** The order a cashback or referral grant came from; one grant per order and kind. */
+    orderId: bigint('order_id', { mode: 'number' }).references(() => orders.id),
+    accruedAt: timestamp('accrued_at', { withTimezone: true }),
+    voidedAt: timestamp('voided_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('loyalty_lots_amount_check', sql`${t.amount} > 0`),
+    check(
+      'loyalty_lots_remaining_check',
+      sql`${t.remaining} >= 0 and ${t.remaining} <= ${t.amount}`,
+    ),
+    check(
+      'loyalty_lots_min_order_check',
+      sql`${t.minOrderTotal} is null or ${t.minOrderTotal} >= 0`,
+    ),
+    check('loyalty_lots_term_check', sql`${t.expiresAt} > ${t.availableAt}`),
+    uniqueIndex('loyalty_lots_order_kind_idx')
+      .on(t.orderId, t.kind)
+      .where(sql`${t.orderId} is not null`),
+    // spending reads a customer's open lots first-expiring-first
+    index('loyalty_lots_spend_idx')
+      .on(t.customerId, t.expiresAt, t.id)
+      .where(sql`${t.remaining} > 0 and ${t.voidedAt} is null`),
+    // the accrual and expiry sweeps
+    index('loyalty_lots_due_idx')
+      .on(t.availableAt)
+      .where(sql`${t.accruedAt} is null and ${t.voidedAt} is null`),
+  ],
+);
+
+/**
+ * The points ledger (ADR 0049): one signed row per change, never updated or deleted. A customer's
+ * balance is the sum of their entries; every entry names its lot, and the order or staff member
+ * behind it.
+ */
+export const loyaltyEntries = pgTable(
+  'loyalty_entries',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    lotId: bigint('lot_id', { mode: 'number' })
+      .notNull()
+      .references(() => loyaltyLots.id),
+    kind: loyaltyEntryKindEnum('kind').notNull(),
+    /** Signed whole so'm: positive adds to the balance, negative takes from it. */
+    amount: integer('amount').notNull(),
+    orderId: bigint('order_id', { mode: 'number' }).references(() => orders.id),
+    actorType: actorTypeEnum('actor_type').notNull(),
+    actorId: bigint('actor_id', { mode: 'number' }),
+    reason: text('reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('loyalty_entries_amount_check', sql`${t.amount} <> 0`),
+    index('loyalty_entries_customer_idx').on(t.customerId, t.id),
+    index('loyalty_entries_lot_idx').on(t.lotId),
+    index('loyalty_entries_order_idx')
+      .on(t.orderId, t.kind)
+      .where(sql`${t.orderId} is not null`),
+  ],
+);
+export type LoyaltyLotRow = typeof loyaltyLots.$inferSelect;
+export type LoyaltyEntryRow = typeof loyaltyEntries.$inferSelect;

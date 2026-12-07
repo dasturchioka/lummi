@@ -125,7 +125,14 @@ const data = (over: Partial<CardData> = {}): CardData => ({
   },
   events: [],
   panel: { kind: 'steps' },
-  money: { paid: 94_000, paidOn: '2026-11-09', refunded: 0, refundable: 94_000, owed: 0 },
+  money: {
+    paid: 94_000,
+    paidOn: '2026-11-09',
+    refunded: 0,
+    heldBack: 0,
+    refundable: 94_000,
+    owed: 0,
+  },
   ...over,
 });
 
@@ -325,6 +332,7 @@ describe('the money a paid order owes back (Refunds, #40)', () => {
     paid: 94_000,
     paidOn: '2026-11-09',
     refunded,
+    heldBack: 0,
     refundable: 94_000 - refunded,
     owed: 0,
   });

@@ -7,9 +7,10 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { id } = await params;
   if (!/^\d{1,15}$/.test(id)) notFound();
   const api = await serverApi();
-  const [res, me] = await Promise.all([
+  const [res, me, loyalty] = await Promise.all([
     api.customers.get({ params: { id: Number(id) } }),
     api.me(),
+    api.customers.loyalty({ params: { id: Number(id) } }),
   ]);
   if (res.status === 401) redirect('/login');
   if (res.status === 404) notFound();
@@ -17,5 +18,13 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { language, t } = await getAdminMessages();
   // only the owner corrects a date of birth (TZ §3.8 «только админ», #30)
   const isOwner = me.status === 200 && me.body.role === 'owner';
-  return <CustomerView t={t} language={language} customer={res.body} isOwner={isOwner} />;
+  return (
+    <CustomerView
+      t={t}
+      language={language}
+      customer={res.body}
+      loyalty={loyalty.status === 200 ? loyalty.body : null}
+      isOwner={isOwner}
+    />
+  );
 }
