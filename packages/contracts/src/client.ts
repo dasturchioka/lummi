@@ -37,6 +37,9 @@ export const clientRoutes = {
     savedPoints: route('GET', '/me/points', [200, 401]),
     removeSavedPoint: route('DELETE', '/me/points/:id', [200, 401, 404]),
     club: route('GET', '/me/club', [200, 401]),
+    marketing: route('GET', '/me/marketing', [200, 401]),
+    setMarketing: route('PUT', '/me/marketing', [200, 401]),
+    referral: route('GET', '/me/referral', [200, 401]),
     discounts: route('GET', '/me/discounts', [200, 401]),
     setBirthDate: route('PUT', '/me/birth-date', [200, 401, 403, 409, 422]),
   },
@@ -51,6 +54,7 @@ export const clientRoutes = {
     addDiscovery: route('POST', '/cart/sets/discovery', [200, 401, 404, 409]),
     addBuilder: route('POST', '/cart/sets/builder', [200, 401, 404, 409, 422]),
     setQuantity: route('PATCH', '/cart/lines/:lineId', [200, 401, 404]),
+    stepUp: route('PUT', '/cart/lines/:lineId/step-up', [200, 401, 404, 409]),
     removeLine: route('DELETE', '/cart/lines/:lineId', [200, 401]),
     applyPromoCode: route('PUT', '/cart/promo-code', [200, 401, 429]),
     removePromoCode: route('DELETE', '/cart/promo-code', [200, 401]),
@@ -78,6 +82,9 @@ export const clientRoutes = {
   },
   campaigns: {
     open: route('POST', '/campaigns/open', [200, 401, 404, 429]),
+  },
+  referrals: {
+    open: route('POST', '/referrals/open', [200, 401]),
   },
   checkout: {
     get: route('GET', '/checkout', [200, 401, 404]),

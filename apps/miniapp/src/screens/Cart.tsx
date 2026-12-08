@@ -1,6 +1,7 @@
 import type {
   CartDto,
   CartLineDto,
+  CartStepUpOfferDto,
   CartSuggestionDto,
   Discount,
   DiscountChoiceDto,
@@ -16,6 +17,7 @@ import {
   useApplyPromoCode,
   useCart,
   useRemoveLine,
+  useStepUpLine,
   useRemovePromoCode,
   useSetQuantity,
 } from '../cart/queries';
@@ -30,7 +32,16 @@ import { OrderLine } from '../orders/OrderLine';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Figure } from '../ui/Figure';
-import { BagIcon, CheckIcon, MinusIcon, PlusIcon, Spinner, TagIcon, TrashIcon } from '../ui/icons';
+import {
+  BagIcon,
+  CheckIcon,
+  ChevronIcon,
+  MinusIcon,
+  PlusIcon,
+  Spinner,
+  TagIcon,
+  TrashIcon,
+} from '../ui/icons';
 import { DiscountRow } from '../ui/DiscountRow';
 import { Money } from '../ui/Money';
 import { Screen } from '../ui/Screen';
@@ -42,12 +53,13 @@ import { Thumb } from '../ui/Thumb';
 import { EmptyState, ErrorState } from '../ui/States';
 import { choiceKey, choiceOf, DiscountChoice, lapsedOf } from './cart/DiscountChoice';
 import { PromoField, type PromoNotice } from './cart/PromoField';
+import { FriendGiftLine } from '../referral/FriendGiftLine';
 
 /** What is in flight, so only the control that was tapped shows it. */
 export interface CartPending {
   /** The line whose quantity is being set, or which is being removed. */
   line?: number;
-  kind?: 'qty' | 'remove';
+  kind?: 'qty' | 'remove' | 'stepUp';
   /** The suggestion being added. */
   slug?: string;
   /** The promo code being applied or removed. */
@@ -167,6 +179,16 @@ function Nudge({
                           {formatMoney(s.price, language)}
                         </span>
                       </p>
+                      {s.savesDelivery > 0 ? (
+                        <p
+                          className="type-small mt-0.5 text-sage-ink"
+                          data-testid="suggestion-free"
+                        >
+                          {fill(t.cart.suggestFree, {
+                            amount: formatMoney(s.savesDelivery, language),
+                          })}
+                        </p>
+                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -188,6 +210,50 @@ function Nudge({
         </div>
       </div>
     </Card>
+  );
+}
+
+/**
+ * «Возьмите объём больше» (TZ §2.9) under a bottle line: the next larger volume, how many so'm more
+ * the line then costs and, when it alone lifts the cart to the threshold, that delivery turns free.
+ * Every number is the server's (`stepUpOffers`); a tap swaps the line. A quiet outlined control
+ * like the card's step-up row, the so'm in Sage Ink.
+ */
+function StepUpOffer({
+  offer,
+  busy,
+  pending,
+  onTake,
+}: {
+  offer: CartStepUpOfferDto;
+  busy: boolean;
+  pending: boolean;
+  onTake: () => void;
+}) {
+  const { t, language } = usePrefs();
+  const ml = String(offer.toMl);
+  const amount = formatMoney(offer.extra, language);
+  const template = offer.freeDelivery ? t.cart.stepUpFree : t.cart.stepUp;
+  const [before = '', after = ''] = fill(template, { ml, amount: '\u0000' }).split('\u0000');
+  return (
+    <button
+      type="button"
+      data-testid="cart-step-up"
+      aria-label={`${fill(template, { ml, amount })}: ${fill(t.cart.stepUpAction, { ml })}`}
+      aria-disabled={busy || undefined}
+      aria-busy={pending || undefined}
+      onClick={() => {
+        if (!busy) onTake();
+      }}
+      className={`type-small inset-line mx-3 mb-3 flex min-h-11 w-[calc(100%-1.5rem)] items-center justify-between gap-3 rounded-btn px-3.5 py-2 text-left text-muted transition-colors duration-150 ${EASE_OUT} hover:bg-field active:bg-field active:duration-0`}
+    >
+      <span className="text-pretty">
+        {before}
+        <span className="font-semibold whitespace-nowrap text-sage-ink">{amount}</span>
+        {after}
+      </span>
+      {pending ? <Spinner size={16} /> : <ChevronIcon size={16} className="shrink-0 text-ink" />}
+    </button>
   );
 }
 
@@ -304,7 +370,7 @@ function Line({
   /** The upgrade right the quote applied to one bottle of this line (#38). */
   deal?: UpgradeRightDiscount;
   busy: boolean;
-  pending?: 'qty' | 'remove';
+  pending?: 'qty' | 'remove' | 'stepUp';
   onQty: (qty: number) => void;
   onRemove: () => void;
 }) {
@@ -624,12 +690,14 @@ export function CartView({
   onAdd = () => undefined,
   onQty = () => undefined,
   onRemove = () => undefined,
+  onStepUp = () => undefined,
   onCheckout = () => undefined,
   promoNotice = null,
   onApplyPromo = () => undefined,
   onRemovePromo = () => undefined,
   onChoose = () => undefined,
   lapsed = data.quote.staleChoice ? { what: data.lapsedDiscount } : null,
+  note = null,
 }: {
   cart: CartDto;
   busy?: boolean;
@@ -637,6 +705,7 @@ export function CartView({
   onAdd?: (s: CartSuggestionDto) => void;
   onQty?: (lineId: number, qty: number) => void;
   onRemove?: (lineId: number) => void;
+  onStepUp?: (lineId: number) => void;
   onCheckout?: () => void;
   promoNotice?: PromoNotice;
   onApplyPromo?: (code: string) => void;
@@ -647,6 +716,8 @@ export function CartView({
    * refused (#39).
    */
   lapsed?: Lapsed | null;
+  /** A quiet line under the discount switch (the friend's gift, ADR 0053). */
+  note?: ReactNode;
 }) {
   const rows = useRows(data);
   const s = useSetsText();
@@ -678,6 +749,17 @@ export function CartView({
                 onQty={(qty) => onQty(line.id, qty)}
                 onRemove={() => onRemove(line.id)}
               />
+              {data.stepUpOffers
+                .filter((o) => o.lineId === line.id)
+                .map((o) => (
+                  <StepUpOffer
+                    key={o.lineId}
+                    offer={o}
+                    busy={busy}
+                    pending={pending.line === line.id && pending.kind === 'stepUp'}
+                    onTake={() => onStepUp(line.id)}
+                  />
+                ))}
             </li>
           ),
         )}
@@ -702,6 +784,7 @@ export function CartView({
         pending={pending.choice}
         onChoose={onChoose}
       />
+      {note}
     </Screen>
   );
 }
@@ -716,6 +799,7 @@ export function Cart() {
   const add = useAddToCart();
   const setQty = useSetQuantity();
   const remove = useRemoveLine();
+  const stepUp = useStepUpLine();
   const applyPromo = useApplyPromoCode();
   const removePromo = useRemovePromoCode();
   const choose = useChooseDiscount();
@@ -757,15 +841,17 @@ export function Cart() {
     ? { line: setQty.variables?.lineId, kind: 'qty' }
     : remove.isPending
       ? { line: remove.variables, kind: 'remove' }
-      : add.isPending
-        ? { slug: add.variables?.slug }
-        : applyPromo.isPending
-          ? { promo: 'apply' }
-          : removePromo.isPending
-            ? { promo: 'remove' }
-            : choose.isPending && choose.variables
-              ? { choice: choiceKey(choose.variables) }
-              : {};
+      : stepUp.isPending
+        ? { line: stepUp.variables, kind: 'stepUp' }
+        : add.isPending
+          ? { slug: add.variables?.slug }
+          : applyPromo.isPending
+            ? { promo: 'apply' }
+            : removePromo.isPending
+              ? { promo: 'remove' }
+              : choose.isPending && choose.variables
+                ? { choice: choiceKey(choose.variables) }
+                : {};
   const sent = applyPromo.variables ?? '';
   const promoNotice: PromoNotice = applyPromo.isError
     ? { kind: 'failed', code: sent }
@@ -781,6 +867,7 @@ export function Cart() {
       onAdd={(s) => add.mutate({ slug: s.slug, ml: s.ml })}
       onQty={(lineId, qty) => setQty.mutate({ lineId, qty })}
       onRemove={(lineId) => remove.mutate(lineId)}
+      onStepUp={(lineId) => stepUp.mutate(lineId)}
       onCheckout={() => void router.navigate({ to: '/checkout' })}
       promoNotice={promoNotice}
       onApplyPromo={(code) => {
@@ -789,6 +876,7 @@ export function Cart() {
       }}
       onRemovePromo={() => removePromo.mutate()}
       lapsed={lapsed}
+      note={<FriendGiftLine className="mt-2 px-1" />}
       onChoose={(choice) => {
         clearLapsed();
         const tapped = data.discountOptions.find(

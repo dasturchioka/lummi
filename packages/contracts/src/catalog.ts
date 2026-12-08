@@ -111,6 +111,14 @@ export const fragranceCardSchema = z.object({
    * upgrade right prices (`upgradeRightPrices`). Empty while switched off.
    */
   stepUps: z.array(stepUpSchema),
+  /**
+   * «Вы получите N баллов» (TZ §2.9): the points one bottle of each volume earns at the customer's
+   * tier percent, so'm rounded down, from the server. Null while the Club is off.
+   */
+  clubPoints: z
+    .array(z.object({ ml: volumeCardSchema.shape.ml, points: z.number().int().nonnegative() }))
+    .nullable()
+    .default(null),
   /** Setting `catalog.showAvailableCount`: the status line under the tiles shows the shown count («В наличии: 7 шт.», #83). */
   showAvailableCount: z.boolean(),
 });

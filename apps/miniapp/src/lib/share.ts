@@ -18,6 +18,45 @@ export const shareFragrance = (slug: string, text: string): Promise<void> =>
 
 export const shareDiscovery = (text: string): Promise<void> => shareLink(discoveryLink(), text);
 
+/**
+ * The referral's share (ADR 0053): with the branded picture where the platform shares files (the
+ * link rides in the message text), else Telegram's share sheet with the link, else the clipboard.
+ * Says what happened so the screen can tell «Ссылка скопирована».
+ */
+export async function shareReferral(
+  url: string,
+  text: string,
+  image?: File | null,
+): Promise<'shared' | 'copied' | 'failed'> {
+  try {
+    if (image && navigator.canShare?.({ files: [image] })) {
+      await navigator.share({ files: [image], text: `${text} ${url}` });
+      return 'shared';
+    }
+  } catch (e) {
+    // the customer dismissed the sheet: nothing more to do; any other failure falls through
+    if (e instanceof DOMException && e.name === 'AbortError') return 'shared';
+  }
+  try {
+    if (shareURL.isAvailable()) {
+      shareURL(url, text);
+      return 'shared';
+    }
+  } catch {
+    /* fall through */
+  }
+  try {
+    if (navigator.share) {
+      await navigator.share({ url, text });
+      return 'shared';
+    }
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return 'shared';
+  }
+  const { copyText } = await import('./clipboard');
+  return (await copyText(url)) ? 'copied' : 'failed';
+}
+
 async function shareLink(url: string, text: string): Promise<void> {
   try {
     if (shareURL.isAvailable()) return void shareURL(url, text);

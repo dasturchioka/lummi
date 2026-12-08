@@ -82,6 +82,7 @@ const demo: FragranceCard = {
   upgradeRightPrices: [],
   fullSizeMl: [30, 50],
   // as the server's `stepUps` gives them for these prices (#57)
+  clubPoints: null,
   stepUps: [
     { fromMl: 10, toMl: 30, saving: 58_000 },
     { fromMl: 30, toMl: 50, saving: 29_000 },
@@ -176,6 +177,7 @@ const worst: FragranceCard = {
   upgradeRightPrices: [],
   fullSizeMl: [30, 50],
   // 30 -> 50 ml costs more per ml than 30 ml itself: no step-up
+  clubPoints: null,
   stepUps: [],
   showAvailableCount: true,
 };
@@ -187,6 +189,7 @@ const one: FragranceCard = {
   isHit: false,
   notes: { top: [], heart: [], base: demo.notes.base },
   volumes: demo.volumes.filter((v) => v.ml === 50),
+  clubPoints: null,
   stepUps: [],
   showAvailableCount: true,
 };
@@ -200,6 +203,7 @@ const empty: FragranceCard = {
   keyNotes: { ru: [], uz: [] },
   notes: { top: [], heart: [], base: [] },
   volumes: [],
+  clubPoints: null,
   stepUps: [],
   showAvailableCount: true,
 };

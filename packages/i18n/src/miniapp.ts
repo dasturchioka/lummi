@@ -181,6 +181,7 @@ export const miniappMessages = defineMessages(
       // {amount} is drawn in Sage Ink; no-break spaces keep «30 мл» and the amount whole
       stepUpSave: 'С\u00a0{ml}\u00a0мл экономия {amount}',
       stepUpChoose: '{offer}: выбрать {ml} мл',
+      clubPoints: 'Вы получите {amount} баллов',
       notes: { top: 'Верх', heart: 'Сердце', base: 'База' },
       uzum: 'Купить на Uzum',
       toCart: 'В корзину',
@@ -203,6 +204,12 @@ export const miniappMessages = defineMessages(
       /** Beside the free-delivery bar's amount when the server counted it after the discount. */
       afterDiscount: 'с учётом скидки',
       suggest: 'Подойдёт любой аромат 10 мл',
+      suggestFree: 'Доставка станет бесплатной (−{amount})',
+      stepUp: 'Возьмите объём больше: {ml} мл всего на {amount} дороже',
+      stepUpFree:
+        'Возьмите объём больше: {ml} мл всего на {amount} дороже, доставка станет бесплатной',
+      stepUpAction: 'Заменить на {ml} мл',
+      stepUpFailed: 'Не удалось заменить. Попробуйте ещё раз.',
       addSuggestion: 'Добавить в корзину: {name}',
       addFailed: 'Не удалось добавить. Попробуйте ещё раз.',
       soldOut: 'Нет в наличии',
@@ -219,6 +226,7 @@ export const miniappMessages = defineMessages(
       sourceSingle: 'За полный объём',
       sourceBirthday: 'Купон ко дню рождения',
       sourceCertificate: 'Сертификат',
+      sourceFriendGift: 'Подарок от друга',
       sourcePoints: 'Баллы LUMMI Club',
       sourcePromo: 'Промокод {code}',
       /** A gift code's free item (ADR 0039): its line at 0, and the totals row. */
@@ -513,6 +521,7 @@ export const miniappMessages = defineMessages(
       // {amount} is drawn in Sage Ink; no-break spaces keep «30 ml» and the amount whole
       stepUpSave: '{ml}\u00a0ml olsangiz, {amount} tejaysiz',
       stepUpChoose: '{offer}: {ml} ml ni tanlash',
+      clubPoints: 'Siz {amount} ball olasiz',
       notes: { top: 'Yuqori', heart: 'Yurak', base: 'Baza' },
       uzum: 'Uzum’da sotib olish',
       toCart: 'Savatga',
@@ -534,6 +543,12 @@ export const miniappMessages = defineMessages(
       youSave: 'Siz {amount} tejayapsiz',
       afterDiscount: 'chegirma bilan',
       suggest: 'Istalgan 10 ml ifor mos keladi',
+      suggestFree: 'Yetkazish bepul boʻladi (−{amount})',
+      stepUp: 'Kattaroq hajmni oling: {ml} ml atigi {amount} qimmatroq',
+      stepUpFree:
+        'Kattaroq hajmni oling: {ml} ml atigi {amount} qimmatroq, yetkazish bepul boʻladi',
+      stepUpAction: '{ml} ml ga almashtirish',
+      stepUpFailed: 'Almashtirib boʻlmadi. Qaytadan urinib koʻring.',
       addSuggestion: 'Savatga qoʻshish: {name}',
       addFailed: 'Qoʻshib boʻlmadi. Qaytadan urinib koʻring.',
       soldOut: 'Sotuvda yoʻq',
@@ -550,6 +565,7 @@ export const miniappMessages = defineMessages(
       sourceSingle: 'Toʻliq hajm uchun',
       sourceBirthday: 'Tugʻilgan kun kuponi',
       sourceCertificate: 'Sertifikat',
+      sourceFriendGift: 'Doʻstdan sovgʻa',
       sourcePoints: 'LUMMI Club ballari',
       sourcePromo: 'Promokod {code}',
       promoGift: 'Promokod sovgʻasi',

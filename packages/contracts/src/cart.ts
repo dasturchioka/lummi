@@ -100,6 +100,8 @@ export const cartSuggestionSchema = z.object({
   photo: z.string().nullable(),
   /** The price to pay now (the markdown while it is active). */
   price: z.number().int().nonnegative(),
+  /** The delivery fee the cart stops paying once this bottle is in (TZ §2.9: «доставка станет бесплатной (−25 000)»). */
+  savesDelivery: z.number().int().nonnegative(),
 });
 export type CartSuggestionDto = z.infer<typeof cartSuggestionSchema>;
 
@@ -126,8 +128,26 @@ export const discountOptionSchema = z.object({
 });
 export type DiscountOptionDto = z.infer<typeof discountOptionSchema>;
 
+/**
+ * «Возьмите объём больше» (TZ §2.9): a bottle line that could be the next larger volume of the same
+ * fragrance, with how many so'm more the line then costs and whether that alone makes delivery free.
+ * The server counts both (ADR 0001); the line is swapped by `cart.stepUp`.
+ */
+export const cartStepUpOfferSchema = z.object({
+  lineId: z.number().int().positive(),
+  slug: z.string(),
+  name: z.string(),
+  fromMl: z.union([z.literal(10), z.literal(30), z.literal(50)]),
+  toMl: z.union([z.literal(10), z.literal(30), z.literal(50)]),
+  extra: z.number().int().positive(),
+  freeDelivery: z.boolean(),
+});
+export type CartStepUpOfferDto = z.infer<typeof cartStepUpOfferSchema>;
+
 export const cartSchema = z.object({
   lines: z.array(cartLineSchema),
+  /** Larger-volume offers for the bottle lines (setting `catalog.stepUp.enabled`); empty when off. */
+  stepUpOffers: z.array(cartStepUpOfferSchema).default([]),
   quote: quoteSchema,
   /** The tab-bar badge: units that can be bought (sold-out lines are not counted). */
   count: z.number().int().nonnegative(),
@@ -156,6 +176,7 @@ export const cartSchema = z.object({
       z.object({ type: z.literal('birthday_coupon') }),
       z.object({ type: z.literal('upgrade_right'), source: upgradeRightSourceSchema }),
       z.object({ type: z.literal('certificate') }),
+      z.object({ type: z.literal('friend_gift') }),
       z.object({ type: z.literal('points') }),
     ])
     .nullable(),
@@ -189,6 +210,12 @@ export const cartSchema = z.object({
         lastDay: z.string(),
         cheaperBy: som,
       }),
+      z.object({
+        type: z.literal('friend_gift'),
+        id: z.number().int(),
+        lastDay: z.string(),
+        cheaperBy: som,
+      }),
     ])
     .nullable(),
 });
@@ -208,7 +235,7 @@ export const setCartLineBodySchema = z.object({ qty: z.number().int().min(1).max
  */
 export const discountChoiceSchema = z.discriminatedUnion('type', [
   z.object({
-    type: z.enum(['upgrade_right', 'birthday_coupon', 'certificate']),
+    type: z.enum(['upgrade_right', 'birthday_coupon', 'certificate', 'friend_gift']),
     id: z.number().int().positive(),
   }),
   z.object({ type: z.literal('promo_code') }),

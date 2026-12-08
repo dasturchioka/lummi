@@ -19,6 +19,12 @@ import {
   holdCertificate,
   releaseCertificate,
 } from '../club/certificates';
+import {
+  friendGiftEntitlements,
+  heldFriendGift,
+  holdFriendGift,
+  releaseFriendGift,
+} from '../club/referrals';
 import type { DiscountChoice, Entitlement } from '../pricing/quote';
 import {
   heldUpgradeRight,
@@ -41,7 +47,7 @@ import {
  *   return dialog's preview, #40), by the same condition the release writes with.
  *
  * Each source is one `EntitlementSource` in `SOURCES`: the birthday coupon (#30), the upgrade
- * right (#38) and the Club certificate (ADR 0050).
+ * right (#38), the Club certificate (ADR 0050) and a friend's gift (ADR 0053).
  */
 export interface EntitlementSource {
   type: Entitlement['type'];
@@ -95,10 +101,19 @@ const certificateSource: EntitlementSource = {
   held: heldCertificate,
 };
 
+const friendGiftSource: EntitlementSource = {
+  type: 'friend_gift',
+  active: friendGiftEntitlements,
+  hold: holdFriendGift,
+  release: releaseFriendGift,
+  held: heldFriendGift,
+};
+
 const SOURCES: readonly EntitlementSource[] = [
   birthdayCouponSource,
   upgradeRightSource,
   certificateSource,
+  friendGiftSource,
 ];
 
 /** The Discount of an entitlement (not a promo code). */
@@ -176,7 +191,8 @@ export function entitlementWaitingBehindCode(
     const e = entitlementOf(entitlements, discount);
     if (!e) continue;
     const lastDay = formatLocalDate(lastDayOf(e.expiresAt));
-    if (e.type === 'certificate') return { type: e.type, id: e.id, lastDay, cheaperBy };
+    if (e.type === 'certificate' || e.type === 'friend_gift')
+      return { type: e.type, id: e.id, lastDay, cheaperBy };
     const terms = { percent: e.percent, lastDay, cheaperBy };
     return e.type === 'upgrade_right'
       ? { type: e.type, id: e.id, source: e.source, ...terms }
@@ -196,6 +212,7 @@ export async function lapsedDiscountOf(
 ): Promise<CartDto['lapsedDiscount']> {
   if (choice.type === 'birthday_coupon') return { type: 'birthday_coupon' };
   if (choice.type === 'certificate') return { type: 'certificate' };
+  if (choice.type === 'friend_gift') return { type: 'friend_gift' };
   if (choice.type !== 'upgrade_right') return null;
   const source = await readUpgradeRightSource(tx, customerId, choice.id);
   return source ? { type: 'upgrade_right', source } : null;
@@ -204,7 +221,7 @@ export async function lapsedDiscountOf(
 /** An entitlement's percent and last day (Tashkent), as «Мои скидки» and the cart name it. */
 function termsOf(e: Entitlement): NonNullable<DiscountOptionDto['terms']> {
   return {
-    percent: e.type === 'certificate' ? null : e.percent,
+    percent: e.type === 'certificate' || e.type === 'friend_gift' ? null : e.percent,
     lastDay: formatLocalDate(lastDayOf(e.expiresAt)),
   };
 }

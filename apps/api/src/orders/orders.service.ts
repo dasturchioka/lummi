@@ -72,6 +72,7 @@ import { OutboxService } from '../outbox/outbox.service';
 import { readShopCard } from '../payment/shop-card.service';
 import { clubPercentFor } from '../club/earning';
 import { spendPoints } from '../club/points';
+import { screenFriendGift } from '../club/referrals';
 import { enteredPromoGift, lockEnteredPromoCode, recordPromoUse } from '../promo/promo-codes';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES, ENV } from '../tokens';
@@ -349,6 +350,17 @@ export class OrdersService {
 
       // 2. Re-quote under the lock: lines are capped at available (on hand - reserve).
       const now = this.edges.clock.now();
+      // a friend's gift for a recipient or point that is the inviter's own is closed before the
+      // quote, so the quote below no longer has it (ADR 0053; TZ §2.5)
+      await screenFriendGift(
+        tx,
+        c.id,
+        {
+          recipientPhone,
+          pointId: destination.kind === 'point' ? destination.point.id : null,
+        },
+        now,
+      );
       const loaded = await loadQuote(tx, now, c.id, source, {
         deliveryTariff: region.deliveryTariff,
       });

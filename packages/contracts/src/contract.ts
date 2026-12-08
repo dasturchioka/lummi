@@ -2,12 +2,27 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { myClubSchema } from './club';
 import {
+  myMarketingSchema,
+  notificationErrorSchema,
+  notificationsOverviewSchema,
+  notificationTextBodySchema,
+  setMarketingBodySchema,
+} from './notifications';
+import {
   adminAdjustPointsBodySchema,
   adminClubErrorSchema,
   adminCustomerClubSchema,
   certificateCodeBodySchema,
   certificateCodeSchema,
 } from './admin-club';
+import {
+  adminReferralsQuerySchema,
+  adminReferralsSchema,
+  myReferralSchema,
+  openReferralBodySchema,
+  openReferralResultSchema,
+  referralErrorSchema,
+} from './referral';
 import { birthDateErrorSchema, myDiscountsSchema, setBirthDateBodySchema } from './birthday';
 import {
   adminReviewsErrorSchema,
@@ -395,6 +410,28 @@ export const contract = c.router({
       responses: { 200: myClubSchema, 401: birthDateErrorSchema },
       summary: 'Profile «LUMMI Club»: tier, points, certificate and the last moves',
     },
+    marketing: {
+      method: 'GET',
+      path: '/me/marketing',
+      responses: { 200: myMarketingSchema, 401: notificationErrorSchema },
+      summary:
+        'Profile: whether the customer asked for no marketing messages («Не присылать предложения»)',
+    },
+    setMarketing: {
+      method: 'PUT',
+      path: '/me/marketing',
+      body: setMarketingBodySchema,
+      responses: { 200: myMarketingSchema, 401: notificationErrorSchema },
+      summary:
+        'Profile: switch marketing messages off or back on; order messages are never affected',
+    },
+    referral: {
+      method: 'GET',
+      path: '/me/referral',
+      responses: { 200: myReferralSchema, 401: referralErrorSchema },
+      summary:
+        'Profile «Подари другу»: the personal link, what the friend and the inviter get, and the counts',
+    },
     discounts: {
       method: 'GET',
       path: '/me/discounts',
@@ -584,6 +621,20 @@ export const contract = c.router({
       responses: { 200: cartSchema, 401: cartErrorSchema, 404: cartErrorSchema },
       summary: 'Set a line quantity, never above available',
     },
+    stepUp: {
+      method: 'PUT',
+      path: '/cart/lines/:lineId/step-up',
+      pathParams: z.object({ lineId: z.coerce.number().int().positive() }),
+      body: c.noBody(),
+      responses: {
+        200: cartSchema,
+        401: cartErrorSchema,
+        404: cartErrorSchema,
+        409: cartErrorSchema,
+      },
+      summary:
+        'Swap a bottle line for the next larger volume of the same fragrance (TZ §2.9); 404 when the line is gone or has no offer, 409 sold_out when the larger bottle has none left',
+    },
     removeLine: {
       method: 'DELETE',
       path: '/cart/lines/:lineId',
@@ -670,6 +721,16 @@ export const contract = c.router({
       },
       summary:
         'Log that the signed-in customer opened `l_<code>`, prefill its promo code in the cart, and return the target to route to; 404 for an unknown code (the app lands on Home); a 404 spends one `promo.attemptLimit` attempt of the customer, and past them every open is 429',
+    },
+  },
+  referrals: {
+    open: {
+      method: 'POST',
+      path: '/referrals/open',
+      body: openReferralBodySchema,
+      responses: { 200: openReferralResultSchema, 401: referralErrorSchema },
+      summary:
+        "The signed-in customer opened `r_<code>`: links them to the inviter and freezes the gift when they are a friend without orders; any other case answers `linked: false` and the shop opens as usual (a known code's refusal is logged with its reason)",
     },
   },
   checkout: {
@@ -1841,6 +1902,67 @@ const adminReviews = c.router({
   },
 });
 
+/** Referral invitations and refused attempts (ADR 0053): staff read. */
+const adminReferrals = c.router({
+  referrals: {
+    list: {
+      method: 'GET',
+      path: '/admin/referrals',
+      query: adminReferralsQuerySchema,
+      responses: {
+        200: adminReferralsSchema,
+        401: referralErrorSchema,
+        403: referralErrorSchema,
+      },
+      summary:
+        "Staff: the invitations (inviter, friend, gift, status, the inviter's reward) and the refused attempts with their reason, newest first",
+    },
+  },
+});
+
+/** The owner's «Уведомления» (ADR 0054): what each scenario sent and its wording. Owner only. */
+const adminNotifications = c.router({
+  notifications: {
+    overview: {
+      method: 'GET',
+      path: '/admin/notifications',
+      responses: {
+        200: notificationsOverviewSchema,
+        401: notificationErrorSchema,
+        403: notificationErrorSchema,
+      },
+      summary:
+        'Owner only: every scenario with its switch, wording and counts (sent, waiting, dropped), the shared limits and how many customers opted out',
+    },
+    setText: {
+      method: 'PUT',
+      path: '/admin/notifications/:scenario/text',
+      pathParams: z.object({ scenario: z.string().min(1).max(40) }),
+      body: notificationTextBodySchema,
+      responses: {
+        200: notificationsOverviewSchema,
+        401: notificationErrorSchema,
+        403: notificationErrorSchema,
+        404: notificationErrorSchema,
+      },
+      summary: "Owner only: replace a scenario's wording in both languages; audited",
+    },
+    resetText: {
+      method: 'DELETE',
+      path: '/admin/notifications/:scenario/text',
+      pathParams: z.object({ scenario: z.string().min(1).max(40) }),
+      body: c.noBody(),
+      responses: {
+        200: notificationsOverviewSchema,
+        401: notificationErrorSchema,
+        403: notificationErrorSchema,
+        404: notificationErrorSchema,
+      },
+      summary: 'Owner only: back to the default wording of a scenario; audited',
+    },
+  },
+});
+
 /** The owner's «Loyalty»: a customer's points and the Uzum card codes (ADR 0050). Owner only. */
 const adminClub = c.router({
   club: {
@@ -2450,6 +2572,8 @@ export const adminContract = c.router({
   ...adminReviews,
   ...adminBirthdayCoupons,
   ...adminClub,
+  ...adminReferrals,
+  ...adminNotifications,
   ...adminReports,
   ...adminPurchasePlan,
   ...adminHome,

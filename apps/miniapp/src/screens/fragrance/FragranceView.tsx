@@ -1,5 +1,5 @@
 import type { Bilingual, FragranceCard, UpgradeRightPrice, VolumeCard } from '@lummi/contracts';
-import { fill, formatCalendarDate } from '@lummi/i18n';
+import { fill, formatCalendarDate, formatDecimal } from '@lummi/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { keepNumberWithWord } from '../../lib/format';
 import { photoSrcSet, photoUrl } from '../../lib/media';
@@ -229,6 +229,27 @@ function Pyramid({ card }: { card: FragranceCard }) {
  * the right, then what it covers. The price itself is on the tile and in the dock; the cart
  * applies the right by itself.
  */
+/**
+ * «Вы получите N баллов» (TZ §2.9): what one bottle of the chosen volume earns at the customer's
+ * tier percent, counted by the server (`clubPoints`, null while the Club is off). Sage Ink for the
+ * number, like every saving.
+ */
+function ClubPoints({ card, ml }: { card: FragranceCard; ml: number }) {
+  const { t, language } = usePrefs();
+  const points = card.clubPoints?.find((p) => p.ml === ml)?.points ?? 0;
+  if (points <= 0) return null;
+  const [before = '', after = ''] = fill(t.card.clubPoints, { amount: '\u0000' }).split('\u0000');
+  return (
+    <p className="type-small text-muted" data-testid="club-points">
+      {before}
+      <span className="font-semibold whitespace-nowrap text-sage-ink tabular-nums">
+        {formatDecimal(points, 0, language)}
+      </span>
+      {after}
+    </p>
+  );
+}
+
 function RightDeal({ right, fullSizeMl }: { right: UpgradeRightPrice; fullSizeMl: number[] }) {
   const { language } = usePrefs();
   const d = useDiscountsText();
@@ -382,6 +403,7 @@ export function FragranceView({
               focusTick={focusTick}
             />
             <VolumeStatus volume={volume} showCount={card.showAvailableCount} />
+            <ClubPoints card={card} ml={volume.ml} />
             {right ? <RightDeal right={right} fullSizeMl={card.fullSizeMl} /> : null}
             {stepUp ? (
               <StepUpRow

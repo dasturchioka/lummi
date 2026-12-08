@@ -550,3 +550,111 @@ describe('relink', () => {
     expect((await t.db.select().from(carts))[0]?.promoCode).toBe('OLD');
   });
 });
+
+describe("the cart hints in so'm (TZ Etap 2 §2.9)", () => {
+  it('a 10 ml suggestion carries the delivery fee it saves', async () => {
+    const all = await slugs(10);
+    await t.db.update(fragrances).set({ isHit: false });
+    const { add } = await me();
+    const [f] = await t.db.select().from(fragrances).where(eq(fragrances.slug, all[0]!));
+    await t.db
+      .update(volumes)
+      .set({ price: 218_000 })
+      .where(and(eq(volumes.fragranceId, f!.id), eq(volumes.ml, 10)));
+    const res = await add(all[0]!, 10);
+    if (res.status !== 200) throw new Error();
+    expect(res.body.quote.deliveryFee).toBe(25_000);
+    expect(res.body.suggestions.length).toBeGreaterThan(0);
+    expect(res.body.suggestions.every((s) => s.savesDelivery === 25_000)).toBe(true);
+  });
+
+  it('offers 50 ml for a 30 ml line: 70 000 more, delivery not yet free', async () => {
+    const [slug] = await slugs();
+    const { add } = await me();
+    const res = await add(slug!, 30);
+    if (res.status !== 200) throw new Error();
+    expect(res.body.stepUpOffers).toEqual([
+      {
+        lineId: res.body.lines[0]!.id,
+        slug,
+        name: expect.any(String),
+        fromMl: 30,
+        toMl: 50,
+        extra: 70_000,
+        freeDelivery: false,
+      },
+    ]);
+  });
+
+  it('says delivery turns free when the swap lifts the cart to the threshold', async () => {
+    const all = await slugs(3);
+    const { add } = await me();
+    await add(all[1]!, 10);
+    const res = await add(all[0]!, 30);
+    if (res.status !== 200) throw new Error();
+    // 69 000 + 149 000 = 218 000; the 30 → 50 ml swap adds 70 000, past 250 000
+    const offer = res.body.stepUpOffers.find((o) => o.fromMl === 30);
+    expect(offer).toMatchObject({ extra: 70_000, freeDelivery: true });
+  });
+
+  it('swaps the line for the larger bottle and joins one already in the cart', async () => {
+    const [slug] = await slugs();
+    const { client, add } = await me();
+    await add(slug!, 50);
+    const res = await add(slug!, 30);
+    if (res.status !== 200) throw new Error();
+    const line = res.body.lines.find((l) => l.kind === 'volume' && l.ml === 30)!;
+    const swapped = await client.cart.stepUp({ params: { lineId: line.id } });
+    expect(swapped.status).toBe(200);
+    if (swapped.status !== 200) return;
+    expect(swapped.body.lines).toHaveLength(1);
+    expect(swapped.body.lines[0]).toMatchObject({ ml: 50, qty: 2 });
+    expect(swapped.body.quote.itemsSubtotal).toBe(438_000);
+  });
+
+  it("is 404 for a line without an offer and for another customer's line", async () => {
+    const [slug] = await slugs();
+    const a = await me(ali);
+    const b = await me(vali);
+    const res = await a.add(slug!, 50);
+    if (res.status !== 200) throw new Error();
+    const lineId = res.body.lines[0]!.id;
+    expect(res.body.stepUpOffers).toEqual([]);
+    expect((await a.client.cart.stepUp({ params: { lineId } })).status).toBe(404);
+    expect((await b.client.cart.stepUp({ params: { lineId } })).status).toBe(404);
+  });
+
+  it('offers nothing when the larger bottle cannot take the quantity, and nothing with the setting off', async () => {
+    const [slug] = await slugs();
+    const { client, add } = await me();
+    // the concentrate for two 30 ml fills one 50 ml only
+    await setStock(slug!, 30, 2);
+    await add(slug!, 30, 2);
+    const res = await (await me()).get();
+    expect(res.stepUpOffers).toEqual([]);
+    await setStock(slug!, 30, 12);
+    const withOffer = await (await me()).get();
+    expect(withOffer.stepUpOffers).toHaveLength(1);
+    await t.db.insert(settings).values({ key: 'catalog.stepUp.enabled', value: false });
+    expect((await (await me()).get()).stepUpOffers).toEqual([]);
+    const lineId = withOffer.lines[0]!.id;
+    expect((await client.cart.stepUp({ params: { lineId } })).status).toBe(404);
+  });
+
+  it('the card says how many points a bottle earns at the tier percent, none with the Club off', async () => {
+    const [slug] = await slugs();
+    const { client } = await me();
+    const off = await client.catalog.fragrance({ params: { slug: slug! } });
+    if (off.status !== 200) throw new Error();
+    expect(off.body.clubPoints).toBeNull();
+    await t.db.insert(settings).values({ key: 'club.enabled', value: true });
+    const on = await client.catalog.fragrance({ params: { slug: slug! } });
+    if (on.status !== 200) throw new Error();
+    // the first tier is 5 %: 149 000 earns 7 450, 219 000 earns 10 950
+    expect(on.body.clubPoints).toEqual([
+      { ml: 10, points: 3_450 },
+      { ml: 30, points: 7_450 },
+      { ml: 50, points: 10_950 },
+    ]);
+  });
+});

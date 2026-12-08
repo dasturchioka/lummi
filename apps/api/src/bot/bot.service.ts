@@ -15,6 +15,7 @@ import { describeError } from '../logging/describe-error';
 import { BotReceipts, RECEIPT_CALLBACK, type IncomingReceipt } from './bot-receipts.service';
 import { CertificateCodesBot } from '../club/certificate-codes';
 import { REVIEW_CALLBACK, ReviewsBot } from '../reviews/reviews-bot';
+import { MARKETING_CALLBACK, NotificationsService } from '../notifications/notifications.service';
 import { CARD_CALLBACK } from '../orders-group/card-view';
 import { ManualReviewPosts } from '../orders-group/manual-review-posts';
 import { MANUAL_REVIEW_CALLBACK } from '../orders-group/manual-review-view';
@@ -48,6 +49,7 @@ export class BotService implements OnApplicationShutdown {
     @Inject(OutboxService) private readonly outbox: OutboxService,
     @Inject(BotReceipts) private readonly botReceipts: BotReceipts,
     @Inject(ReviewsBot) private readonly reviewsBot: ReviewsBot,
+    @Inject(NotificationsService) private readonly notifications: NotificationsService,
     @Inject(OrdersGroupBot) private readonly ordersGroup: OrdersGroupBot,
     @Inject(OrderCards) private readonly orderCards: OrderCards,
     @Inject(ManualReviewPosts) private readonly manualReviews: ManualReviewPosts,
@@ -68,6 +70,7 @@ export class BotService implements OnApplicationShutdown {
     this.bot.on(['message:photo', 'message:document'], (ctx) => this.onReceiptFile(ctx));
     this.bot.callbackQuery(RECEIPT_CALLBACK, (ctx) => this.onReceiptChoice(ctx));
     this.bot.callbackQuery(REVIEW_CALLBACK, (ctx) => this.onReviewTap(ctx));
+    this.bot.callbackQuery(MARKETING_CALLBACK, (ctx) => this.onMarketingTap(ctx));
     this.bot.callbackQuery(CARD_CALLBACK, (ctx) => this.onCardTap(ctx));
     this.bot.callbackQuery(MANUAL_REVIEW_CALLBACK, (ctx) => this.onManualReviewTap(ctx));
     this.bot.on('message:migrate_to_chat_id', (ctx) => this.onMigrate(ctx));
@@ -275,6 +278,16 @@ export class BotService implements OnApplicationShutdown {
     const id = query.id;
     ctx.afterCommit.push(() => this.edges.telegram.answerCallback(id));
     const job = await this.reviewsBot.onTap(ctx.tx, query.from.id, query.data);
+    if (job) ctx.afterCommit.push(job);
+  }
+
+  /** «Не присылать предложения» and the set-to-bottle choice (ADR 0054). */
+  private async onMarketingTap(ctx: BotContext): Promise<void> {
+    const query = ctx.callbackQuery;
+    if (!query?.data || query.from.is_bot) return;
+    const id = query.id;
+    ctx.afterCommit.push(() => this.edges.telegram.answerCallback(id));
+    const job = await this.notifications.onTap(ctx.tx, query.from.id, query.data);
     if (job) ctx.afterCommit.push(job);
   }
 

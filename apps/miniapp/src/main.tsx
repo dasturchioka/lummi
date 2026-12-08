@@ -1,6 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { campaignCodeOf } from '@lummi/contracts/constants';
+import { campaignCodeOf, referralCodeOf } from '@lummi/contracts/constants';
 import { App } from './app/App';
 import { router } from './app/router';
 import { session } from './lib/api';
@@ -17,7 +17,11 @@ async function main() {
   // `startapp` -> route, once, on launch. Unknown values land on Home.
   const start = launchStartParam();
   const campaign = campaignCodeOf(start);
-  if (campaign && location.pathname === '/') {
+  const referral = referralCodeOf(start);
+  if (referral && location.pathname === '/') {
+    // `r_<code>`: a friend's link (ADR 0053); the shop opens on Home either way
+    void import('./lib/referral').then((m) => m.openReferralLaunch(referral));
+  } else if (campaign && location.pathname === '/') {
     // `l_<code>`: the API logs the open and names the target (ticket #35); loaded only for these launches
     void import('./lib/campaign').then((m) => m.openCampaignLaunch(campaign));
   } else if (start !== null && location.pathname === '/') {

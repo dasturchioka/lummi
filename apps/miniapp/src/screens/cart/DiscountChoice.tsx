@@ -39,11 +39,12 @@ export function lapsedOf(d: Discount | null): LapsedDiscount | null {
  * An entitlement's source, as the switch's messages are keyed (a row, the hint, the lapsed notice):
  * an upgrade right by where it came from, a set or a 10 ml bottle.
  */
-type Source = UpgradeRightSource | 'birthday_coupon' | 'certificate' | 'points';
+type Source = UpgradeRightSource | 'birthday_coupon' | 'certificate' | 'friend_gift' | 'points';
 const sourceOf = (
   e:
     | { type: 'birthday_coupon' }
     | { type: 'certificate' }
+    | { type: 'friend_gift' }
     | { type: 'points' }
     | { type: 'upgrade_right'; source: UpgradeRightSource },
 ): Source => (e.type === 'upgrade_right' ? e.source : e.type);
@@ -133,7 +134,7 @@ export function DiscountChoice({
       );
     }
     // a certificate is an amount, the others a percent
-    if (x.type === 'certificate' || x.type === 'points')
+    if (x.type === 'certificate' || x.type === 'friend_gift' || x.type === 'points')
       return fill(c.option[x.type], { amount: formatMoney(x.amount, language) });
     const percent = String(o.terms?.percent ?? (x.type === 'upgrade_right' ? x.percent : ''));
     return fill(c.option[sourceOf(x)], { percent });

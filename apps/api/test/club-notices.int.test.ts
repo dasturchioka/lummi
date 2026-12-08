@@ -1,6 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { asc, certificateCodes, certificates, eq, outbox, pointsLots, settings } from '@lummi/db';
+import {
+  asc,
+  certificateCodes,
+  certificates,
+  customers,
+  eq,
+  marketingMessages,
+  outbox,
+  pointsLots,
+  settings,
+} from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { WorkerRuntime } from '../src/worker/runtime';
@@ -56,6 +66,22 @@ const lot = (
     availableAt: new Date(o.at),
     expiresAt: new Date(o.ends),
   });
+
+const certificate = async (customerId: number, lastDay: 'dec17') => {
+  const [code] = await t.db
+    .insert(certificateCodes)
+    .values({ code: 'LUMMI50', amount: 50_000, validDays: 30, activationLimit: 5 })
+    .returning();
+  // ends at 00:00 Tashkent after the last day (the 17th)
+  await t.db.insert(certificates).values({
+    customerId,
+    source: 'uzum_code',
+    codeId: code!.id,
+    amount: 50_000,
+    issuedAt: new Date('2026-12-01T00:00:00Z'),
+    expiresAt: new Date(lastDay === 'dec17' ? '2026-12-17T19:00:00Z' : ''),
+  });
+};
 
 describe('points ending', () => {
   const ending = (id: number) =>
@@ -113,22 +139,6 @@ describe('points ending', () => {
 });
 
 describe('certificate reminders', () => {
-  const certificate = async (customerId: number, lastDay: 'dec17') => {
-    const [code] = await t.db
-      .insert(certificateCodes)
-      .values({ code: 'LUMMI50', amount: 50_000, validDays: 30, activationLimit: 5 })
-      .returning();
-    // ends at 00:00 Tashkent after the last day (the 17th)
-    await t.db.insert(certificates).values({
-      customerId,
-      source: 'uzum_code',
-      codeId: code!.id,
-      amount: 50_000,
-      issuedAt: new Date('2026-12-01T00:00:00Z'),
-      expiresAt: new Date(lastDay === 'dec17' ? '2026-12-17T19:00:00Z' : ''),
-    });
-  };
-
   it('reminds 7 days before the last day, then 1 day before, once each, and not once it is used up', async () => {
     const { id } = await customer();
     await certificate(id, 'dec17');
@@ -142,5 +152,45 @@ describe('certificate reminders', () => {
     t.edges.clock.set(new Date('2026-12-16T06:00:00Z'));
     await tick();
     expect(await sent(/сертификат/i)).toHaveLength(2);
+  });
+});
+
+describe('through the marketing queue (TZ Etap 2 §2.8)', () => {
+  it('a certificate reminder and a points warning share the day’s limit: the certificate goes first, the points the next day', async () => {
+    const { id } = await customer();
+    await certificate(id, 'dec17');
+    await lot(id, {
+      kind: 'manual',
+      amount: 4_000,
+      at: '2026-12-01T00:00:00Z',
+      ends: '2026-12-14T12:00:00Z',
+    });
+    await tick();
+    expect(await sent(/сертификат/i)).toHaveLength(1);
+    expect(await sent(/сгорят/i)).toHaveLength(0);
+    const queued = await t.db.select().from(marketingMessages).orderBy(asc(marketingMessages.id));
+    expect(queued.map((m) => [m.scenario, m.status])).toEqual([
+      ['certificate_expiring', 'sent'],
+      ['points_expiring', 'pending'],
+    ]);
+    // the next day the waiting one goes, and nothing is sent twice
+    t.edges.clock.set(new Date('2026-12-11T05:00:00Z'));
+    await tick();
+    expect(await sent(/сгорят/i)).toHaveLength(1);
+    await tick();
+    expect(await sent(/сгорят/i)).toHaveLength(1);
+  });
+
+  it('a customer who stopped the offers gets neither reminder', async () => {
+    const { id } = await customer();
+    await t.db
+      .update(customers)
+      .set({ marketingOptOutAt: t.edges.clock.now() })
+      .where(eq(customers.id, id));
+    await certificate(id, 'dec17');
+    await tick();
+    expect(await sent(/сертификат/i)).toHaveLength(0);
+    const queued = await t.db.select().from(marketingMessages);
+    expect(queued.map((m) => [m.status, m.droppedReason])).toEqual([['dropped', 'opted_out']]);
   });
 });

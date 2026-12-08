@@ -44,6 +44,8 @@ export const discountSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('birthday_coupon'), id, amount: som }),
   /** The Club certificate (ADR 0050, 0051): a fixed amount off one full-size bottle, the line it discounts named. */
   z.object({ type: z.literal('certificate'), id, amount: som, lineKey: z.string() }),
+  /** A friend's gift (ADR 0053): a fixed amount off the goods of a first order from the gift's minimum. */
+  z.object({ type: z.literal('friend_gift'), id, amount: som }),
   /** Club points spent on the order (ADR 0050, 0051): whole so'm, at most the ceiling's share of the goods. */
   z.object({ type: z.literal('points'), amount: som }),
   z.object({

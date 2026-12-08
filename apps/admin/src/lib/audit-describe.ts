@@ -481,6 +481,21 @@ const describers: Record<string, Describer> = {
       str(c.p.reason) && fill(c.t.audit.detail.reason, { reason: str(c.p.reason) ?? '' }),
     ];
   },
+  // the referral (ADR 0053)
+  'referral.linked': (c) => {
+    c.take('inviterId');
+    return [fill(c.t.audit.detail.referralInviter, { id: String(int(c.p.inviterId) ?? '') })];
+  },
+  'referral.gift_refused': (c) => {
+    c.take('reason', 'friendId', 'inviterId');
+    return [fill(c.t.audit.detail.referralRefused, { reason: str(c.p.reason) ?? '' })];
+  },
+  // the smart notifications (ADR 0054): the scenario is the target; the wording is in the payload
+  'notifications.text_set': (c) => {
+    c.take('textRu', 'textUz');
+    return [];
+  },
+  'notifications.text_reset': () => [],
   'club.code_created': (c) => {
     const keys = ['code', 'amount', 'validDays', 'activationLimit', 'active'];
     c.take(...keys);

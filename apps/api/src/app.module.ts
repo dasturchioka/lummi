@@ -50,6 +50,8 @@ import { OrderStatusService } from './order-status/order-status.service';
 import { ClubAdminController } from './club/club-admin.controller';
 import { ClubAdminService } from './club/club-admin.service';
 import { ClubController } from './club/club.controller';
+import { ReferralsAdminController, ReferralsController } from './club/referrals.controller';
+import { ReferralsService } from './club/referrals.service';
 import { ClubService } from './club/club.service';
 import { CertificateCodesBot } from './club/certificate-codes';
 import { ClubNotices } from './club/club-notices';
@@ -75,6 +77,11 @@ import { UzumSalesService } from './uzum/uzum-sales.service';
 import { SetsAdminService } from './admin/sets-admin.service';
 import { ReviewsAdminController, ReviewsController } from './reviews/reviews.controller';
 import { ReviewsBot } from './reviews/reviews-bot';
+import {
+  MarketingController,
+  NotificationsAdminController,
+} from './notifications/notifications.controller';
+import { NotificationsService } from './notifications/notifications.service';
 import { ReviewRequestsService } from './reviews/review-requests.service';
 import { ReviewsService } from './reviews/reviews.service';
 import { FavouritesController } from './favourites/favourites.controller';
@@ -204,6 +211,10 @@ export class AppModule {
         DiscountsController,
         ClubController,
         ClubAdminController,
+        ReferralsController,
+        MarketingController,
+        NotificationsAdminController,
+        ReferralsAdminController,
         ReportsController,
         ProfitabilityController,
         PurchasePlanController,
@@ -253,9 +264,11 @@ export class AppModule {
         AutoDeliver,
         PointsAccrual,
         ClubNotices,
+        NotificationsService,
         CertificateCodesBot,
         ClubService,
         ClubAdminService,
+        ReferralsService,
         UpgradeRightReminders,
         CatalogAdminService,
         CatalogImportService,

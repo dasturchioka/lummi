@@ -4,6 +4,7 @@ import {
   normalizePromoCode,
   type CartDto,
   type CartLineDto,
+  type CartStepUpOfferDto,
   type CartSuggestionDto,
   type RepeatResultDto,
   type RepeatShortReason,
@@ -17,6 +18,7 @@ import {
   eq,
   fragrances,
   gte,
+  inArray,
   notInArray,
   orderLines,
   orders,
@@ -40,6 +42,8 @@ import {
   type DiscountChoice,
   type Entitlement,
 } from '../pricing/quote';
+import { cartStepUp } from '../pricing/cart-hints';
+import { stepUps } from '../pricing/step-up';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES } from '../tokens';
 import {
@@ -56,7 +60,9 @@ import {
   appliedPromoGift,
   toLineDto,
   type BuilderLineView,
+  type CartLineView,
   type StoredLine,
+  type VolumeLineView,
 } from './load-cart';
 
 export type AddOutcome = 'ok' | 'not_found' | 'sold_out';
@@ -121,9 +127,11 @@ export class CartService {
             tx,
             lines.flatMap((l) => (l.kind === 'volume' ? [l.volumeId] : [])),
             q.amountToFreeDelivery,
+            q.deliveryFee,
             now,
           )
         : [],
+      stepUpOffers: await this.stepUpOffers(tx, lines, q, now),
       promoCode: cartState?.promoCode ?? null,
       promoGift: appliedPromoGift(q, promoGift),
       discountOptions: discountOptionsOf(q, entitlements),
@@ -143,6 +151,7 @@ export class CartService {
     tx: DbOrTx,
     inCart: number[],
     gap: number,
+    deliveryFee: number,
     now: Date,
   ): Promise<CartSuggestionDto[]> {
     const { 'cart.suggestionsLimit': limit } = await readSettings(tx, ['cart.suggestionsLimit']);
@@ -184,10 +193,115 @@ export class CartService {
       if (stock.bottles(r.fragranceId, 10) === 0) continue;
       const price = activeMarkdown(volumePrice(r), now) ?? r.price;
       if (price < gap) continue;
-      out.push({ slug: r.slug, name: r.name, brand: r.brand, ml: 10, photo: r.photo, price });
+      out.push({
+        slug: r.slug,
+        name: r.name,
+        brand: r.brand,
+        ml: 10,
+        photo: r.photo,
+        price,
+        savesDelivery: deliveryFee,
+      });
       if (out.length === limit) break;
     }
     return out;
+  }
+
+  /**
+   * «Возьмите объём больше» (TZ §2.9): for each bottle line the next larger volume of the same
+   * fragrance, when `catalog.stepUp.enabled` and the step-up passes the catalog's own test
+   * (`stepUps`, `catalog.stepUp.minPercent`), with how many so'm more the line costs and whether
+   * that alone makes delivery free. Effective prices (a markdown counts) and the bottles the free
+   * concentrate fills; the larger volume must have all of the line's quantity.
+   */
+  private async stepUpOffers(
+    tx: DbOrTx,
+    lines: readonly CartLineView[],
+    q: { thresholdBaseAmount: number; freeDeliveryThreshold: number },
+    now: Date,
+  ): Promise<CartStepUpOfferDto[]> {
+    const bottleLines = lines.filter((l): l is VolumeLineView => l.kind === 'volume' && !l.soldOut);
+    if (bottleLines.length === 0) return [];
+    const s = await readSettings(tx, ['catalog.stepUp.enabled', 'catalog.stepUp.minPercent']);
+    if (!s['catalog.stepUp.enabled']) return [];
+    const ids = [...new Set(bottleLines.map((l) => l.fragranceId))];
+    const [rows, stock] = await Promise.all([
+      tx
+        .select()
+        .from(volumes)
+        .where(and(inArray(volumes.fragranceId, ids), sellableVolume())),
+      readLiquidStock(tx, ids),
+    ]);
+    const offers: CartStepUpOfferDto[] = [];
+    for (const l of bottleLines) {
+      const cards = rows
+        .filter((v) => v.fragranceId === l.fragranceId)
+        .map((v) => ({
+          ml: v.ml,
+          effectivePrice: activeMarkdown(volumePrice(v), now) ?? v.price,
+          available: stock.bottles(l.fragranceId, v.ml),
+        }));
+      const step = stepUps(
+        cards as Parameters<typeof stepUps>[0],
+        s['catalog.stepUp.minPercent'],
+      ).find((u) => u.fromMl === l.ml);
+      if (!step) continue;
+      const from = cards.find((c) => c.ml === step.fromMl);
+      const to = cards.find((c) => c.ml === step.toMl);
+      if (!from || !to || to.available < l.qty) continue;
+      const offer = cartStepUp(from, to, l.qty, q);
+      if (!offer) continue;
+      offers.push({
+        lineId: l.lineId,
+        slug: l.slug,
+        name: l.name,
+        fromMl: step.fromMl,
+        toMl: step.toMl,
+        ...offer,
+      });
+    }
+    return offers;
+  }
+
+  /**
+   * Swaps a bottle line for the next larger volume of the same fragrance (the offer `stepUpOffers`
+   * made): the line's quantity moves to the larger bottle, joining a line already holding it. Null
+   * when the line is gone or the cart offers no step-up for it; `sold_out` when the larger bottle
+   * cannot take the whole quantity.
+   */
+  async stepUpLine(customerId: number, lineId: number): Promise<'ok' | 'not_found' | 'sold_out'> {
+    return this.db.transaction(async (tx) => {
+      await this.touch(tx, customerId);
+      const now = this.edges.clock.now();
+      const { lines, quote: q } = await loadCartQuote(tx, now, customerId);
+      const line = lines.find(
+        (l): l is VolumeLineView => l.kind === 'volume' && l.lineId === lineId,
+      );
+      if (!line || line.soldOut) return 'not_found' as const;
+      const offer = (await this.stepUpOffers(tx, [line], q, now)).find((o) => o.lineId === lineId);
+      if (!offer) return 'not_found' as const;
+      const [target] = await tx
+        .select({ id: volumes.id })
+        .from(volumes)
+        .where(
+          and(
+            eq(volumes.fragranceId, line.fragranceId),
+            eq(volumes.ml, offer.toMl),
+            sellableVolume(),
+          ),
+        );
+      if (!target) return 'not_found' as const;
+      const left = (await readLiquidStock(tx, [line.fragranceId])).bottles(
+        line.fragranceId,
+        offer.toMl,
+      );
+      if (left < line.qty) return 'sold_out' as const;
+      await tx
+        .delete(cartLines)
+        .where(and(eq(cartLines.id, lineId), eq(cartLines.customerId, customerId)));
+      await this.grow(tx, customerId, { kind: 'volume', volumeId: target.id }, line.qty, left);
+      return 'ok' as const;
+    });
   }
 
   /** Adds a volume; the total on the line never passes what is available. */

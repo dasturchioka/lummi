@@ -7,7 +7,8 @@ import { join } from 'node:path';
 
 // 152 since 2026-11-18 (ADR 0027 amended): profile photos (#67) and the promo gift (#69) added RU+UZ
 // strings to the dictionary every first load carries; #73 splits it per language to win it back.
-const BUDGET_KB = 152;
+// 154 since 2026-12-09 (ADR 0027 amended): the Etap 2 contract routes grew the `api` chunk, which holds the whole contract.
+const BUDGET_KB = 154;
 const dist = new URL('../dist/', import.meta.url).pathname;
 const manifest = JSON.parse(readFileSync(join(dist, '.vite/manifest.json'), 'utf8'));
 
