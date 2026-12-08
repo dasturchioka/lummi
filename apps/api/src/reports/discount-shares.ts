@@ -12,8 +12,9 @@ export interface ShareLine {
  * How an order's one Discount (its snapshot) is shared over its lines, so a fragrance's net is its
  * lines' totals less their shares (#42). The shares always add up to the discount exactly.
  *
- * - An upgrade right discounts one unit of the line it names (`lineKey`, the line's position,
+ * - An upgrade right or a Club certificate discounts one unit of the line it names (`lineKey`, the line's position,
  *   ADR 0007): the whole amount sits on that line.
+ * - Club points are shared over every line by their totals, marked-down ones too.
  * - A birthday coupon or a promo code is shared over the lines it could discount: those not
  *   marked down (ADR 0008), or every line when all are, by their totals (`sharedBy`, the
  *   reports' one largest-remainder rule). The snapshot does not record whether a code
@@ -31,16 +32,21 @@ export function discountShares(
   const shares = lines.map(() => 0);
   if (amount === 0 || lines.length === 0) return shares;
 
-  if (discount?.type === 'upgrade_right') {
+  if (discount?.type === 'upgrade_right' || discount?.type === 'certificate') {
     const at = lines.findIndex((l) => String(l.position) === discount.lineKey);
-    if (at < 0) throw new Error(`an upgrade right on line ${discount.lineKey}, which is not there`);
+    if (at < 0)
+      throw new Error(`a ${discount.type} on line ${discount.lineKey}, which is not there`);
     shares[at] = amount;
     return shares;
   }
 
-  const eligible = lines.some((l) => !l.markedDown && l.lineTotal > 0)
-    ? lines.map((l) => !l.markedDown)
-    : lines.map(() => true);
+  // Club points are paid against the whole goods, marked-down lines included (quote.ts)
+  const eligible =
+    discount?.type === 'points'
+      ? lines.map(() => true)
+      : lines.some((l) => !l.markedDown && l.lineTotal > 0)
+        ? lines.map((l) => !l.markedDown)
+        : lines.map(() => true);
   const weights = lines.map((l, i) => (eligible[i] ? l.lineTotal : 0));
   if (weights.every((w) => w === 0))
     throw new Error(`a discount of ${amount} on lines that cost nothing`);

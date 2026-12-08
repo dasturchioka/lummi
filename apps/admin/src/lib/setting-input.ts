@@ -29,6 +29,8 @@ export type InputSpec =
       minItems?: number;
     }
   | { kind: 'group'; fields: { name: string; spec: InputSpec }[] }
+  /** A fixed list of objects (the Club's three tiers): one group per row, in order. */
+  | { kind: 'rows'; item: Extract<InputSpec, { kind: 'group' }> }
   | { kind: 'json' };
 
 type Leaf = Exclude<InputSpec, { kind: 'nullable' | 'list' | 'group' | 'json' }>;
@@ -68,7 +70,9 @@ function leaf(def: any): Leaf | null {
 }
 
 export function describeInput(schema: ZodTypeAny): InputSpec {
-  const def = (schema as any)._def;
+  let def = (schema as any)._def;
+  // a refinement only adds a rule the server checks; the shape underneath is what is edited
+  while (def.typeName === 'ZodEffects') def = def.schema._def;
   const plain = leaf(def);
   if (plain) return plain;
   if (def.typeName === 'ZodNullable') {
@@ -76,6 +80,10 @@ export function describeInput(schema: ZodTypeAny): InputSpec {
     return inner ? { kind: 'nullable', inner } : { kind: 'json' };
   }
   if (def.typeName === 'ZodArray') {
+    if (def.type._def.typeName === 'ZodObject') {
+      const row = describeInput(def.type);
+      return row.kind === 'group' ? { kind: 'rows', item: row } : { kind: 'json' };
+    }
     const item = leaf(def.type._def);
     if (!item) return { kind: 'json' };
     const minItems: number | undefined = def.minLength?.value;
@@ -93,7 +101,7 @@ export function describeInput(schema: ZodTypeAny): InputSpec {
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** What a form holds while the owner types: strings for inputs, booleans for switches, nested for groups. */
-export type Draft = string | boolean | { [field: string]: Draft };
+export type Draft = string | boolean | Draft[] | { [field: string]: Draft };
 
 const text = (v: unknown): string => (v === null || v === undefined ? '' : String(v));
 
@@ -106,6 +114,8 @@ export function toDraft(spec: InputSpec, value: unknown): Draft {
       const obj = (value ?? {}) as Record<string, unknown>;
       return Object.fromEntries(spec.fields.map((f) => [f.name, toDraft(f.spec, obj[f.name])]));
     }
+    case 'rows':
+      return Array.isArray(value) ? value.map((row) => toDraft(spec.item, row)) : [];
     case 'list':
       return Array.isArray(value) ? value.map(text).join(', ') : '';
     case 'json':
@@ -147,6 +157,8 @@ export function fromDraft(spec: InputSpec, draft: Draft): unknown {
         spec.fields.map((f) => [f.name, fromDraft(f.spec, d[f.name] ?? '')]),
       );
     }
+    case 'rows':
+      return (Array.isArray(draft) ? draft : []).map((row) => fromDraft(spec.item, row));
     case 'list':
       return String(draft)
         .split(/[,;\s]+/)

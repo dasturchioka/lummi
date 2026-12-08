@@ -142,17 +142,6 @@ export async function releasePoints(tx: DbOrTx, orderId: number, now: Date): Pro
   }
 }
 
-/** The points an order paid with, as its entries record them (whole so'm). */
-export async function pointsSpentOn(tx: DbOrTx, orderId: number): Promise<number> {
-  const [row] = await tx
-    .select({ net: sql<number>`coalesce(-sum(${pointsEntries.delta}), 0)::int` })
-    .from(pointsEntries)
-    .where(
-      and(eq(pointsEntries.orderId, orderId), inArray(pointsEntries.kind, ['spend', 'release'])),
-    );
-  return row?.net ?? 0;
-}
-
 /**
  * A returned order takes back the points it earned (TZ Etap 2 §2.4, ADR 0050): what is left of its
  * purchase lot is written off with a `clawback` entry. Points the customer has already spent stay

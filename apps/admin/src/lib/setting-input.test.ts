@@ -22,7 +22,21 @@ describe('describeInput', () => {
       kind: 'group',
       fields: [{ name: 'a', spec: { kind: 'boolean' } }],
     });
-    expect(describeInput(z.array(z.object({})))).toEqual({ kind: 'json' });
+    // a list of objects is a list of groups; a list of lists still falls back to JSON
+    expect(describeInput(z.array(z.object({ a: z.number().int() })))).toEqual({
+      kind: 'rows',
+      item: { kind: 'group', fields: [{ name: 'a', spec: { kind: 'integer' } }] },
+    });
+    expect(describeInput(z.array(z.array(z.number())))).toEqual({ kind: 'json' });
+    // a refinement is the server's rule; the shape under it is what is edited
+    expect(
+      describeInput(
+        z
+          .number()
+          .int()
+          .refine((n) => n > 0),
+      ),
+    ).toEqual({ kind: 'integer' });
   });
 
   it('gives every registered setting a draft that round-trips to its stored value', () => {
@@ -60,5 +74,33 @@ describe('drafts and issues', () => {
       code: 'too_few_items',
       min: 1,
     });
+  });
+});
+
+describe('rows (the Club tiers)', () => {
+  const schema = z.array(z.object({ name: z.string(), min: z.number().int() })).length(2);
+  const spec = describeInput(schema);
+
+  it('round-trips through the form, row by row', () => {
+    const value = [
+      { name: 'Клуб', min: 0 },
+      { name: 'Золото', min: 500_000 },
+    ];
+    const draft = toDraft(spec, value);
+    expect(draft).toEqual([
+      { name: 'Клуб', min: '0' },
+      { name: 'Золото', min: '500000' },
+    ]);
+    expect(schema.parse(fromDraft(spec, draft))).toEqual(value);
+  });
+
+  it('keeps an unparseable cell invalid so the schema names it', () => {
+    const r = schema.safeParse(
+      fromDraft(spec, [
+        { name: 'a', min: 'x' },
+        { name: 'b', min: '1' },
+      ]),
+    );
+    expect(r.success).toBe(false);
   });
 });

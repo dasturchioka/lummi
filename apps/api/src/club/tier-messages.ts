@@ -2,7 +2,7 @@ import { formatLocalDate, tashkentDay } from '@lummi/contracts';
 import { customers, inArray, type DbOrTx } from '@lummi/db';
 import { fill, formatCalendarDate } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
-import { OutboxService } from '../outbox/outbox.service';
+import type { OutboxService } from '../outbox/outbox.service';
 import { readSettings } from '../settings/settings.service';
 import { WARN_DAYS, type TierChanges } from './tiers';
 

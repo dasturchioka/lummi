@@ -131,6 +131,12 @@ export function displayValue(
       // a nested group's parts go in brackets with commas, the outer ones with « · », so a
       // bracket never meets a semicolon («…до скидки) · Промокод»)
       return groupParts(key, inner, value, language, t, path).join(path.length ? ', ' : ' · ');
+    case 'rows':
+      return Array.isArray(value)
+        ? value
+            .map((row) => groupParts(key, inner.item, row, language, t, path).join(', '))
+            .join(' · ')
+        : t.settings.notSet;
     case 'json':
       return JSON.stringify(value);
   }

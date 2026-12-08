@@ -451,6 +451,14 @@ export const settingDefinitions = {
     ],
     area: 'shop',
     unit: 'none',
+    fields: {
+      key: { ru: 'Ключ (не менять)', uz: 'Kalit (oʻzgartirmang)' },
+      nameRu: { ru: 'Название (RU)', uz: 'Nomi (RU)' },
+      nameUz: { ru: 'Название (UZ)', uz: 'Nomi (UZ)' },
+      minSpend: { ru: 'Покупки за период от, сум', uz: 'Davr uchun xaridlar, soʻm' },
+      percent: { ru: 'Баллами с покупки, %', uz: 'Xariddan ball, %' },
+      birthdayGift: { ru: 'Подарок ко дню рождения, сум', uz: 'Tugʻilgan kun sovgʻasi, soʻm' },
+    },
     label: { ru: 'Уровни клуба', uz: 'Klub darajalari' },
     hint: {
       ru: 'Три уровня: название, порог покупок за период, процент баллов и подарок на день рождения. Названия пока рабочие, заказчик их утвердит.',

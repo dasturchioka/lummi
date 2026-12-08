@@ -98,8 +98,10 @@ export function SettingEditor({
         >
           {spec.fields.map((f) => {
             const p = [...path, f.name];
-            const label = meta.fields?.[pathKey(p)]
-              ? pick(meta.fields[pathKey(p)] as Bilingual, meta.language)
+            // a row's number is no part of its fields' names
+            const nameKey = pathKey(p.filter((x) => !/^\d+$/.test(x)));
+            const label = meta.fields?.[nameKey]
+              ? pick(meta.fields[nameKey] as Bilingual, meta.language)
               : f.name;
             const child = (draft as Record<string, Draft>)[f.name] ?? '';
             return f.spec.kind === 'boolean' ? (
@@ -130,6 +132,27 @@ export function SettingEditor({
               </div>
             );
           })}
+        </div>
+      );
+    }
+    case 'rows': {
+      // a fixed list of groups (the Club's tiers): each row its own fieldset, numbered
+      const rows = Array.isArray(draft) ? draft : [];
+      return (
+        <div className="grid gap-4">
+          {spec.item &&
+            rows.map((row, i) => (
+              <fieldset key={i} className="grid gap-2">
+                <legend className="mb-1 text-[13px] font-semibold">{i + 1}</legend>
+                <SettingEditor
+                  spec={spec.item}
+                  draft={row}
+                  meta={meta}
+                  path={[...path, String(i)]}
+                  onChange={(next) => onChange(rows.map((r, n) => (n === i ? next : r)))}
+                />
+              </fieldset>
+            ))}
         </div>
       );
     }

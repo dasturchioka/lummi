@@ -93,11 +93,12 @@ export class CartService {
       cartState,
       city,
       entitlements,
+      hasPoints,
       promoCodeId,
       promoGift,
     } = await loadCartQuote(tx, now, customerId);
     const choice = cartState?.discountChoice ?? null;
-    if (choice && (q.staleChoice || declinesNothing(choice, entitlements, promoCodeId)))
+    if (choice && (q.staleChoice || declinesNothing(choice, entitlements, hasPoints, promoCodeId)))
       // only the choice this quote judged: a switch made meanwhile stays
       await tx
         .update(carts)
@@ -585,16 +586,17 @@ export class CartService {
 
 /**
  * «Не применять» with nothing left to decline is moot (#39): the customer holds no entitlement
- * (unexpired, unused, not closed) and no entered code the shop accepts, so a right or coupon that
+ * (unexpired, unused, not closed) and no points and no entered code the shop accepts, so a right or coupon that
  * comes later should apply by itself. Judged by what they hold, not by what discounts these lines:
  * a line sold out for a moment does not end the shopper's choice.
  */
 function declinesNothing(
   choice: DiscountChoice,
   held: readonly Entitlement[],
+  hasPoints: boolean,
   acceptedCodeId: number | null,
 ): boolean {
-  return choice.type === 'none' && held.length === 0 && acceptedCodeId === null;
+  return choice.type === 'none' && held.length === 0 && !hasPoints && acceptedCodeId === null;
 }
 
 /** The Sage thread's fill, whole percent: 100 once reached (or with no threshold), never 100 before. */

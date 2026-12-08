@@ -143,6 +143,8 @@ export interface LoadedQuote {
   promoCodeId: number | null;
   /** The customer's active entitlements the quote chose from. */
   entitlements: Entitlement[];
+  /** The customer has points to spend: «Не применять» still declines something. */
+  hasPoints: boolean;
   /** The entered gift code's Promo gift, whether the quote applied it or not; null for any other code. */
   promoGift: PromoGiftView | null;
 }
@@ -432,10 +434,11 @@ export async function loadQuote(
   ];
   quoteLines.sort((a, b) => Number(a.key) - Number(b.key));
   const entitlements = opts.entitlements ?? (await loadEntitlements(tx, customerId, now));
+  const points = await pointsInput(tx, customerId, now, settings);
   const q = quote({
     lines: quoteLines,
     entitlements,
-    points: await pointsInput(tx, customerId, now, settings),
+    points,
     promoCode: terms && withPromoGift(terms, promoGift),
     choice: cartState?.discountChoice ?? null,
     deliveryTariff:
@@ -450,6 +453,7 @@ export async function loadQuote(
     city,
     promoCodeId: judged?.promoCodeId ?? null,
     entitlements,
+    hasPoints: points !== null,
     promoGift,
   };
 }

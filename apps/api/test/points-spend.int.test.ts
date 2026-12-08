@@ -205,3 +205,44 @@ describe('an order paid with points', () => {
     expect(created.total).toBe(219_000 - 30_000 + 25_000);
   });
 });
+
+describe('choosing points in the cart, and a race', () => {
+  it('can be chosen over a certificate-free default and refused when there are none', async () => {
+    const { c, customerId } = await ali50();
+    const none = await c.cart.chooseDiscount({ body: { type: 'points' } });
+    expect(none.status).toBe(409);
+    await lot(customerId, { amount: 10_000, expiresInDays: 90 });
+    expect((await c.cart.chooseDiscount({ body: { type: 'none' } })).status).toBe(200);
+    expect((await cartOf(c)).quote.discount).toBeNull();
+    expect((await c.cart.chooseDiscount({ body: { type: 'points' } })).status).toBe(200);
+    expect((await cartOf(c)).quote.discount).toMatchObject({ type: 'points', amount: 10_000 });
+  });
+
+  it('two orders placed at once never spend more than the balance', async () => {
+    const { c, customerId } = await ali50();
+    const l = await lot(customerId, { amount: 70_000, expiresInDays: 90 });
+    const [slug] = await slugsOf(t, 1);
+    const item = `volume:${slug}:50`;
+    const point = await samarkandPoint(t);
+    const body = async (): Promise<CreateOrderBody> => {
+      const checkout = await c.checkout.get({ query: { regionId: point.regionId, item } });
+      if (checkout.status !== 200) throw new Error('checkout');
+      return {
+        recipientName: 'Ali Valiyev',
+        recipientPhone: '+998901234567',
+        delivery: { kind: 'point', pointId: point.id },
+        consent: true,
+        confirmedTotal: checkout.body.quote.total,
+        confirmedDiscount: checkout.body.quote.discount,
+        idempotencyKey: crypto.randomUUID(),
+        item,
+      };
+    };
+    const [a, b] = [await body(), await body()];
+    const results = await Promise.all([c.orders.create({ body: a }), c.orders.create({ body: b })]);
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    const spent = await t.db.select().from(pointsEntries).where(eq(pointsEntries.kind, 'spend'));
+    expect(spent.reduce((n, e) => n - e.delta, 0)).toBe(65_700);
+    expect((await lotRow(l.id)).remaining).toBe(70_000 - 65_700);
+  });
+});
