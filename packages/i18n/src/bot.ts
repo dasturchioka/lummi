@@ -133,6 +133,13 @@ export const botMessages = defineMessages(
         exhausted: 'Этот код уже использовали максимальное число раз.',
         club_off: 'Сертификаты по кодам скоро появятся. Загляните позже.',
       },
+      /** LUMMI Club tier moves (TZ Etap 2 §2.4): `{name}` is the owner's tier name, `{percent}` the points back. */
+      clubTier: {
+        up: 'Поздравляем! Ваш уровень в LUMMI Club — «{name}»: теперь {percent}% баллами с каждого заказа. 🎁',
+        warn: 'Ваш уровень «{name}» в LUMMI Club может снизиться {date}: чтобы его сохранить, оформите заказ до этой даты.',
+        down: 'Ваш уровень в LUMMI Club теперь «{name}»: {percent}% баллами с каждого заказа. Новые покупки вернут уровень выше.',
+        none: 'Уровень LUMMI Club снят: он вернётся с новым заказом.',
+      },
       /** The birthday coupon, 10:00 Tashkent a few days before (TZ §3.8, #30): `{max}` is money, `{until}` the last day. */
       birthdayCoupon:
         'С наступающим днём рождения! 🎁\nДарим вам купон −{percent}% на ароматы LUMMI, скидка до {max}. Он действует до {until} включительно и сам применится в корзине.',
@@ -365,6 +372,12 @@ export const botMessages = defineMessages(
         inactive: 'Bu kod endi amal qilmaydi.',
         exhausted: 'Bu kod eng koʻp marta ishlatib boʻlingan.',
         club_off: 'Kod boʻyicha sertifikatlar tez orada paydo boʻladi. Keyinroq qaytib keling.',
+      },
+      clubTier: {
+        up: 'Tabriklaymiz! LUMMI Clubdagi darajangiz — «{name}»: endi har buyurtmadan {percent}% ball. 🎁',
+        warn: 'LUMMI Clubdagi «{name}» darajangiz {date} kuni pasayishi mumkin: uni saqlash uchun shu sanagacha buyurtma bering.',
+        down: 'LUMMI Clubdagi darajangiz endi «{name}»: har buyurtmadan {percent}% ball. Yangi xaridlar darajani qaytaradi.',
+        none: 'LUMMI Club darajasi olib tashlandi: yangi buyurtma bilan qaytadi.',
       },
       birthdayCoupon:
         'Yaqinlashayotgan tugʻilgan kuningiz bilan tabriklaymiz! 🎁\nSizga LUMMI iforlariga −{percent}% kupon sovgʻa qilamiz, chegirma {max}gacha. Kupon {until} kuni oxirigacha amal qiladi va savatda oʻzi qoʻllanadi.',

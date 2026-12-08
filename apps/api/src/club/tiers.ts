@@ -81,6 +81,12 @@ export async function tierSpend(
   return new Map(spent.map((r) => [r.customerId, r.total]));
 }
 
+/** Who moved (the keys before and after) and who was warned of a fall today. */
+export interface TierChanges {
+  changed: { customerId: number; from: string | null; to: string | null }[];
+  warned: number[];
+}
+
 /**
  * Recomputes every tier (TZ §2.4, ADR 0050): the goods after discounts of the orders delivered in
  * the last `club.tierWindowDays` days since the Club launched (no delivery, no returns: only
@@ -88,12 +94,9 @@ export async function tierSpend(
  * applied after 14 days at most once a month. Returns the customers whose tier changed, with the
  * key they now hold, so the caller can tell them.
  */
-export async function recalculateTiers(
-  tx: DbOrTx,
-  now: Date,
-): Promise<{ customerId: number; from: string | null; to: string | null }[]> {
+export async function recalculateTiers(tx: DbOrTx, now: Date): Promise<TierChanges> {
   const s = await readSettings(tx, ['club.enabled', 'club.tiers', 'club.tierWindowDays']);
-  if (!s['club.enabled']) return [];
+  if (!s['club.enabled']) return { changed: [], warned: [] };
   const since = new Date(now.getTime() - s['club.tierWindowDays'] * DAY_MS);
 
   const spentBy = await tierSpend(tx, since);
@@ -104,7 +107,8 @@ export async function recalculateTiers(
     .where(isNotNull(customers.clubTier));
   const ids = new Set([...spentBy.keys(), ...holders.map((h) => h.id)]);
 
-  const changed: { customerId: number; from: string | null; to: string | null }[] = [];
+  const changed: TierChanges['changed'] = [];
+  const warned: number[] = [];
   for (const id of ids) {
     const [c] = await tx.select().from(customers).where(eq(customers.id, id)).for('update');
     if (!c) continue;
@@ -118,12 +122,13 @@ export async function recalculateTiers(
       { warnDays: WARN_DAYS, minHoldDays: MIN_HOLD_DAYS },
     );
     if (move.kind === 'keep') continue;
-    if (move.kind === 'warn')
+    if (move.kind === 'warn') {
       await tx
         .update(customers)
         .set({ clubTierDowngradeNoticeAt: now })
         .where(eq(customers.id, id));
-    else if (move.kind === 'clear_warning')
+      warned.push(id);
+    } else if (move.kind === 'clear_warning')
       await tx
         .update(customers)
         .set({ clubTierDowngradeNoticeAt: null })
@@ -136,5 +141,5 @@ export async function recalculateTiers(
       changed.push({ customerId: id, from: c.clubTier, to: move.key });
     }
   }
-  return changed;
+  return { changed, warned };
 }

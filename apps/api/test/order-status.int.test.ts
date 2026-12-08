@@ -1017,6 +1017,13 @@ describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
     await tick();
     const [c] = await t.db.select().from(customers).where(eq(customers.id, o.customerId));
     expect(c).toMatchObject({ clubTier: 'club', clubTierDowngradeNoticeAt: null });
+    // told once, in their language, with the owner's tier name
+    const told = (await messages()).filter((m) => /LUMMI Club/.test(m.text));
+    expect(told.map((m) => m.text)).toEqual([
+      expect.stringContaining('Ваш уровень в LUMMI Club — «'),
+    ]);
+    await tick();
+    expect((await messages()).filter((m) => /LUMMI Club/.test(m.text))).toHaveLength(1);
   });
 
   it('takes the earned points back when the order is returned, and the books stay whole', async () => {
