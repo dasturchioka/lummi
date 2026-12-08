@@ -51,6 +51,20 @@ const rowsOf = () =>
     checked: r.getAttribute('aria-checked') === 'true',
   }));
 
+describe('CartView: what the discount saves', () => {
+  it('struck total and «Вы экономите …» when a discount applies; nothing without one', () => {
+    const { quote } = CART_FIXTURES.discount;
+    render(<CartView cart={CART_FIXTURES.discount} />);
+    const saved = quote.withoutDiscount.total - quote.total;
+    expect(saved).toBeGreaterThan(0);
+    expect(read(screen.getByTestId('you-save'))).toContain('Вы экономите');
+    expect(read(screen.getByTestId('totals'))).toContain('Было');
+    cleanup();
+    render(<CartView cart={CART_FIXTURES.plain} />);
+    expect(screen.queryByTestId('you-save')).toBeNull();
+  });
+});
+
 describe('CartView: the discount switch (#39)', () => {
   it('lists every choice with its total, «Не применять» last, the applied one checked', () => {
     render(<CartView cart={CART_FIXTURES['choice-auto']} />);

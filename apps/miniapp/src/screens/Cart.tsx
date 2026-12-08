@@ -30,7 +30,7 @@ import { OrderLine } from '../orders/OrderLine';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Figure } from '../ui/Figure';
-import { BagIcon, CheckIcon, MinusIcon, PlusIcon, Spinner, TrashIcon } from '../ui/icons';
+import { BagIcon, CheckIcon, MinusIcon, PlusIcon, Spinner, TagIcon, TrashIcon } from '../ui/icons';
 import { DiscountRow } from '../ui/DiscountRow';
 import { Money } from '../ui/Money';
 import { Screen } from '../ui/Screen';
@@ -507,6 +507,8 @@ function Totals({ cart, onCheckout }: { cart: CartDto; onCheckout: () => void })
   const { quote } = cart;
   const row = 'flex items-baseline justify-between gap-4';
   const canBuy = quote.itemsSubtotal > 0;
+  // what this cart's discount saves in all: the total without it less the total with it
+  const saved = Math.max(0, quote.withoutDiscount.total - quote.total);
   return (
     <section
       aria-label={t.cart.total}
@@ -540,10 +542,28 @@ function Totals({ cart, onCheckout }: { cart: CartDto; onCheckout: () => void })
       </dl>
       <div className="mt-3.5 flex items-baseline justify-between gap-4 border-t border-totals-ink/20 pt-3.5">
         <span className="type-total">{t.cart.total}</span>
-        <span className="type-total">
-          <Figure amount={quote.total} />
+        <span className="flex items-baseline gap-2.5">
+          {saved > 0 ? (
+            // the price without the discount, struck: the anchor the saving is read against
+            <s className="type-price text-totals-ink/55 decoration-totals-ink/55">
+              <span className="sr-only">{t.cart.was}: </span>
+              <Figure amount={quote.withoutDiscount.total} />
+            </s>
+          ) : null}
+          <span className="type-total">
+            <Figure amount={quote.total} />
+          </span>
         </span>
       </div>
+      {saved > 0 ? (
+        <p
+          className="type-price mt-2 flex items-center justify-end gap-1.5 text-totals-accent"
+          data-testid="you-save"
+        >
+          <TagIcon size={16} className="shrink-0" />
+          {fill(t.cart.youSave, { amount: formatMoney(saved, language) })}
+        </p>
+      ) : null}
       <Button
         block
         disabled={!canBuy}
