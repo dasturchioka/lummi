@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { CreateOrderBody } from '@lummi/contracts';
-import { eq, orders, settings as settingsTable } from '@lummi/db';
+import { eq, orderEvents, orders, settings as settingsTable } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { balanceOf, grantLot } from '../src/loyalty/ledger';
@@ -39,6 +39,7 @@ const ali: TestUser = { id: 91, first_name: 'Ali', language_code: 'ru' };
 type Client = Awaited<ReturnType<typeof shopper>>;
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
 
 async function customerIdOf(c: Client) {
   const me = await c.me.get();
@@ -159,6 +160,37 @@ describe('cashback on delivery (TZ 2.4)', () => {
     t.edges.clock.set(at(7));
     await tick();
     expect(await balanceOf(t.db, customerId, at(7))).toEqual({ available: 10_950, pending: 0 });
+  });
+
+  it('the system delivering a parcel 72 h after the handover earns the same cashback as a click', async () => {
+    const { customerId, number } = await ordered();
+    const now = t.edges.clock.now();
+    // the owner switched automatic delivery on an hour ago; the parcel was handed over just now
+    await t.db
+      .insert(settingsTable)
+      .values({ key: 'orders.autoDeliver', value: true, updatedAt: new Date(now.getTime() - HOUR) })
+      .onConflictDoUpdate({ target: settingsTable.key, set: { value: true } });
+    const [row] = await t.db.select().from(orders).where(eq(orders.number, number));
+    await t.db.update(orders).set({ status: 'handed_to_bts' }).where(eq(orders.id, row!.id));
+    await t.db.insert(orderEvents).values({
+      orderId: row!.id,
+      fromStatus: 'assembling',
+      toStatus: 'handed_to_bts',
+      action: 'hand_to_bts',
+      actorType: 'staff',
+      createdAt: now,
+    });
+
+    t.edges.clock.set(new Date(now.getTime() + 72 * HOUR));
+    await tick();
+    await tick();
+
+    const after = await t.db.select().from(orders).where(eq(orders.id, row!.id));
+    expect(after[0]!.status).toBe('delivered');
+    expect(await balanceOf(t.db, customerId, t.edges.clock.now())).toEqual({
+      available: 0,
+      pending: 10_950,
+    });
   });
 
   it('a return before the seventh day leaves nothing, after it takes the unspent points back', async () => {

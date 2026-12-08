@@ -353,6 +353,35 @@ export const settingDefinitions = {
       uz: 'Chek hali yuklanmagan boʻlsa, bot bandlik tugashidan qancha vaqt oldin toʻlov haqida eslatadi. 7 200 soniya = 2 soat.',
     },
   },
+  /**
+   * «Доставлен» by itself (TZ Etap 2 §2.10, ADR 0051). Off until the owner turns it on; only the
+   * orders handed to BTS after the moment it was turned on are delivered this way (the moment is the
+   * setting row's own `updated_at`), so the old parcels never get delivered, rated and paid in
+   * points all at once.
+   */
+  'orders.autoDeliver': {
+    schema: z.boolean(),
+    default: false,
+    area: 'shop',
+    unit: 'none',
+    label: { ru: 'Автоматически «Доставлен»', uz: 'Avtomatik «Yetkazildi»' },
+    hint: {
+      ru: 'Выключено по умолчанию. Включите, когда готовы: затронет только заказы, переданные в BTS после включения. Если клиент пишет, что не получил, менеджер вручную возвращает статус.',
+      uz: 'Odatda oʻchiq. Tayyor boʻlganda yoqing: faqat yoqilgandan keyin BTS’ga topshirilgan buyurtmalarga taʼsir qiladi. Mijoz olmaganini yozsa, menejer holatni qoʻlda qaytaradi.',
+    },
+  },
+  /** How long after «Передан в BTS» an order becomes «Доставлен» by itself (TZ Etap 2 §3: 72 h). */
+  'orders.autoDeliverHours': {
+    schema: z.number().int().min(1).max(720),
+    default: 72,
+    area: 'shop',
+    unit: 'hours',
+    label: { ru: 'Через сколько часов «Доставлен»', uz: 'Necha soatdan keyin «Yetkazildi»' },
+    hint: {
+      ru: 'Часы после «Передан в BTS». По Узбекистану доставка занимает не больше 3 дней, поэтому 72.',
+      uz: '«BTS’ga topshirildi» dan keyingi soatlar. Oʻzbekiston boʻylab yetkazish 3 kundan oshmaydi, shuning uchun 72.',
+    },
+  },
   /** The longest greeting card text of a gift order («Это подарок», spec Changes 2026-11-07). */
   'orders.giftMessageMaxLength': {
     schema: z.number().int().min(10).max(1000),
@@ -598,7 +627,7 @@ export const settingDefinitions = {
       after: { ru: 'После скидки', uz: 'Chegirmadan keyin' },
     },
   },
-  /** LUMMI Club (ADR 0049): off until the owner turns it on, so a release changes nothing by itself. */
+  /** LUMMI Club (ADR 0051): off until the owner turns it on, so a release changes nothing by itself. */
   'loyalty.enabled': {
     schema: z.boolean(),
     default: false,

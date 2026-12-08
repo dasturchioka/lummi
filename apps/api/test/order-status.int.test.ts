@@ -16,6 +16,7 @@ import {
   outbox,
   receipts,
   regions,
+  settings,
   volumes,
 } from '@lummi/db';
 import pg from 'pg';
@@ -862,5 +863,77 @@ describe('transition(): one door for every caller (ADR 0011, 0006, 0010)', () =>
         ],
       },
     });
+  });
+});
+
+describe('«Доставлен» by itself, 72 h after «Передан в BTS» (ADR 0051)', () => {
+  /** The owner turns `orders.autoDeliver` on at the fake clock's now (the row's `updated_at`). */
+  const turnOn = (at: Date) =>
+    t.db
+      .insert(settings)
+      .values({ key: 'orders.autoDeliver', value: true, updatedAt: at })
+      .onConflictDoUpdate({ target: settings.key, set: { value: true, updatedAt: at } });
+
+  async function handedOrder() {
+    const client = await shopper();
+    const number = await placeOrder(client, await firstSlug());
+    await walkTo(number, 'handed_to_bts');
+    return number;
+  }
+
+  it('does nothing while the switch is off, however long the parcel is on the road', async () => {
+    const number = await handedOrder();
+    t.edges.clock.advance(200 * HOUR);
+    await tick();
+    expect((await orderRow(number)).status).toBe('handed_to_bts');
+  });
+
+  it('delivers the parcel handed over after the switch, at 72 h and not before, as the system', async () => {
+    await turnOn(t.edges.clock.now());
+    const number = await handedOrder();
+    t.edges.clock.advance(72 * HOUR - MIN);
+    await tick();
+    expect((await orderRow(number)).status).toBe('handed_to_bts');
+
+    t.edges.clock.advance(MIN);
+    await tick();
+    await tick();
+    expect((await orderRow(number)).status).toBe('delivered');
+    const events = (await eventsOf(number)).filter((e) => e.toStatus === 'delivered');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      fromStatus: 'handed_to_bts',
+      actorType: 'system',
+      actorId: null,
+    });
+    const audit = await t.db.select().from(auditLog).where(eq(auditLog.action, 'order.delivered'));
+    expect(audit.map((a) => [a.actorType, a.actorId])).toEqual([['system', null]]);
+  });
+
+  it('leaves a parcel that was already on the road when the switch went on', async () => {
+    const number = await handedOrder();
+    t.edges.clock.advance(10 * HOUR);
+    await turnOn(t.edges.clock.now());
+    t.edges.clock.advance(200 * HOUR);
+    await tick();
+    expect((await orderRow(number)).status).toBe('handed_to_bts');
+  });
+
+  it('does not touch a parcel a manager cancelled or delivered first', async () => {
+    await turnOn(t.edges.clock.now());
+    const number = await handedOrder();
+    const { id } = await orderRow(number);
+    const out = await machine().transition(
+      id,
+      'deliver',
+      await staff(),
+      'handed_to_bts',
+      undefined,
+    );
+    expect(out.kind).toBe('done');
+    t.edges.clock.advance(100 * HOUR);
+    await tick();
+    const delivered = (await eventsOf(number)).filter((e) => e.toStatus === 'delivered');
+    expect(delivered.map((e) => e.actorType)).toEqual(['staff']);
   });
 });
