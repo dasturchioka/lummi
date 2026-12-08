@@ -152,3 +152,34 @@ export async function pointsSpentOn(tx: DbOrTx, orderId: number): Promise<number
     );
   return row?.net ?? 0;
 }
+
+/**
+ * A returned order takes back the points it earned (TZ Etap 2 §2.4, ADR 0050): what is left of its
+ * purchase lot is written off with a `clawback` entry. Points the customer has already spent stay
+ * spent: the balance never goes negative. Safe to repeat: a lot with nothing left is not touched.
+ */
+export async function clawbackPoints(tx: DbOrTx, orderId: number): Promise<void> {
+  const lots = await tx
+    .select()
+    .from(pointsLots)
+    .where(
+      and(
+        eq(pointsLots.orderId, orderId),
+        eq(pointsLots.kind, 'purchase'),
+        gt(pointsLots.remaining, 0),
+      ),
+    )
+    .for('update');
+  for (const lot of lots) {
+    await tx.update(pointsLots).set({ remaining: 0 }).where(eq(pointsLots.id, lot.id));
+    await tx.insert(pointsEntries).values({
+      customerId: lot.customerId,
+      kind: 'clawback',
+      delta: -lot.remaining,
+      lotId: lot.id,
+      orderId,
+      reason: 'order_returned',
+      actorType: 'system',
+    });
+  }
+}

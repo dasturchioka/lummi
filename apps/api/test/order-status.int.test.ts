@@ -1019,6 +1019,27 @@ describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
     expect(c).toMatchObject({ clubTier: 'club', clubTierDowngradeNoticeAt: null });
   });
 
+  it('takes the earned points back when the order is returned, and the books stay whole', async () => {
+    await clubOn(t.edges.clock.now());
+    const number = await deliveredOrder();
+    await tick();
+    const o = await orderRow(number);
+    const [lot] = await lotsOf(o.id);
+    const out = await machine().transition(o.id, 'return', await staff(), 'delivered', {
+      reason: 'Не подошёл',
+      lines: [{ position: 0, backToStock: true }],
+    } as never);
+    expect(out.kind).toBe('done');
+    expect((await lotsOf(o.id))[0]!.remaining).toBe(0);
+    const rows = await t.db.select().from(pointsEntries).where(eq(pointsEntries.lotId, lot!.id));
+    expect(rows.map((e) => [e.kind, e.delta])).toEqual([
+      ['earn', lot!.amount],
+      ['clawback', -lot!.amount],
+    ]);
+    await tick(); // the points sweep must not give the returned order a second lot
+    expect(await lotsOf(o.id)).toHaveLength(1);
+  });
+
   it('does nothing while the Club is off', async () => {
     const number = await deliveredOrder();
     await tick();

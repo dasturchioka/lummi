@@ -6,7 +6,7 @@ import {
   closeCertificateOpenedBy,
   issueDiscoveryCertificate,
 } from '../club/certificates';
-import { releasePoints } from '../club/points';
+import { clawbackPoints, releasePoints } from '../club/points';
 import { releaseEntitlements } from '../entitlements/entitlements';
 import { voidPromoUse } from '../promo/promo-codes';
 import { EDGES } from '../tokens';
@@ -62,5 +62,7 @@ export class DiscountSourceHooks {
   async closeRightsOpenedBy(tx: DbOrTx, order: OrderRow): Promise<void> {
     await closeUpgradeRightsOpenedBy(tx, order.id, this.edges.clock.now());
     await closeCertificateOpenedBy(tx, order.id, this.edges.clock.now());
+    // the points the returned order earned are taken back, never below zero (ADR 0050)
+    await clawbackPoints(tx, order.id);
   }
 }
