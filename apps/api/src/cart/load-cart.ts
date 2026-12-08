@@ -86,9 +86,14 @@ export interface DiscoveryLineView extends LineBase {
   items: SetItem[];
 }
 
-/** A builder set: five fragrances, one 10 ml of each (`volumeId`) per set unit. */
+/**
+ * A builder set: five fragrances, or a constructor set's own count (2026-12-08), one 10 ml of each
+ * (`volumeId`) per set unit. `key` and `setName` name the constructor set; null on the main set's builder.
+ */
 export interface BuilderLineView extends LineBase {
   kind: 'builder_set';
+  key: string | null;
+  setName: { ru: string; uz: string } | null;
   items: (SetItem & { volumeId: number })[];
   /** Which picks leave the line sold out; `inCart`: only because an earlier line took the last unit. */
   short: { slug: string; name: string; inCart: boolean }[];
@@ -155,7 +160,7 @@ export interface StoredLine {
   kind: LineKind;
   volumeId: number | null;
   fragranceIds: number[] | null;
-  /** Which Discovery set a `discovery_set` line holds (its key); null on the other kinds. */
+  /** Which Discovery set a `discovery_set` line holds, or which constructor set a `builder_set` line is for (its key); null on a volume and on the main set's builder. */
   setKey: string | null;
   qty: number;
 }
@@ -182,7 +187,8 @@ export async function readCartLines(tx: DbOrTx, customerId: number): Promise<Sto
     .from(cartLines)
     .where(eq(cartLines.customerId, customerId))
     .orderBy(asc(cartLines.id));
-  return rows.map((r) => ({ ...r, setKey: r.kind === 'discovery_set' ? r.setKey : null }));
+  // a builder line names its constructor set; null is the main set's builder
+  return rows.map((r) => ({ ...r, setKey: r.kind === 'volume' ? null : r.setKey }));
 }
 
 /** The cart's quote: `loadQuote` with the cart as the line source. */
@@ -253,9 +259,10 @@ export async function loadQuote(
   // builder set from each chosen 10 ml at the main set's price.
   const setRows = stored.filter((l) => l.kind !== 'volume');
   const discovery = new Map<string, DiscoveryState>();
+  // the main set's builder (no key) is priced at the main set; a constructor set's line at its own
   const wantedSets = new Set<string>(
     setRows.flatMap((r) =>
-      r.kind === 'builder_set' ? [MAIN_SET_KEY] : r.setKey ? [r.setKey] : [],
+      r.kind === 'builder_set' ? [r.setKey ?? MAIN_SET_KEY] : r.setKey ? [r.setKey] : [],
     ),
   );
   for (const key of [...wantedSets].sort()) discovery.set(key, await loadDiscovery(tx, key));
@@ -350,9 +357,14 @@ export async function loadQuote(
       });
     } else {
       const five = (sr.fragranceIds ?? []).flatMap((id) => tenMlOfFragrance.get(id) ?? []);
+      const constructorSet = sr.setKey ? discovery.get(sr.setKey) : undefined;
+      // a constructor set's line needs the set on sale with the count it asks (a hidden one, one
+      // the owner made fixed or resized since: flagged like a sold-out line, kept in the cart)
+      const size = constructorSet ? (constructorSet.row.builderSize ?? 0) : SET_SIZE;
+      const onSale = !constructorSet || !constructorSet.row.hidden;
       const view = capped(
         sr.qty,
-        five.length === SET_SIZE
+        onSale && size > 0 && five.length === size && (sr.fragranceIds ?? []).length === size
           ? Math.min(...five.map((t) => left(t.fragranceId, SET_VIAL_ML)))
           : 0,
       );
@@ -369,8 +381,12 @@ export async function loadQuote(
         );
       setLines.push({
         kind: 'builder_set',
+        key: constructorSet?.key ?? null,
+        setName: constructorSet
+          ? { ru: constructorSet.row.nameRu, uz: constructorSet.row.nameUz }
+          : null,
         lineId: sr.lineId,
-        photo: null,
+        photo: constructorSet?.row.photoHash ?? null,
         items: five.map((t) => ({
           fragranceId: t.fragranceId,
           volumeId: t.volumeId,
@@ -426,7 +442,7 @@ export async function loadQuote(
       item: { kind: 'set' },
       qty: l.qty,
       price: {
-        regular: discovery.get(l.kind === 'discovery_set' ? l.key : MAIN_SET_KEY)?.row.price ?? 0,
+        regular: discovery.get(l.key ?? MAIN_SET_KEY)?.row.price ?? 0,
         markdown: null,
       },
       soldOut: l.soldOut,
@@ -613,7 +629,14 @@ export function toLineDto(l: CartLineView): DistributiveOmit<CartLineDto, 'id'> 
         ml: l.ml as 10 | 30 | 50,
       };
     case 'builder_set':
-      return { ...base, kind: l.kind, fragrances: fragrancesOf(l.items), short: l.short };
+      return {
+        ...base,
+        kind: l.kind,
+        key: l.key,
+        setName: l.setName,
+        fragrances: fragrancesOf(l.items),
+        short: l.short,
+      };
     case 'discovery_set':
       return {
         ...base,

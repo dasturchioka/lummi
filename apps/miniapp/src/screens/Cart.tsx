@@ -358,7 +358,7 @@ function Line({
                   className={`type-name mt-px text-[18px] text-pretty [overflow-wrap:anywhere] ${out ? 'text-muted' : 'text-ink'}`}
                   data-testid="set-name"
                 >
-                  {line.kind === 'discovery_set' ? line.setName[language] : s.lineBuilder}
+                  {(line.setName ?? { ru: s.lineBuilder, uz: s.lineBuilder })[language]}
                 </p>
               </>
             )}
@@ -405,10 +405,18 @@ function Line({
               type="button"
               data-testid="edit-builder"
               onClick={() =>
-                void router.navigate({
-                  to: '/sets/builder',
-                  search: { pick: line.fragrances.map((f) => f.slug).join(',') },
-                })
+                void router.navigate(
+                  line.key
+                    ? {
+                        to: '/sets/$key',
+                        params: { key: line.key },
+                        search: { pick: line.fragrances.map((f) => f.slug).join(',') },
+                      }
+                    : {
+                        to: '/sets/builder',
+                        search: { pick: line.fragrances.map((f) => f.slug).join(',') },
+                      },
+                )
               }
               className="type-caption self-start font-medium text-ink underline underline-offset-4"
             >

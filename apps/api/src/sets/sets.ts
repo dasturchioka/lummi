@@ -61,6 +61,14 @@ export async function listDiscoverySets(db: DbOrTx): Promise<DiscoverySetRow[]> 
 }
 
 /**
+ * The Discovery sets that are boxes (not constructor sets, 2026-12-08): the ones with a
+ * composition and stock of their own, which the stock page, the assembly and the Uzum sales work on.
+ */
+export async function listBoxSets(db: DbOrTx): Promise<DiscoverySetRow[]> {
+  return (await listDiscoverySets(db)).filter((r) => !isConstructor(r));
+}
+
+/**
  * Locks the rows of the given Discovery sets `FOR UPDATE` in ascending key, after the fragrances
  * (ADR 0043): the order every checkout, handover, Uzum sale and assembly takes them in, so none
  * waits on another. The rows as they are under the lock. The one place that takes it.
@@ -112,8 +120,19 @@ export function discoveryAvailable(
   reserved: number,
   composed: number,
 ): number {
+  // a constructor set has no boxes of its own: what is available depends on the customer's picks
+  if (isConstructor(row)) return 0;
   return isSetComplete(row.key, composed) ? available(row.onHand, reserved) : 0;
 }
+
+/** A constructor set (2026-12-08): the customer picks its fragrances, so it has no composition and no boxes. */
+export const isConstructor = (row: Pick<DiscoverySetRow, 'builderSize'>): boolean =>
+  row.builderSize !== null;
+
+/** How many fragrances a builder pick holds: the constructor set's own count, five for the main set's builder. */
+export const builderSizeOf = (
+  row: Pick<DiscoverySetRow, 'builderSize'> | null | undefined,
+): number => row?.builderSize ?? SET_SIZE;
 
 export interface DiscoveryState {
   key: string;
@@ -204,9 +223,11 @@ export async function tenMlOf(
   }));
 }
 
-/** A builder set takes one 10 ml fill of each of its five: as many sets as the scarcest allows. */
-export const builderAvailable = (tenMl: readonly { available: number }[]): number =>
-  tenMl.length === SET_SIZE ? Math.min(...tenMl.map((t) => t.available)) : 0;
+/** A builder set takes one 10 ml fill of each of its picks (`size`): as many sets as the scarcest allows. */
+export const builderAvailable = (
+  tenMl: readonly { available: number }[],
+  size: number = SET_SIZE,
+): number => (tenMl.length === size ? Math.min(...tenMl.map((t) => t.available)) : 0);
 
 export type BuilderPick =
   | { ok: true; tenMl: TenMl[] }
@@ -214,12 +235,16 @@ export type BuilderPick =
   | { ok: false; reason: 'unavailable'; slugs: string[] };
 
 /**
- * Judges a builder choice: exactly five different slugs, all existing and visible, each with a
- * 10 ml available. The order of `tenMl` follows `slugs`. The API checks this again on the
- * request's own transaction; the body schema already refuses a wrong count or a repeat.
+ * Judges a builder choice: exactly `size` different slugs (five for the main set's builder), all
+ * existing and visible, each with a 10 ml available. The order of `tenMl` follows `slugs`. The API
+ * checks this again on the request's own transaction; the body schema already refuses a repeat.
  */
-export function judgeBuilderPick(slugs: readonly string[], found: readonly TenMl[]): BuilderPick {
-  if (slugs.length !== SET_SIZE || new Set(slugs).size !== SET_SIZE) {
+export function judgeBuilderPick(
+  slugs: readonly string[],
+  found: readonly TenMl[],
+  size: number = SET_SIZE,
+): BuilderPick {
+  if (slugs.length !== size || new Set(slugs).size !== size) {
     return { ok: false, reason: 'invalid' };
   }
   // a hidden fragrance answers like an unknown one: the builder never confirms it exists

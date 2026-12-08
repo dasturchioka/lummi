@@ -961,7 +961,7 @@ const describers: Record<string, Describer> = {
 
   // the Target column names the set (the API looks its name up by key, ADR 0044)
   'sets.discovery_created': (c) => {
-    c.take('vialMl', 'name', 'price', 'hidden', 'composition');
+    c.take('vialMl', 'name', 'price', 'hidden', 'composition', 'builderSize');
     const d = c.t.audit.detail;
     const s = c.t.sets;
     const name = isRecord(c.p.name) ? c.p.name : {};
@@ -977,11 +977,22 @@ const describers: Record<string, Describer> = {
       fill(d.field, { label: s.nameUz, value: valueText(c, name.uz) }),
       fill(d.field, { label: s.price, value: money(c, int(c.p.price) ?? 0) }),
       fill(d.field, { label: s.onSale, value: valueText(c, c.p.hidden !== true) }),
-      fill(d.composition, { list: clip(composition.join(', ')) }),
+      int(c.p.builderSize) !== null
+        ? fill(d.field, { label: s.constructorSize, value: valueText(c, c.p.builderSize) })
+        : fill(d.composition, { list: clip(composition.join(', ')) }),
     ];
   },
   'sets.discovery_changed': (c) => {
-    c.take('vialMl', 'name', 'hidden', 'price', 'uzumUrl', 'description', 'composition');
+    c.take(
+      'vialMl',
+      'name',
+      'hidden',
+      'price',
+      'uzumUrl',
+      'description',
+      'composition',
+      'builderSize',
+    );
     const d = c.t.audit.detail;
     const s = c.t.sets;
     const setNames = asPair(c.p.name);
@@ -989,6 +1000,7 @@ const describers: Record<string, Describer> = {
     const hidden = asPair(c.p.hidden);
     const price = asPair(c.p.price);
     const comp = asPair(c.p.composition);
+    const builderSize = asPair(c.p.builderSize);
     const names = (v: unknown) =>
       Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
     const before = names(comp?.[0]);
@@ -1023,6 +1035,11 @@ const describers: Record<string, Describer> = {
         price[0] !== price[1] &&
         fill(d.price, { old: money(c, int(price[0]) ?? 0), new: money(c, int(price[1]) ?? 0) }),
       change && fill(d.composition, { list: change }),
+      builderSize &&
+        fill(d.field, {
+          label: s.constructorSize,
+          value: `${valueText(c, builderSize[0])} → ${valueText(c, builderSize[1])}`,
+        }),
       desc && fill(d.field, { label: s.descriptionLabel, value: '✎' }),
       uzum &&
         uzum[0] !== uzum[1] &&

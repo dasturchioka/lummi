@@ -27,6 +27,16 @@ export class SetsController {
     });
   }
 
+  @TsRestHandler(contract.sets.builderOf)
+  builderOf() {
+    return tsRestHandler(contract.sets.builderOf, async ({ params }) => {
+      const builder = await this.sets.builderOf(params.key);
+      return builder
+        ? { status: 200 as const, body: builder }
+        : { status: 404 as const, body: { code: 'not_found' as const } };
+    });
+  }
+
   @TsRestHandler(contract.sets.builder)
   builder() {
     return tsRestHandler(contract.sets.builder, async () => ({

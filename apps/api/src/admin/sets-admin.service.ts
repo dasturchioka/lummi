@@ -1,5 +1,10 @@
 import type { AdminDiscoverySet, DiscoverySetInput, NewDiscoverySet } from '@lummi/contracts';
-import { asDiscoveryVialMl, fixedSetSize } from '@lummi/contracts/constants';
+import {
+  asDiscoveryVialMl,
+  isSetComplete,
+  SET_MIN_SIZE,
+  SET_VIAL_ML,
+} from '@lummi/contracts/constants';
 import {
   discoverySet,
   discoverySetItems,
@@ -57,7 +62,17 @@ export class SetsAdminService {
    */
   async create(actor: StaffRow, input: NewDiscoverySet): Promise<Outcome<AdminDiscoverySet>> {
     return this.db.transaction(async (tx) => {
-      if (!(await allExist(tx, input.composition))) {
+      // a constructor set (2026-12-08) has a count and no composition, only in 10 ml; any other has a composition
+      const composition = input.composition ?? [];
+      if (input.builderSize !== undefined) {
+        if (composition.length > 0)
+          return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
+        if (input.vialMl !== SET_VIAL_ML)
+          return { ok: false, reason: 'invalid', fields: ['vialMl'] } as const;
+      } else if (composition.length < SET_MIN_SIZE) {
+        return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
+      }
+      if (!(await allExist(tx, composition))) {
         return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
       }
       // two creates at once must not pick the same key
@@ -79,15 +94,17 @@ export class SetsAdminService {
         uzumUrl: input.uzumUrl || null,
         descriptionRu: input.description?.ru || null,
         descriptionUz: input.description?.uz || null,
+        builderSize: input.builderSize ?? null,
         isPlaceholder: false,
       });
-      await tx.insert(discoverySetItems).values(
-        input.composition.map((fragranceId, i) => ({
-          setKey: key,
-          position: i + 1,
-          fragranceId,
-        })),
-      );
+      if (composition.length > 0)
+        await tx.insert(discoverySetItems).values(
+          composition.map((fragranceId, i) => ({
+            setKey: key,
+            position: i + 1,
+            fragranceId,
+          })),
+        );
       const after = await readComposition(tx, key);
       await this.audit.record(tx, {
         actor: { type: 'staff', id: actor.id },
@@ -100,6 +117,7 @@ export class SetsAdminService {
           price: input.price,
           hidden: input.hidden,
           ...(input.description ? { description: input.description } : {}),
+          ...(input.builderSize === undefined ? {} : { builderSize: input.builderSize }),
           composition: after.map((f) => f.name),
         },
       });
@@ -114,25 +132,38 @@ export class SetsAdminService {
     input: DiscoverySetInput,
   ): Promise<Outcome<AdminDiscoverySet> | { ok: false; reason: 'not_found' }> {
     return this.db.transaction(async (tx) => {
-      if (!(await allExist(tx, input.composition))) {
+      const composition = input.composition ?? [];
+      if (!(await allExist(tx, composition))) {
         return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
       }
       const old = await findDiscoverySet(tx, key, true);
       if (!old) return { ok: false, reason: 'not_found' } as const;
-      // the main set and the 5 × 5 ml set stay at five; the owner's own take 2 to 10 (ADR 0047)
-      const fixed = fixedSetSize(key);
-      if (fixed !== null && input.composition.length !== fixed) {
-        return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
+      // A set stays what it was made (2026-12-08): a constructor set keeps a count and takes no
+      // composition, a fixed one the other way round; turning one into the other would strand the
+      // carts and orders that hold it.
+      if (old.builderSize !== null) {
+        if (input.builderSize === undefined)
+          return { ok: false, reason: 'invalid', fields: ['builderSize'] } as const;
+        if (composition.length > 0)
+          return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
+      } else {
+        if (input.builderSize !== undefined)
+          return { ok: false, reason: 'invalid', fields: ['builderSize'] } as const;
+        // the main set and the 5 × 5 ml set stay at five; the owner's own take 2 to 10 (ADR 0047)
+        if (!isSetComplete(key, composition.length))
+          return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
       }
       const before = await readComposition(tx, key);
-      await tx.delete(discoverySetItems).where(eq(discoverySetItems.setKey, key));
-      await tx.insert(discoverySetItems).values(
-        input.composition.map((fragranceId, i) => ({
-          setKey: key,
-          position: i + 1,
-          fragranceId,
-        })),
-      );
+      if (old.builderSize === null) {
+        await tx.delete(discoverySetItems).where(eq(discoverySetItems.setKey, key));
+        await tx.insert(discoverySetItems).values(
+          composition.map((fragranceId, i) => ({
+            setKey: key,
+            position: i + 1,
+            fragranceId,
+          })),
+        );
+      }
       await tx
         .update(discoverySet)
         .set({
@@ -140,6 +171,7 @@ export class SetsAdminService {
           nameUz: input.name.uz,
           hidden: input.hidden,
           price: input.price,
+          ...(input.builderSize === undefined ? {} : { builderSize: input.builderSize }),
           ...(input.uzumUrl === undefined ? {} : { uzumUrl: input.uzumUrl || null }),
           ...(input.description === undefined
             ? {}
@@ -181,6 +213,9 @@ export class SetsAdminService {
                   input.description,
                 ],
               }),
+          ...(old.builderSize !== input.builderSize && input.builderSize !== undefined
+            ? { builderSize: [old.builderSize, input.builderSize] }
+            : {}),
           composition: [before.map((f) => f.name), after.map((f) => f.name)],
         },
       });
@@ -265,6 +300,7 @@ function toAdmin({ row, composition, reserved, available }: DiscoveryState): Adm
     uzumUrl: row.uzumUrl,
     description: { ru: row.descriptionRu ?? '', uz: row.descriptionUz ?? '' },
     isPlaceholder: row.isPlaceholder,
+    builderSize: row.builderSize,
     composition: composition.map((f) => ({ id: f.id, name: f.name, hidden: f.hidden })),
   };
 }

@@ -339,7 +339,7 @@ export class OrdersService {
       ]);
       // then each Discovery set a line holds (a gift code's is the main one), in ascending key
       await lockDiscoverySets(tx, [
-        ...wanted.flatMap((w) => (w.kind === 'discovery_set' && w.setKey ? [w.setKey] : [])),
+        ...wanted.flatMap((w) => (w.kind !== 'volume' && w.setKey ? [w.setKey] : [])),
         ...(promoGift?.kind === 'discovery_set' ? [MAIN_SET_KEY] : []),
       ]);
       // The entered promo code's row last (ADR 0005): a concurrent order for its last use waits
@@ -502,10 +502,12 @@ export class OrdersService {
             return {
               ...base,
               kind: l.kind,
-              nameRu: l.kind === 'discovery_set' ? l.setName.ru : dictionaries.ru.sets.lineBuilder,
-              nameUz: l.kind === 'discovery_set' ? l.setName.uz : dictionaries.uz.sets.lineBuilder,
+              // a constructor set's line (2026-12-08) is named for it and keeps its key; the main
+              // set's builder has neither
+              nameRu: l.setName?.ru ?? dictionaries.ru.sets.lineBuilder,
+              nameUz: l.setName?.uz ?? dictionaries.uz.sets.lineBuilder,
               ml: l.kind === 'discovery_set' ? l.vialMl : SET_VIAL_ML,
-              setKey: l.kind === 'discovery_set' ? l.key : null,
+              setKey: l.key,
               photo: l.photo,
               setVolumeIds: l.kind === 'builder_set' ? l.items.map((i) => i.volumeId) : null,
               setComposition: l.items.map((i) => ({

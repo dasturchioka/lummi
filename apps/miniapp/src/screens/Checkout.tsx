@@ -174,9 +174,10 @@ function BuyNowItem({ line, priced }: { line: BuyNowLineDto; priced: QuoteLine }
   const name =
     line.kind === 'volume'
       ? { ru: line.name, uz: line.name }
-      : line.kind === 'discovery_set'
-        ? line.setName
-        : { ru: setsMessages.ru.sets.lineBuilder, uz: setsMessages.uz.sets.lineBuilder };
+      : (line.setName ?? {
+          ru: setsMessages.ru.sets.lineBuilder,
+          uz: setsMessages.uz.sets.lineBuilder,
+        });
   return (
     <>
       <Card as="ul" className="overflow-hidden" data-testid="buy-now-item">

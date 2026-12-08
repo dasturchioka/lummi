@@ -891,10 +891,21 @@ export const discoverySet = pgTable(
     descriptionUz: text('description_uz'),
     /** Seed price that is ours, not the customer's; none may reach launch. */
     isPlaceholder: boolean('is_placeholder').notNull().default(true),
+    /**
+     * A constructor set (2026-12-08): the customer picks this many different 10 ml fragrances (2 to 10)
+     * instead of the owner fixing them; it has no composition and no boxes of its own, its reserve is
+     * the picked 10 ml bottles', like the main set's builder. Null on a fixed set; the main set's
+     * builder is the older one, lines with no `set_key`, at the main set's price.
+     */
+    builderSize: smallint('builder_size'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     check('discovery_set_vial_ml_check', sql`${t.vialMl} in (5, 10, 30)`),
+    check(
+      'discovery_set_builder_size_check',
+      sql`${t.builderSize} is null or (${t.builderSize} between 2 and 10 and ${t.vialMl} = 10)`,
+    ),
     check('discovery_set_key_check', sql`${t.key} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check('discovery_set_money_check', sql`${t.price} >= 0 and ${t.onHand} >= 0`),
   ],
@@ -949,21 +960,22 @@ export const cartLines = pgTable(
     uniqueIndex('cart_lines_customer_discovery_idx')
       .on(t.customerId, t.setKey)
       .where(sql`kind = 'discovery_set'`),
+    // the main set's builder has no set_key; a constructor set's lines carry theirs
     uniqueIndex('cart_lines_customer_builder_idx')
-      .on(t.customerId, t.fragranceIds)
+      .on(t.customerId, sql`coalesce(set_key, '')`, t.fragranceIds)
       .where(sql`kind = 'builder_set'`),
     index('cart_lines_volume_idx').on(t.volumeId),
     check('cart_lines_qty_check', sql`${t.qty} > 0`),
-    // exactly five fragrance ids and none NULL (distinctness is judged by the builder's rules)
+    // two to ten fragrance ids and none NULL (the count and distinctness are judged by the builder's rules)
     check(
       'cart_lines_fragrance_ids_check',
-      sql`${t.fragranceIds} is null or (cardinality(${t.fragranceIds}) = 5 and array_position(${t.fragranceIds}, null) is null)`,
+      sql`${t.fragranceIds} is null or (cardinality(${t.fragranceIds}) between 2 and 10 and array_position(${t.fragranceIds}, null) is null)`,
     ),
     check(
       'cart_lines_kind_check',
       sql`(kind = 'volume' and volume_id is not null and fragrance_ids is null and set_key is null)
         or (kind = 'discovery_set' and volume_id is null and fragrance_ids is null and set_key is not null)
-        or (kind = 'builder_set' and volume_id is null and cardinality(fragrance_ids) = 5 and set_key is null)`,
+        or (kind = 'builder_set' and volume_id is null and cardinality(fragrance_ids) between 2 and 10)`,
     ),
   ],
 );
@@ -1208,7 +1220,7 @@ export const orderLines = pgTable(
     check('order_lines_qty_check', sql`${t.qty} > 0`),
     check(
       'order_lines_kind_check',
-      sql`(${t.kind}::text = 'volume' and ${t.volumeId} is not null and ${t.setVolumeIds} is null) or (${t.kind}::text = 'builder_set' and ${t.volumeId} is null and cardinality(${t.setVolumeIds}) = 5 and jsonb_array_length(${t.setComposition}) = 5) or (${t.kind}::text = 'discovery_set' and ${t.volumeId} is null and ${t.setVolumeIds} is null and ${t.setKey} is not null and jsonb_array_length(${t.setComposition}) between 2 and 10)`,
+      sql`(${t.kind}::text = 'volume' and ${t.volumeId} is not null and ${t.setVolumeIds} is null) or (${t.kind}::text = 'builder_set' and ${t.volumeId} is null and cardinality(${t.setVolumeIds}) between 2 and 10 and jsonb_array_length(${t.setComposition}) between 2 and 10) or (${t.kind}::text = 'discovery_set' and ${t.volumeId} is null and ${t.setVolumeIds} is null and ${t.setKey} is not null and jsonb_array_length(${t.setComposition}) between 2 and 10)`,
     ),
     check(
       'order_lines_money_check',

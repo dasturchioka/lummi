@@ -36,7 +36,7 @@ import { bottlesOf, readLiquidStock, type LiquidStock } from '../catalog/catalog
 import { readCostSettings } from '../cost/cost-settings';
 import { costSnapshot, type CostedItem } from '../cost/order-costs';
 import type { Edges } from '../edges';
-import { listDiscoverySets, loadDiscovery, withState, type DiscoveryState } from '../sets/sets';
+import { listBoxSets, loadDiscovery, withState, type DiscoveryState } from '../sets/sets';
 import { isOwner } from '../staff/staff.guard';
 import { DB, EDGES } from '../tokens';
 import { retryOrTryAgain, uniqueViolation } from '../util/transient';
@@ -228,7 +228,7 @@ export class UzumSalesService {
     const all = sales.flatMap((s) => s.lines);
     const volumeIds = [...new Set(all.flatMap((l) => (l.kind === 'volume' ? [l.volumeId] : [])))];
     const setKeys = all.flatMap((l) => (l.kind === 'discovery_set' ? [l.key] : []));
-    const known = new Set((await listDiscoverySets(tx)).map((r) => r.key));
+    const known = new Set((await listBoxSets(tx)).map((r) => r.key));
     // a volume that does not exist (or no longer does), a 5 ml bottle (never sold alone,
     // ADR 0042) or a set no one added is the caller's mistake, named by its path
     const unknownSets = sales.flatMap((s, si) =>
@@ -576,7 +576,7 @@ async function salesOut(
     ).map((s) => [s.id, s.name]),
   );
   const setNames = new Map(
-    (await listDiscoverySets(tx)).map((r) => [r.key, { ru: r.nameRu, uz: r.nameUz }]),
+    (await listBoxSets(tx)).map((r) => [r.key, { ru: r.nameRu, uz: r.nameUz }]),
   );
   return rows.map((r) => {
     const saleLines = lines.filter((l) => l.saleId === r.id);
@@ -635,7 +635,7 @@ export async function saleItems(tx: DbOrTx): Promise<UzumSaleItem[]> {
     rows.map((r) => r.fragranceId),
   );
   const sets = [];
-  for (const row of await listDiscoverySets(tx)) sets.push(await withState(tx, row));
+  for (const row of await listBoxSets(tx)) sets.push(await withState(tx, row));
   return [
     ...rows.map((r) => ({
       kind: 'volume' as const,

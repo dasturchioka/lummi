@@ -43,7 +43,7 @@ export class CartController {
   @TsRestHandler(contract.cart.addBuilder)
   addBuilder(@SessionCustomerId() customerId: number) {
     return tsRestHandler(contract.cart.addBuilder, async ({ body }) => {
-      const res = await this.cart.addBuilder(customerId, body.slugs, body.qty);
+      const res = await this.cart.addBuilder(customerId, body.slugs, body.qty, body.key);
       switch (res.result) {
         case 'ok':
           return { status: 200 as const, body: await this.cart.get(customerId) };

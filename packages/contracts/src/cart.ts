@@ -45,6 +45,9 @@ export const discoveryLineSchema = z.object({
 export const builderLineSchema = z.object({
   ...lineBase,
   kind: z.literal('builder_set'),
+  /** The constructor set the picks are for (2026-12-08) and its name; null on the main set's builder. */
+  key: setKeySchema.nullable(),
+  setName: setNameSchema.nullable(),
   fragrances: setFragrances,
   /**
    * The picks whose 10 ml cannot fill this line (empty unless it is sold out). `inCart` marks one

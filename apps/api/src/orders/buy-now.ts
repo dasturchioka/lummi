@@ -1,7 +1,8 @@
 import type { BuyNowItem } from '@lummi/contracts';
+import { SET_SIZE } from '@lummi/contracts/constants';
 import { and, eq, fragrances, sellableVolume, volumes, type DbOrTx } from '@lummi/db';
 import type { StoredLine } from '../cart/load-cart';
-import { judgeBuilderPick, tenMlOf } from '../sets/sets';
+import { findDiscoverySet, judgeBuilderPick, tenMlOf } from '../sets/sets';
 
 /** The id «Купить сейчас» gives its one line: it is no cart line, but the quote keys lines by id. */
 const BUY_NOW_LINE_ID = 1;
@@ -41,8 +42,15 @@ export async function buyNowLine(tx: DbOrTx, item: BuyNowItem): Promise<StoredLi
     case 'builder_set': {
       // the builder's own judge: five different visible fragrances with a 10 ml (a hidden one
       // answers like an unknown one); a 10 ml that is short is the quote's to flag, not a 404
+      // A constructor set (2026-12-08) is judged by its own count; a hidden, fixed or unknown one is null.
+      let size = SET_SIZE;
+      if (item.key !== undefined) {
+        const set = await findDiscoverySet(tx, item.key);
+        if (!set || set.hidden || set.builderSize === null) return null;
+        size = set.builderSize;
+      }
       const found = await tenMlOf(tx, { slugs: item.slugs });
-      const picked = judgeBuilderPick(item.slugs, found);
+      const picked = judgeBuilderPick(item.slugs, found, size);
       if (!picked.ok && picked.reason !== 'unavailable') return null;
       const five = found.filter((t) => !t.hidden && item.slugs.includes(t.slug));
       return {
@@ -50,6 +58,7 @@ export async function buyNowLine(tx: DbOrTx, item: BuyNowItem): Promise<StoredLi
         kind: 'builder_set',
         volumeId: null,
         fragranceIds: five.map((t) => t.fragranceId).sort((a, b) => a - b),
+        setKey: item.key ?? null,
       };
     }
   }

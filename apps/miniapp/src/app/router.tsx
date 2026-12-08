@@ -144,6 +144,9 @@ const routeTree = rootRoute.addChildren([
   // the owner's other sets (ADR 0044); `builder` and the two above are matched first
   createRoute({
     ...at('/sets/$key'),
+    // `?pick=a,b,c`: the cart's «Изменить набор» of a constructor set opens its picker with those picks
+    validateSearch: (s: Record<string, unknown>): { pick?: string } =>
+      typeof s.pick === 'string' && s.pick !== '' ? { pick: s.pick.slice(0, 1100) } : {},
     component: lazyRouteComponent(setsScreens, 'DiscoveryKeySetScreen'),
   }),
   createRoute({

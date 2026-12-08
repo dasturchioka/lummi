@@ -21,3 +21,31 @@ describe('the buy-now item of a Discovery set', () => {
     expect(parseBuyNowParam('discovery_set:a:b')).toBeNull();
   });
 });
+
+describe('the buy-now item of a builder set', () => {
+  const five = ['a', 'b', 'c', 'd', 'e'];
+
+  it('keeps the main set’s builder text as it was', () => {
+    const text = buyNowParam({ kind: 'builder_set', slugs: five });
+    expect(text).toBe('builder_set:a,b,c,d,e');
+    expect(parseBuyNowParam(text)).toEqual({ kind: 'builder_set', slugs: five });
+  });
+
+  it('names a constructor set by its key, with its own count', () => {
+    const text = buyNowParam({ kind: 'builder_set', slugs: ['a', 'b', 'c'], key: 'set-3' });
+    expect(text).toBe('builder_set:set-3:a,b,c');
+    expect(parseBuyNowParam(text)).toEqual({
+      kind: 'builder_set',
+      slugs: ['a', 'b', 'c'],
+      key: 'set-3',
+    });
+  });
+
+  it('refuses a repeat, a count outside 2 to 10 and a key that is not one', () => {
+    expect(parseBuyNowParam('builder_set:a')).toBeNull();
+    expect(parseBuyNowParam('builder_set:a,a,b')).toBeNull();
+    expect(parseBuyNowParam('builder_set:a,b,c,d,e,f,g,h,i,j,k')).toBeNull();
+    expect(parseBuyNowParam('builder_set:Bad Key:a,b')).toBeNull();
+    expect(parseBuyNowParam('builder_set:set-3:a:b')).toBeNull();
+  });
+});

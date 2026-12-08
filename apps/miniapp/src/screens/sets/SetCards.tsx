@@ -36,7 +36,7 @@ export function DiscoveryCard({
   const extras = setKey === MAIN_SET_KEY;
   // the owner's name (ADR 0044); the lead says what its box holds
   const title = set?.name[language] ?? '';
-  const lead = set ? setLead(s, set) : s.discovery[10].lead;
+  const lead = set ? setLead(s, set, language) : s.discovery[10].lead;
   return (
     <div className="relative">
       <button

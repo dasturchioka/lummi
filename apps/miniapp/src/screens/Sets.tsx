@@ -116,7 +116,7 @@ export function DiscoverySetView({
   const ready = isSetComplete(set.key, set.fragrances.length);
   // each set's own name (ADR 0044) and its box's lead (ADR 0042); the heart and the share link
   // are the main set's only for now
-  const text = { title: set.name[language], lead: setLead(s, set) };
+  const text = { title: set.name[language], lead: setLead(s, set, language) };
   const extras = set.key === MAIN_SET_KEY;
   return (
     <Screen
@@ -256,6 +256,9 @@ function DiscoveryScreenOf({ setKey }: { setKey: string }) {
       </Screen>
     );
   if (!query.data) return <DiscoveryLoading />;
+  // a constructor set (2026-12-08) is picked by the customer: the builder's screen, at its own price and size
+  if (query.data.builderSize !== null)
+    return <BuilderScreenOf setKey={setKey} title={query.data.name[language]} />;
   return (
     <DiscoverySetView
       set={query.data}
@@ -295,13 +298,26 @@ const VIAL_CROP = 'absolute top-[-28.3%] left-[-158.3%] aspect-[3/4] w-[416.7%] 
  * order they were chosen; the next empty one has the ink outline. Under it the count and the
  * set's price, then the Sage thread, the one measure of how full the box is.
  */
-function SetBox({ chosen, price }: { chosen: FragranceListItem[]; price: number }) {
+function SetBox({
+  chosen,
+  price,
+  size,
+}: {
+  chosen: FragranceListItem[];
+  price: number;
+  size: number;
+}) {
   const s = useSetsText();
   const n = chosen.length;
+  // up to ten compartments: past five they narrow and wrap, so the tray never leaves the screen
+  const slot = size > 5 ? 'w-8' : 'w-11';
   return (
     <section className="rounded-card bg-card px-4 pt-4 pb-3.5">
-      <div aria-hidden="true" className="mx-auto flex w-fit gap-1.5 rounded-btn bg-field p-1.5">
-        {Array.from({ length: SET_SIZE }, (_, i) => {
+      <div
+        aria-hidden="true"
+        className="mx-auto flex w-fit flex-wrap justify-center gap-1.5 rounded-btn bg-field p-1.5"
+      >
+        {Array.from({ length: size }, (_, i) => {
           const f = chosen[i];
           const look = f
             ? 'bg-photo'
@@ -311,7 +327,7 @@ function SetBox({ chosen, price }: { chosen: FragranceListItem[]; price: number 
           return (
             <span
               key={f?.slug ?? `empty-${i}`}
-              className={`relative grid aspect-[34/100] w-11 place-items-center overflow-hidden rounded-thumb transition-[box-shadow,color] duration-200 ${look}`}
+              className={`relative grid aspect-[34/100] ${slot} place-items-center overflow-hidden rounded-thumb transition-[box-shadow,color] duration-200 ${look}`}
             >
               {f ? (
                 f.photo ? (
@@ -331,7 +347,7 @@ function SetBox({ chosen, price }: { chosen: FragranceListItem[]; price: number 
       </div>
       <div className="mt-4 flex items-baseline justify-between gap-3">
         <p className="type-small text-ink tabular-nums" data-testid="chosen">
-          {fill(s.chosen, { n: String(n), size: String(SET_SIZE) })}
+          {fill(s.chosen, { n: String(n), size: String(size) })}
         </p>
         <Money amount={price} className="text-ink" />
       </div>
@@ -339,13 +355,13 @@ function SetBox({ chosen, price }: { chosen: FragranceListItem[]; price: number 
         role="progressbar"
         aria-label={s.builderTitle}
         aria-valuemin={0}
-        aria-valuemax={SET_SIZE}
+        aria-valuemax={size}
         aria-valuenow={n}
         className="mt-2.5 h-0.5 overflow-hidden rounded-[2px] bg-line"
       >
         <div
           className={`h-full origin-left rounded-[2px] bg-sage transition-transform duration-[400ms] ${EASE_OUT}`}
-          style={{ transform: `scaleX(${n / SET_SIZE})` }}
+          style={{ transform: `scaleX(${n / size})` }}
         />
       </div>
     </section>
@@ -455,6 +471,7 @@ function DockAlert({ text, action }: { text: string; action?: ReactNode }) {
 /** What the builder shows for one server builder; the fixtures render it too. */
 export function BuilderView({
   builder,
+  title,
   picked,
   adding = false,
   note,
@@ -467,6 +484,8 @@ export function BuilderView({
   onBuyNow = () => undefined,
 }: {
   builder: Builder;
+  /** A constructor set's own name (2026-12-08); the main set's builder has the shared «Свой набор». */
+  title?: string;
   picked: string[];
   adding?: boolean;
   note?: string;
@@ -484,8 +503,10 @@ export function BuilderView({
 }) {
   const { t, language } = usePrefs();
   const s = useSetsText();
-  const left = SET_SIZE - picked.length;
+  const size = builder.size;
+  const left = size - picked.length;
   const full = left === 0;
+  const heading = title ?? s.builderTitle;
   const chosen = picked
     .map((slug) => builder.options.find((o) => o.slug === slug))
     .filter((o): o is FragranceListItem => o !== undefined);
@@ -539,17 +560,21 @@ export function BuilderView({
           <ArrowLeftIcon size={20} />
         </button>
         <div className="min-w-0 flex-1 pt-1.5">
-          <h1 className="type-title text-ink [overflow-wrap:anywhere]">{s.builderTitle}</h1>
-          <p className="type-body mt-2 text-pretty text-muted">{s.builderLead}</p>
+          <h1 className="type-title text-ink [overflow-wrap:anywhere]">{heading}</h1>
+          <p className="type-body mt-2 text-pretty text-muted">
+            {size === SET_SIZE && title === undefined
+              ? s.builderLead
+              : plural(language, size, s.builderLeadN)}
+          </p>
         </div>
       </header>
       {builder.options.length === 0 ? (
         <EmptyState icon={<BoxIcon size={28} />} title={s.empty} text={s.emptyText} />
       ) : (
         <>
-          <SetBox chosen={chosen} price={builder.price} />
+          <SetBox chosen={chosen} price={builder.price} size={size} />
           <ul
-            aria-label={s.builderTitle}
+            aria-label={heading}
             className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-card"
           >
             {builder.options.map((o) => (
@@ -573,13 +598,21 @@ export function BuilderView({
 
 /** `/sets/builder`, also the target of the `builder` deep link. */
 export function BuilderScreen() {
+  return <BuilderScreenOf />;
+}
+
+/**
+ * The picker: the main set's builder (no key), or a constructor set's (2026-12-08) at its own size
+ * and price, titled with its name.
+ */
+function BuilderScreenOf({ setKey, title }: { setKey?: string; title?: string }) {
   const router = useRouter();
   const s = useSetsText();
-  const query = useBuilder();
-  const add = useAddBuilder();
+  const query = useBuilder(setKey);
+  const add = useAddBuilder(setKey);
   const { pick } = useSearch({ strict: false }) as { pick?: string };
   const [picked, setPicked] = useState<string[]>(() =>
-    pick ? pick.split(',').slice(0, SET_SIZE) : [],
+    pick ? pick.split(',').slice(0, setKey ? 10 : SET_SIZE) : [],
   );
   const [note, setNote] = useNote();
   const [failed, setFailed] = useState(false);
@@ -603,6 +636,7 @@ export function BuilderScreen() {
   return (
     <BuilderView
       builder={query.data}
+      title={title}
       picked={picked}
       adding={add.isPending}
       note={note}
@@ -613,11 +647,11 @@ export function BuilderScreen() {
         setGone(undefined);
         setPicked((p) => (p.includes(slug) ? p.filter((s) => s !== slug) : [...p, slug]));
       }}
-      onFull={() => setNote(s.noMore)}
+      onFull={() => setNote(fill(s.noMore, { n: String(query.data.size) }))}
       onBuyNow={() =>
         void router.navigate({
           to: '/checkout',
-          search: { item: buyNowParam({ kind: 'builder_set', slugs: picked }) },
+          search: { item: buyNowParam({ kind: 'builder_set', slugs: picked, key: setKey }) },
         })
       }
       onAdd={() => {

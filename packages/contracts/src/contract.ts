@@ -521,6 +521,14 @@ export const contract = c.router({
       responses: { 200: builderSchema, 401: setsErrorSchema },
       summary: 'The builder: the set price and the fragrances with a 10 ml bottle available',
     },
+    builderOf: {
+      method: 'GET',
+      path: '/sets/:key/builder',
+      pathParams: z.object({ key: setKeySchema }),
+      responses: { 200: builderSchema, 401: setsErrorSchema, 404: setsErrorSchema },
+      summary:
+        'A constructor set (2026-12-08): its price, how many fragrances the customer picks, and the fragrances with a 10 ml bottle available; 404 for a hidden, fixed or unknown key',
+    },
   },
   cart: {
     get: {

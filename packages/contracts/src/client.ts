@@ -60,6 +60,7 @@ export const clientRoutes = {
     list: route('GET', '/sets', [200, 401]),
     discovery: route('GET', '/sets/discovery', [200, 401, 404]),
     builder: route('GET', '/sets/builder', [200, 401]),
+    builderOf: route('GET', '/sets/:key/builder', [200, 401, 404]),
   },
   favourites: {
     ids: route('GET', '/favourites', [200, 401]),

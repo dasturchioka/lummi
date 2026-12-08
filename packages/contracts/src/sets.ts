@@ -7,7 +7,6 @@ import {
   SET_KEY,
   SET_MAX_SIZE,
   SET_MIN_SIZE,
-  SET_SIZE,
 } from './constants';
 import { fragranceListItemSchema } from './catalog';
 import { uzumUrlSchema } from './uzum';
@@ -60,8 +59,13 @@ export const discoverySetSchema = z.object({
   uzumUrl: z.string().nullable(),
   /** The owner's text; an empty language shows nothing. */
   description: z.object({ ru: z.string(), uz: z.string() }),
-  /** The set's fragrances in the owner's order. */
+  /** The set's fragrances in the owner's order; empty on a constructor set. */
   fragrances: z.array(setFragranceSchema),
+  /**
+   * Set on a constructor set (2026-12-08): the customer picks this many different 10 ml fragrances
+   * (`GET /sets/:key/builder` offers them) at the set's price; null on a fixed set.
+   */
+  builderSize: z.number().int().min(SET_MIN_SIZE).max(SET_MAX_SIZE).nullable(),
 });
 export type DiscoverySet = z.infer<typeof discoverySetSchema>;
 
@@ -70,7 +74,8 @@ export const discoverySetListSchema = z.array(discoverySetSchema);
 
 export const builderSchema = z.object({
   price: z.number().int().nonnegative(),
-  size: z.literal(SET_SIZE),
+  /** How many fragrances the customer picks: five for the main set's builder, the set's own for a constructor set. */
+  size: z.number().int().min(SET_MIN_SIZE).max(SET_MAX_SIZE),
   /** Only fragrances with a 10 ml bottle available, in top-sellers order. */
   options: z.array(fragranceListItemSchema),
 });
@@ -83,12 +88,18 @@ export const addDiscoveryBodySchema = z.object({
   key: setKeySchema.default(MAIN_SET_KEY),
 });
 
-/** Exactly five different slugs: a wrong count or a repeat is refused before it reaches the DB. */
+/**
+ * Different slugs, 2 to 10: the count must be the set's (five for the main set's builder, which an
+ * omitted `key` means), judged by the server; a repeat is refused before it reaches the DB.
+ */
 export const addBuilderBodySchema = z.object({
   slugs: z
     .array(z.string().min(1).max(100))
-    .length(SET_SIZE)
+    .min(SET_MIN_SIZE)
+    .max(SET_MAX_SIZE)
     .refine((s) => new Set(s).size === s.length, 'duplicate'),
+  /** The constructor set the pick is for; omitted: the main set's builder. */
+  key: setKeySchema.optional(),
   qty: z.number().int().min(1).max(CART_MAX_QTY).default(1),
 });
 
@@ -119,6 +130,8 @@ export const adminDiscoverySetSchema = z.object({
   /** Empty strings when the owner wrote none. */
   description: z.object({ ru: z.string(), uz: z.string() }),
   isPlaceholder: z.boolean(),
+  /** A constructor set (2026-12-08): how many fragrances the customer picks; null on a fixed set. A constructor set has no composition and no boxes. */
+  builderSize: z.number().int().min(SET_MIN_SIZE).max(SET_MAX_SIZE).nullable(),
   /** Ordered; below the set's size (`isSetComplete`) until the owner completes it. `hidden`: the catalog hides it (the box still sells). */
   composition: z.array(z.object({ id: z.number().int(), name: z.string(), hidden: z.boolean() })),
 });
@@ -143,12 +156,23 @@ export const discoverySetInputSchema = z.object({
   uzumUrl: uzumUrlSchema.optional(),
   /** Omitted keeps the description as it is; an empty language clears it. */
   description: z.object({ ru: setDescriptionText, uz: setDescriptionText }).optional(),
-  /** 2 to 10 different fragrances; the main set and the 5 × 5 ml set take exactly five (the service judges that by key). */
+  /**
+   * 2 to 10 different fragrances; the main set and the 5 × 5 ml set take exactly five (the service
+   * judges that by key). Left out on a constructor set, which has none.
+   */
   composition: z
     .array(z.number().int().positive())
     .min(SET_MIN_SIZE)
     .max(SET_MAX_SIZE)
-    .refine((s) => new Set(s).size === s.length, 'duplicate'),
+    .refine((s) => new Set(s).size === s.length, 'duplicate')
+    .optional(),
+  /**
+   * A constructor set (2026-12-08): how many different 10 ml fragrances the customer picks (2 to 10)
+   * at this price, with no composition of the owner's. Set it when the set is made and keep it on
+   * every edit (the service refuses turning a fixed set into a constructor one or back); only 10 ml
+   * sets can be constructors.
+   */
+  builderSize: z.number().int().min(SET_MIN_SIZE).max(SET_MAX_SIZE).optional(),
 });
 export type DiscoverySetInput = z.infer<typeof discoverySetInputSchema>;
 

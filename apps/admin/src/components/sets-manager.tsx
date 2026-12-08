@@ -127,6 +127,7 @@ function SetBlock({
           {fill(s.setSub, { ml: String(set.vialMl) })}
         </span>
         {set.key === MAIN_SET_KEY && <Badge tone="sage">{s.mainTag}</Badge>}
+        {set.builderSize !== null && <Badge tone="sage">{s.constructorTag}</Badge>}
         {set.hidden && <Badge>{s.hiddenTag}</Badge>}
       </div>
       {hidden.length > 0 && (
@@ -135,7 +136,11 @@ function SetBlock({
         </Notice>
       )}
       <div className="grid items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
-        <StockCard set={set} t={t} onSaved={() => router.refresh()} />
+        {set.builderSize === null ? (
+          <StockCard set={set} t={t} onSaved={() => router.refresh()} />
+        ) : (
+          <Notice title={fill(s.constructorNote, { n: String(set.builderSize) })} />
+        )}
         <Section title={s.priceTitle} className="lg:row-span-3">
           {owner ? (
             <SetForm
@@ -155,7 +160,9 @@ function SetBlock({
             <ReadOnly set={set} language={language} t={t} />
           )}
         </Section>
-        <AssembleCard set={set} t={t} onAssembled={() => router.refresh()} />
+        {set.builderSize === null && (
+          <AssembleCard set={set} t={t} onAssembled={() => router.refresh()} />
+        )}
         {owner && (
           <Section title={s.photoTitle}>
             <p className="-mt-2 text-small text-pretty text-muted-foreground">{s.photoHint}</p>
@@ -462,24 +469,30 @@ function ReadOnly({
           {formatMoney(set.price, language)}
         </p>
       </div>
-      <div>
-        <p className="text-small text-muted-foreground">{s.composition}</p>
-        <ol className="mt-1.5 divide-y divide-border">
-          {set.composition.map((c, i) => (
-            <li key={c.id} className="flex items-baseline gap-3 py-2.5">
-              <span className="w-4 shrink-0 text-small font-semibold text-muted-foreground tabular-nums">
-                {i + 1}
-              </span>
-              <span className="min-w-0 break-words">{c.name}</span>
-              {c.hidden && (
-                <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                  {t.catalog.hidden}
+      {set.builderSize !== null ? (
+        <p className="text-small text-pretty text-muted-foreground">
+          {fill(s.constructorNote, { n: String(set.builderSize) })}
+        </p>
+      ) : (
+        <div>
+          <p className="text-small text-muted-foreground">{s.composition}</p>
+          <ol className="mt-1.5 divide-y divide-border">
+            {set.composition.map((c, i) => (
+              <li key={c.id} className="flex items-baseline gap-3 py-2.5">
+                <span className="w-4 shrink-0 text-small font-semibold text-muted-foreground tabular-nums">
+                  {i + 1}
                 </span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </div>
+                <span className="min-w-0 break-words">{c.name}</span>
+                {c.hidden && (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                    {t.catalog.hidden}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       {(set.description.ru || set.description.uz) && (
         <div>
           <p className="text-small text-muted-foreground">{s.descriptionLabel}</p>
@@ -493,7 +506,9 @@ function ReadOnly({
           <p className="mt-0.5 break-all">{set.uzumUrl}</p>
         </div>
       )}
-      {!isSetComplete(set.key, set.composition.length) && <Notice title={s.notForSale} />}
+      {set.builderSize === null && !isSetComplete(set.key, set.composition.length) && (
+        <Notice title={s.notForSale} />
+      )}
       <p className="text-xs text-muted-foreground">{s.priceOnly}</p>
     </div>
   );
@@ -539,6 +554,14 @@ export function SetForm({
       String(set?.composition[i]?.id ?? ''),
     ),
   );
+  // A constructor set (2026-12-08): the customer picks the fragrances, so no composition. Decided
+  // when the set is made (the checkbox), then fixed; only its count can change.
+  const [constructor, setConstructor] = useState(set ? set.builderSize !== null : false);
+  const [builderSize, setBuilderSize] = useState(String(set?.builderSize ?? 5));
+  const validSize =
+    /^\d{1,2}$/.test(builderSize) &&
+    Number(builderSize) >= SET_MIN_SIZE &&
+    Number(builderSize) <= SET_MAX_SIZE;
   const [uzumUrl, setUzumUrl] = useState(set?.uzumUrl ?? '');
   const [descRu, setDescRu] = useState(set?.description.ru ?? '');
   const [descUz, setDescUz] = useState(set?.description.uz ?? '');
@@ -550,7 +573,8 @@ export function SetForm({
   const duplicate = new Set(chosen).size !== chosen.length;
   const complete = isSetComplete(set?.key ?? '', chosen.length);
   const validPrice = /^\d{1,9}$/.test(price);
-  const ready = validNames && validPrice && complete && !duplicate && validUzum;
+  const ready =
+    validNames && validPrice && validUzum && (constructor ? validSize : complete && !duplicate);
   const sorted = [...options].sort((a, b) => a.name.localeCompare(b.name));
   const byId = new Map(options.map((o) => [String(o.id), o]));
   // the typed price read back with its thousands («1250000» -> «1 250 000 сум»), as the volume form does
@@ -570,7 +594,9 @@ export function SetForm({
           price: Number(price),
           uzumUrl: uzumUrl.trim(),
           description: { ru: descRu.trim(), uz: descUz.trim() },
-          composition: chosen.map(Number),
+          ...(constructor
+            ? { builderSize: Number(builderSize) }
+            : { composition: chosen.map(Number) }),
         };
         if (set) {
           const res = await browserApi.sets
@@ -636,7 +662,12 @@ export function SetForm({
         <Field id={`${base}-vial`} label={s.vialMl} hint={s.vialHint}>
           <Select
             value={String(vialMl)}
-            onChange={(e) => setVialMl(Number(e.target.value) as DiscoveryVialMl)}
+            onChange={(e) => {
+              const ml = Number(e.target.value) as DiscoveryVialMl;
+              setVialMl(ml);
+              // only 10 ml sets can be constructors
+              if (ml !== 10) setConstructor(false);
+            }}
           >
             {DISCOVERY_VIAL_MLS.map((ml) => (
               <option key={ml} value={ml}>
@@ -645,6 +676,26 @@ export function SetForm({
             ))}
           </Select>
         </Field>
+      )}
+      {!set && !main && (
+        <label className="flex cursor-pointer items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-[18px] shrink-0 accent-graphite"
+            checked={constructor}
+            disabled={vialMl !== 10}
+            onChange={(e) => {
+              setConstructor(e.target.checked);
+              edited();
+            }}
+          />
+          <span className="min-w-0">
+            <span className="block font-medium">{s.constructorLabel}</span>
+            <span className="block text-[13px] text-pretty text-muted-foreground">
+              {vialMl === 10 ? s.constructorHint : s.constructorOnly10}
+            </span>
+          </span>
+        </label>
       )}
       <label className="flex cursor-pointer items-start gap-3">
         <input
@@ -728,99 +779,125 @@ export function SetForm({
           }}
         />
       </Field>
-      <fieldset className="grid gap-2">
-        <legend className="text-[12.5px] font-medium text-muted-foreground">{s.composition}</legend>
-        <p className="-mt-0.5 mb-1 text-xs text-pretty text-muted-foreground">
-          {fixed === null
-            ? fill(s.compositionHint, { min: String(SET_MIN_SIZE), max: String(SET_MAX_SIZE) })
-            : fill(s.compositionHintFixed, { n: String(fixed) })}
-        </p>
-        <ol className="grid gap-2">
-          {picks.map((value, i) => {
-            const repeated = Boolean(value) && picks.indexOf(value) !== i;
-            const isHidden = byId.get(value)?.hidden ?? false;
-            const id = `${base}-pick-${i}`;
-            const note = repeated ? s.duplicate : isHidden ? s.hiddenPick : null;
-            return (
-              <li
-                key={i}
-                className={`grid items-start gap-x-2 ${fixed === null ? 'grid-cols-[1.25rem_minmax(0,1fr)_auto]' : 'grid-cols-[1.25rem_minmax(0,1fr)]'}`}
-              >
-                {/* the order the customer sees, so the number is the row's label */}
-                <span
-                  aria-hidden
-                  className="mt-[13px] text-small font-semibold text-muted-foreground tabular-nums"
-                >
-                  {i + 1}
-                </span>
-                <div className="grid gap-1.5">
-                  <label htmlFor={id} className="sr-only">
-                    {fill(s.position, { n: String(i + 1) })}
-                  </label>
-                  <Select
-                    id={id}
-                    value={value}
-                    aria-invalid={repeated || undefined}
-                    aria-describedby={note ? `${id}-note` : undefined}
-                    onChange={(e) => {
-                      setPicks((p) => p.map((v, j) => (j === i ? e.target.value : v)));
-                      edited();
-                    }}
-                  >
-                    <option value="">{s.choose}</option>
-                    {sorted.map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.hidden ? `${t.catalog.hidden} · ${o.name}` : o.name}
-                      </option>
-                    ))}
-                  </Select>
-                  {note && (
-                    <p
-                      id={`${id}-note`}
-                      className={`text-xs leading-snug ${repeated ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
-                    >
-                      {note}
-                    </p>
-                  )}
-                </div>
-                {fixed === null && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={fill(s.removePick, { n: String(i + 1) })}
-                    disabled={picks.length <= SET_MIN_SIZE}
-                    onClick={() => {
-                      setPicks((p) => p.filter((_, j) => j !== i));
-                      edited();
-                    }}
-                  >
-                    <X strokeWidth={1.5} aria-hidden />
-                  </Button>
-                )}
-              </li>
-            );
+      {constructor ? (
+        <Field
+          id={`${base}-builder-size`}
+          label={s.constructorSize}
+          hint={fill(s.constructorSizeHint, {
+            min: String(SET_MIN_SIZE),
+            max: String(SET_MAX_SIZE),
           })}
-        </ol>
-        {fixed === null && (
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={picks.length >= SET_MAX_SIZE}
-              onClick={() => {
-                setPicks((p) => [...p, '']);
-                edited();
-              }}
-            >
-              <Plus strokeWidth={1.5} aria-hidden />
-              {s.addPick}
-            </Button>
-          </div>
-        )}
-      </fieldset>
-      {!complete && (
+        >
+          <Input
+            inputMode="numeric"
+            pattern="[0-9]+"
+            autoComplete="off"
+            className="tabular-nums sm:max-w-32"
+            required
+            value={builderSize}
+            onChange={(e) => {
+              setBuilderSize(e.target.value);
+              edited();
+            }}
+          />
+        </Field>
+      ) : (
+        <fieldset className="grid gap-2">
+          <legend className="text-[12.5px] font-medium text-muted-foreground">
+            {s.composition}
+          </legend>
+          <p className="-mt-0.5 mb-1 text-xs text-pretty text-muted-foreground">
+            {fixed === null
+              ? fill(s.compositionHint, { min: String(SET_MIN_SIZE), max: String(SET_MAX_SIZE) })
+              : fill(s.compositionHintFixed, { n: String(fixed) })}
+          </p>
+          <ol className="grid gap-2">
+            {picks.map((value, i) => {
+              const repeated = Boolean(value) && picks.indexOf(value) !== i;
+              const isHidden = byId.get(value)?.hidden ?? false;
+              const id = `${base}-pick-${i}`;
+              const note = repeated ? s.duplicate : isHidden ? s.hiddenPick : null;
+              return (
+                <li
+                  key={i}
+                  className={`grid items-start gap-x-2 ${fixed === null ? 'grid-cols-[1.25rem_minmax(0,1fr)_auto]' : 'grid-cols-[1.25rem_minmax(0,1fr)]'}`}
+                >
+                  {/* the order the customer sees, so the number is the row's label */}
+                  <span
+                    aria-hidden
+                    className="mt-[13px] text-small font-semibold text-muted-foreground tabular-nums"
+                  >
+                    {i + 1}
+                  </span>
+                  <div className="grid gap-1.5">
+                    <label htmlFor={id} className="sr-only">
+                      {fill(s.position, { n: String(i + 1) })}
+                    </label>
+                    <Select
+                      id={id}
+                      value={value}
+                      aria-invalid={repeated || undefined}
+                      aria-describedby={note ? `${id}-note` : undefined}
+                      onChange={(e) => {
+                        setPicks((p) => p.map((v, j) => (j === i ? e.target.value : v)));
+                        edited();
+                      }}
+                    >
+                      <option value="">{s.choose}</option>
+                      {sorted.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.hidden ? `${t.catalog.hidden} · ${o.name}` : o.name}
+                        </option>
+                      ))}
+                    </Select>
+                    {note && (
+                      <p
+                        id={`${id}-note`}
+                        className={`text-xs leading-snug ${repeated ? 'font-medium text-foreground' : 'text-muted-foreground'}`}
+                      >
+                        {note}
+                      </p>
+                    )}
+                  </div>
+                  {fixed === null && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={fill(s.removePick, { n: String(i + 1) })}
+                      disabled={picks.length <= SET_MIN_SIZE}
+                      onClick={() => {
+                        setPicks((p) => p.filter((_, j) => j !== i));
+                        edited();
+                      }}
+                    >
+                      <X strokeWidth={1.5} aria-hidden />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {fixed === null && (
+            <div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={picks.length >= SET_MAX_SIZE}
+                onClick={() => {
+                  setPicks((p) => [...p, '']);
+                  edited();
+                }}
+              >
+                <Plus strokeWidth={1.5} aria-hidden />
+                {s.addPick}
+              </Button>
+            </div>
+          )}
+        </fieldset>
+      )}
+      {!constructor && !complete && (
         <p className="text-xs text-muted-foreground">
           {fixed === null
             ? fill(s.incomplete, { min: String(SET_MIN_SIZE), max: String(SET_MAX_SIZE) })

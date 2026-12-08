@@ -39,9 +39,9 @@ const item = (n: number): FragranceListItem => ({
   photo: null,
   volumes: [],
 });
-const builder = (n = 7): Builder => ({
+const builder = (n = 7, size = 5): Builder => ({
   price: 299_000,
-  size: 5,
+  size,
   options: Array.from({ length: n }, (_, i) => item(i + 1)),
 });
 const set = (over: Partial<DiscoverySet> = {}): DiscoverySet => ({
@@ -53,6 +53,7 @@ const set = (over: Partial<DiscoverySet> = {}): DiscoverySet => ({
   soldOut: false,
   photo: null,
   uzumUrl: null,
+  builderSize: null,
   description: { ru: '', uz: '' },
   fragrances: Array.from({ length: 5 }, (_, i) => ({
     slug: `f-${i}`,
@@ -96,6 +97,33 @@ describe('BuilderView', () => {
   it('says so when nothing has a 10 ml left', () => {
     render(<BuilderView builder={builder(0)} picked={[]} />);
     expect(screen.getByText('Сейчас нет ароматов для набора')).toBeTruthy();
+  });
+});
+
+describe('BuilderView of a constructor set (the owner, 2026-12-08)', () => {
+  it("asks for the set's own count, under its own name, at its own price", () => {
+    render(
+      <BuilderView
+        builder={builder(7, 3)}
+        title="Свой выбор"
+        picked={['f-1', 'f-2']}
+        onToggle={() => undefined}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Свой выбор' })).toBeTruthy();
+    expect(screen.getByTestId('chosen').textContent).toBe('Выбрано 2 из 3');
+    expect(screen.getByText(/Выберите 3 разных аромата/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Выберите ещё 1 аромат' })).toBeTruthy();
+  });
+
+  it('locks the rest at its own count and adds at the server price', () => {
+    render(
+      <BuilderView builder={builder(7, 3)} title="Свой выбор" picked={['f-1', 'f-2', 'f-3']} />,
+    );
+    expect(screen.getByRole('button', { name: /В корзину/ }).textContent).toContain('299');
+    expect(
+      screen.getByRole('checkbox', { name: /Fragrance 4/ }).getAttribute('aria-disabled'),
+    ).toBe('true');
   });
 });
 

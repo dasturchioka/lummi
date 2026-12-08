@@ -190,8 +190,9 @@ describe('the builder', () => {
     expect(await rawPost(token, url, { slugs: [six[0], six[0], six[1], six[2], six[3]] })).toBe(
       400,
     );
-    expect(await rawPost(token, url, { slugs: six.slice(0, 4) })).toBe(400);
-    expect(await rawPost(token, url, { slugs: six })).toBe(400);
+    // a wrong count is the server's to judge now: a constructor set takes its own (2026-12-08)
+    expect(await rawPost(token, url, { slugs: six.slice(0, 4) })).toBe(422);
+    expect(await rawPost(token, url, { slugs: six })).toBe(422);
     expect(await rawPost(token, url, { slugs: [] })).toBe(400);
     expect(await t.db.select().from(cartLines)).toHaveLength(0);
   });

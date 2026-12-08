@@ -8,7 +8,7 @@ import {
   type RepeatResultDto,
   type RepeatShortReason,
 } from '@lummi/contracts';
-import { FIVE_ML_SET_KEY, MAIN_SET_KEY } from '@lummi/contracts/constants';
+import { FIVE_ML_SET_KEY, MAIN_SET_KEY, SET_SIZE } from '@lummi/contracts/constants';
 import {
   and,
   asc,
@@ -231,22 +231,41 @@ export class CartService {
   }
 
   /**
-   * Adds a builder set: exactly five different fragrances, each with a 10 ml available (ADR 0009).
-   * The same five add up on one line; the quantity is capped by the scarcest 10 ml.
+   * Adds a builder set: five different fragrances for the main set's builder, or the count of the
+   * constructor set `key` (2026-12-08), each with a 10 ml available (ADR 0009). The same picks add
+   * up on one line; the quantity is capped by the scarcest 10 ml. A hidden, fixed or unknown `key`
+   * is not found.
    */
-  async addBuilder(customerId: number, slugs: string[], qty: number): Promise<AddSetOutcome> {
+  async addBuilder(
+    customerId: number,
+    slugs: string[],
+    qty: number,
+    key?: string,
+  ): Promise<AddSetOutcome> {
     return this.db.transaction(async (tx) => {
-      const picked = judgeBuilderPick(slugs, await tenMlOf(tx, { slugs }));
+      let size = SET_SIZE;
+      if (key !== undefined) {
+        const row = await findDiscoverySet(tx, key);
+        if (!row || row.hidden || row.builderSize === null) return { result: 'not_found' } as const;
+        size = row.builderSize;
+      }
+      const picked = judgeBuilderPick(slugs, await tenMlOf(tx, { slugs }), size);
       if (!picked.ok) {
         return picked.reason === 'unavailable'
           ? ({ result: 'unavailable', slugs: picked.slugs } as const)
           : ({ result: picked.reason } as const);
       }
-      const left = builderAvailable(picked.tenMl);
+      const left = builderAvailable(picked.tenMl, size);
       if (left === 0) return { result: 'sold_out' } as const;
       const fragranceIds = picked.tenMl.map((t) => t.fragranceId).sort((a, b) => a - b);
       await this.touch(tx, customerId);
-      await this.grow(tx, customerId, { kind: 'builder_set', fragranceIds }, qty, left);
+      await this.grow(
+        tx,
+        customerId,
+        { kind: 'builder_set', fragranceIds, setKey: key ?? null },
+        qty,
+        left,
+      );
       return { result: 'ok' } as const;
     });
   }
@@ -303,7 +322,8 @@ export class CartService {
             setKey: l.setKey ?? (l.ml === 5 ? FIVE_ML_SET_KEY : MAIN_SET_KEY),
           };
         const ids = (l.setComposition ?? []).map((f) => f.fragranceId).sort((a, b) => a - b);
-        return { ...line, kind: 'builder_set', fragranceIds: ids };
+        // a constructor set's line names it; the main set's builder has no key
+        return { ...line, kind: 'builder_set', fragranceIds: ids, setKey: l.setKey };
       });
       const { lines: views } = await loadQuote(tx, this.edges.clock.now(), customerId, {
         kind: 'lines',
@@ -365,7 +385,7 @@ export class CartService {
     line:
       | { kind: 'volume'; volumeId: number | null }
       | { kind: 'discovery_set'; setKey: string | null }
-      | { kind: 'builder_set'; fragranceIds: number[] | null },
+      | { kind: 'builder_set'; fragranceIds: number[] | null; setKey: string | null },
     qty: number,
     left: number = CART_MAX_QTY,
   ) {
@@ -386,15 +406,19 @@ export class CartService {
           targetWhere: sql`kind = 'discovery_set'`,
           set,
         });
-    else
-      await tx
-        .insert(cartLines)
-        .values({ ...values, kind: 'builder_set', fragranceIds: line.fragranceIds })
-        .onConflictDoUpdate({
-          target: [cartLines.customerId, cartLines.fragranceIds],
-          targetWhere: sql`kind = 'builder_set'`,
-          set,
-        });
+    else {
+      // the unique index is on an expression (the main set's builder has no key), which the
+      // query builder cannot name as a conflict target
+      const ids = sql.join(
+        (line.fragranceIds ?? []).map((id) => sql`${id}::bigint`),
+        sql`, `,
+      );
+      await tx.execute(sql`
+        insert into cart_lines (customer_id, kind, set_key, fragrance_ids, qty)
+        values (${customerId}, 'builder_set', ${line.setKey}, array[${ids}]::bigint[], ${values.qty})
+        on conflict (customer_id, (coalesce(set_key, '')), fragrance_ids) where kind = 'builder_set'
+        do update set qty = least(cart_lines.qty + ${qty}, ${cap})`);
+    }
   }
 
   /** Sets a quantity, capped at available; false when the line is not this customer's. */
@@ -616,7 +640,9 @@ function sameLine(a: StoredLine, b: StoredLine): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind === 'volume') return a.volumeId === b.volumeId;
   if (a.kind === 'discovery_set') return a.setKey === b.setKey;
-  return (a.fragranceIds ?? []).join(',') === (b.fragranceIds ?? []).join(',');
+  return (
+    a.setKey === b.setKey && (a.fragranceIds ?? []).join(',') === (b.fragranceIds ?? []).join(',')
+  );
 }
 
 /**

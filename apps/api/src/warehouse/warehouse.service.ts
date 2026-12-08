@@ -762,7 +762,8 @@ export async function assembleDiscoverySet(
   now: Date,
 ): Promise<WarehouseOutcome<SetAssemblyResult>> {
   const set = await findDiscoverySet(tx, key);
-  if (!set) return { ok: false, reason: 'not_found' } as const;
+  // a constructor set (2026-12-08) is picked by the customer: there is no box to assemble
+  if (!set || set.builderSize !== null) return { ok: false, reason: 'not_found' } as const;
   const vialMl = set.vialMl;
   const composition = await readComposition(tx, key);
   if (!isSetComplete(key, composition.length))

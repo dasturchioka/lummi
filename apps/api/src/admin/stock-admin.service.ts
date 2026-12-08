@@ -11,7 +11,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { belowReserve } from '../catalog/catalog.service';
 import { asDiscoveryVialMl } from '@lummi/contracts/constants';
 import { giftSampleStock } from '../orders/gift-sample';
-import { listDiscoverySets, withState } from '../sets/sets';
+import { listBoxSets, withState } from '../sets/sets';
 import { readSettings } from '../settings/settings.service';
 import { isOwner } from '../staff/staff.guard';
 import { DB } from '../tokens';
@@ -61,7 +61,7 @@ export async function stockRows(
   );
   const sets: StockSetRow[] = [];
   // a hidden set keeps its row while it still holds boxes: they are in the warehouse
-  for (const row of await listDiscoverySets(db)) {
+  for (const row of await listBoxSets(db)) {
     if (row.hidden && row.onHand === 0) continue;
     const set = await withState(db, row);
     sets.push({

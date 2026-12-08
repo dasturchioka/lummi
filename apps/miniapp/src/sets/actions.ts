@@ -7,6 +7,8 @@ import { usePrefs } from '../lib/prefs';
 import { DISCOVERY_KEY } from './queries';
 
 export const BUILDER_KEY = ['sets', 'builder'] as const;
+const builderKeyOf = (setKey?: string) =>
+  setKey ? ([...BUILDER_KEY, setKey] as const) : BUILDER_KEY;
 
 /** The set strings: their own namespace, so only the screens that show sets carry them. */
 export function useSetsText() {
@@ -14,12 +16,19 @@ export function useSetsText() {
   return setsMessages[language].sets;
 }
 
-/** The builder's price and the fragrances that have a 10 ml bottle available. */
-export function useBuilder() {
+/**
+ * The builder's price, size and the fragrances that have a 10 ml bottle available: the main set's,
+ * or the constructor set `setKey`'s (2026-12-08).
+ */
+export function useBuilder(setKey?: string) {
   return useQuery({
-    queryKey: BUILDER_KEY,
+    queryKey: builderKeyOf(setKey),
     staleTime: 15_000,
-    queryFn: async () => unwrap(await api.sets.builder(), 200),
+    queryFn: async () =>
+      unwrap(
+        setKey ? await api.sets.builderOf({ params: { key: setKey } }) : await api.sets.builder(),
+        200,
+      ),
   });
 }
 
@@ -40,15 +49,15 @@ export class SetUnavailableError extends Error {
   }
 }
 
-export function useAddBuilder() {
+export function useAddBuilder(setKey?: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (slugs: string[]) => {
-      const res = await api.cart.addBuilder({ body: { slugs, qty: 1 } });
+      const res = await api.cart.addBuilder({ body: { slugs, qty: 1, key: setKey } });
       if (res.status === 409) throw new SetUnavailableError(res.body.slugs ?? []);
       return unwrap(res, 200);
     },
     onSuccess: (cart) => qc.setQueryData(CART_KEY, cart),
-    onError: () => void qc.invalidateQueries({ queryKey: BUILDER_KEY }),
+    onError: () => void qc.invalidateQueries({ queryKey: builderKeyOf(setKey) }),
   });
 }

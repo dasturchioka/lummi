@@ -29,7 +29,7 @@ import type { ImportLimits } from '../catalog-import/catalog-import.service';
 import { UNPACK_RATIO, zipUnpackedBytes } from '../catalog-import/workbook';
 import { readCostSettings } from '../cost/cost-settings';
 import type { Edges } from '../edges';
-import { listDiscoverySets } from '../sets/sets';
+import { listBoxSets } from '../sets/sets';
 import { DB, EDGES } from '../tokens';
 import {
   planUzumImport,
@@ -274,7 +274,7 @@ async function stockIssues(
 
 /** Every Discovery set, hidden ones too (a box may still sell on Uzum), for the template and the plan. */
 async function readSets(tx: DbOrTx): Promise<UzumCatalogSet[]> {
-  return (await listDiscoverySets(tx)).map((r) => ({
+  return (await listBoxSets(tx)).map((r) => ({
     key: r.key,
     vialMl: asDiscoveryVialMl(r.vialMl),
     nameRu: r.nameRu,

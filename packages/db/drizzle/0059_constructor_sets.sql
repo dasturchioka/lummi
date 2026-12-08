@@ -1,0 +1,12 @@
+ALTER TABLE "cart_lines" DROP CONSTRAINT "cart_lines_fragrance_ids_check";--> statement-breakpoint
+ALTER TABLE "cart_lines" DROP CONSTRAINT "cart_lines_kind_check";--> statement-breakpoint
+ALTER TABLE "order_lines" DROP CONSTRAINT "order_lines_kind_check";--> statement-breakpoint
+DROP INDEX "cart_lines_customer_builder_idx";--> statement-breakpoint
+ALTER TABLE "discovery_set" ADD COLUMN "builder_size" smallint;--> statement-breakpoint
+CREATE UNIQUE INDEX "cart_lines_customer_builder_idx" ON "cart_lines" USING btree ("customer_id",coalesce(set_key, ''),"fragrance_ids") WHERE kind = 'builder_set';--> statement-breakpoint
+ALTER TABLE "cart_lines" ADD CONSTRAINT "cart_lines_fragrance_ids_check" CHECK ("cart_lines"."fragrance_ids" is null or (cardinality("cart_lines"."fragrance_ids") between 2 and 10 and array_position("cart_lines"."fragrance_ids", null) is null));--> statement-breakpoint
+ALTER TABLE "cart_lines" ADD CONSTRAINT "cart_lines_kind_check" CHECK ((kind = 'volume' and volume_id is not null and fragrance_ids is null and set_key is null)
+        or (kind = 'discovery_set' and volume_id is null and fragrance_ids is null and set_key is not null)
+        or (kind = 'builder_set' and volume_id is null and cardinality(fragrance_ids) between 2 and 10));--> statement-breakpoint
+ALTER TABLE "discovery_set" ADD CONSTRAINT "discovery_set_builder_size_check" CHECK ("discovery_set"."builder_size" is null or ("discovery_set"."builder_size" between 2 and 10 and "discovery_set"."vial_ml" = 10));--> statement-breakpoint
+ALTER TABLE "order_lines" ADD CONSTRAINT "order_lines_kind_check" CHECK (("order_lines"."kind"::text = 'volume' and "order_lines"."volume_id" is not null and "order_lines"."set_volume_ids" is null) or ("order_lines"."kind"::text = 'builder_set' and "order_lines"."volume_id" is null and cardinality("order_lines"."set_volume_ids") between 2 and 10 and jsonb_array_length("order_lines"."set_composition") between 2 and 10) or ("order_lines"."kind"::text = 'discovery_set' and "order_lines"."volume_id" is null and "order_lines"."set_volume_ids" is null and "order_lines"."set_key" is not null and jsonb_array_length("order_lines"."set_composition") between 2 and 10));

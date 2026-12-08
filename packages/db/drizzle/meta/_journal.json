@@ -414,6 +414,13 @@
       "when": 1796715302935,
       "tag": "0058_points_lot_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796738054982,
+      "tag": "0059_constructor_sets",
+      "breakpoints": true
     }
   ]
 }

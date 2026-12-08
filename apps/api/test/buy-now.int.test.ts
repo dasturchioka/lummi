@@ -253,7 +253,14 @@ describe('«Купить сейчас»: one line, the cart untouched (spec Chan
     expect(res.status).toBe(422);
     expect(res.status === 422 && res.body.code).toBe('unknown_item');
     // a malformed item is refused by the contract (400; the typed client knows no 400 here)
-    for (const item of ['volume:x:20', 'builder_set:a,b,c', 'builder_set:a,a,b,c,d', 'gift'])
+    // (a builder text takes 2 to 10 different slugs: the set's own count is the server's to judge)
+    for (const item of [
+      'volume:x:20',
+      'builder_set:a',
+      'builder_set:a,a,b,c,d',
+      'builder_set:a,b,c,d,e,f,g,h,i,j,k',
+      'gift',
+    ])
       await expect(client.checkout.get({ query: { item } })).rejects.toThrow(/got: 400/);
   });
 });
