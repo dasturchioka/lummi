@@ -7,6 +7,7 @@ import {
   and,
   asc,
   auditLog,
+  customers,
   btsPoints,
   eq,
   fragrances,
@@ -986,6 +987,36 @@ describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
     const o = await orderRow(number);
     expect(o.clubPercent).toBeNull();
     expect(await lotsOf(o.id)).toHaveLength(0);
+  });
+
+  it('writes off a lot at its end with an expire entry, and keeps the books whole', async () => {
+    await clubOn(t.edges.clock.now());
+    const number = await deliveredOrder();
+    await tick();
+    const o = await orderRow(number);
+    const [lot] = await lotsOf(o.id);
+    t.edges.clock.advance(7 * 24 * HOUR + 120 * 24 * HOUR + MIN);
+    await tick();
+    await tick();
+    expect((await lotsOf(o.id))[0]!.remaining).toBe(0);
+    const rows = await t.db.select().from(pointsEntries).where(eq(pointsEntries.orderId, o.id));
+    expect(rows.map((e) => e.kind)).toEqual(['earn']);
+    const expired = await t.db.select().from(pointsEntries).where(eq(pointsEntries.lotId, lot!.id));
+    expect(expired.map((e) => [e.kind, e.delta])).toEqual([
+      ['earn', lot!.amount],
+      ['expire', -lot!.amount],
+    ]);
+  });
+
+  it('gives the first tier after a first delivered order at the 03:00 recalculation', async () => {
+    await clubOn(t.edges.clock.now());
+    const number = await deliveredOrder();
+    const o = await orderRow(number);
+    // the next 03:00 in Tashkent is 22:00 UTC
+    t.edges.clock.set(new Date('2026-11-09T22:01:00Z'));
+    await tick();
+    const [c] = await t.db.select().from(customers).where(eq(customers.id, o.customerId));
+    expect(c).toMatchObject({ clubTier: 'club', clubTierDowngradeNoticeAt: null });
   });
 
   it('does nothing while the Club is off', async () => {

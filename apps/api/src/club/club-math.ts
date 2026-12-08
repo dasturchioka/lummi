@@ -36,3 +36,36 @@ export function maxPointsPayable(
 ): number {
   return Math.max(0, Math.min(balance, Math.floor((goodsTotal * ceilingPercent) / 100)));
 }
+
+/** What the daily recalculation does with one customer's tier (TZ §2.4, ADR 0050). */
+export type TierMove =
+  | { kind: 'keep' }
+  | { kind: 'set'; key: ClubTier['key'] | null }
+  | { kind: 'warn' }
+  | { kind: 'clear_warning' };
+
+const DAY_MS = 86_400_000;
+
+/**
+ * A rise is applied at once; a fall waits: the customer is warned first, and the tier drops only
+ * after `warnDays` and at most once in `minHoldDays` since it was reached. If the spend recovered
+ * meanwhile the warning is cleared and nothing changes.
+ */
+export function tierMove(
+  tiers: readonly ClubTier[],
+  held: { key: string | null; since: Date | null; warnedAt: Date | null },
+  target: ClubTier | null,
+  now: Date,
+  rules: { warnDays: number; minHoldDays: number },
+): TierMove {
+  const rank = (key: string | null) => (key === null ? -1 : tiers.findIndex((t) => t.key === key));
+  const from = rank(held.key);
+  const to = rank(target?.key ?? null);
+  if (to > from) return { kind: 'set', key: target!.key };
+  if (to === from) return held.warnedAt ? { kind: 'clear_warning' } : { kind: 'keep' };
+  if (held.warnedAt === null) return { kind: 'warn' };
+  const warned = now.getTime() - held.warnedAt.getTime() >= rules.warnDays * DAY_MS;
+  const held30 =
+    held.since === null || now.getTime() - held.since.getTime() >= rules.minHoldDays * DAY_MS;
+  return warned && held30 ? { kind: 'set', key: target?.key ?? null } : { kind: 'keep' };
+}
