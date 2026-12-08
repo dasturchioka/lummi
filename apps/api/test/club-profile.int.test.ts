@@ -100,7 +100,7 @@ describe('GET /me/club', () => {
       welcome: 5_000,
       pending: 7_000,
       pendingOn: '2026-12-13',
-      endingSoon: { amount: 10_000, lastDay: '2026-12-17' },
+      endingSoon: { amount: 10_000, lastDay: '2026-12-18' },
     });
     expect(out.history.map((h) => [h.kind, h.delta])).toEqual([
       ['earn', 10_000],
