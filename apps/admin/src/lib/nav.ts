@@ -23,6 +23,7 @@ import {
   Store,
   TicketPercent,
   UserCog,
+  UserPlus,
   Users,
   Warehouse,
   type LucideIcon,
@@ -84,6 +85,7 @@ export const NAV: NavGroup[] = [
       { key: 'broadcasts', icon: Megaphone, href: '/broadcasts', roles: OWNER },
       { key: 'birthdayCoupons', icon: Cake, href: '/birthday-coupons', roles: OWNER },
       { key: 'clubCodes', icon: Gift, href: '/club-codes', roles: OWNER },
+      { key: 'referrals', icon: UserPlus, href: '/referrals', roles: ALL },
     ],
   },
   {
