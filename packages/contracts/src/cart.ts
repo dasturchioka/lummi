@@ -110,8 +110,14 @@ export const discountOptionSchema = z.object({
   total: som,
   /** The one the quote applied. */
   applied: z.boolean(),
-  /** An Entitlement's own terms: its percent and last day (Tashkent `YYYY-MM-DD`). */
-  terms: z.object({ percent: z.number().int(), lastDay: z.string() }).nullable(),
+  /** An Entitlement's own terms: its percent (none for a certificate) and last day (Tashkent `YYYY-MM-DD`). */
+  terms: z
+    .object({
+      /** A percent entitlement's percent; null for a certificate, whose amount is the discount's own. */
+      percent: z.number().int().nullable(),
+      lastDay: z.string(),
+    })
+    .nullable(),
 });
 export type DiscountOptionDto = z.infer<typeof discountOptionSchema>;
 
@@ -144,6 +150,7 @@ export const cartSchema = z.object({
     .discriminatedUnion('type', [
       z.object({ type: z.literal('birthday_coupon') }),
       z.object({ type: z.literal('upgrade_right'), source: upgradeRightSourceSchema }),
+      z.object({ type: z.literal('certificate') }),
     ])
     .nullable(),
   /**
@@ -170,6 +177,12 @@ export const cartSchema = z.object({
         lastDay: z.string(),
         cheaperBy: som,
       }),
+      z.object({
+        type: z.literal('certificate'),
+        id: z.number().int(),
+        lastDay: z.string(),
+        cheaperBy: som,
+      }),
     ])
     .nullable(),
 });
@@ -188,7 +201,10 @@ export const setCartLineBodySchema = z.object({ qty: z.number().int().min(1).max
  * `none` («Не применять»: no discount, the entitlements keep for a later order).
  */
 export const discountChoiceSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.enum(['upgrade_right', 'birthday_coupon']), id: z.number().int().positive() }),
+  z.object({
+    type: z.enum(['upgrade_right', 'birthday_coupon', 'certificate']),
+    id: z.number().int().positive(),
+  }),
   z.object({ type: z.literal('promo_code') }),
   z.object({ type: z.literal('none') }),
 ]);

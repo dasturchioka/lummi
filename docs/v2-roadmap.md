@@ -12,7 +12,7 @@ Avvalgi versiyadagi xato: reja 5 bandli qisqa ro'yxatga qarab tuzilgan edi, haqi
 |---|---|---|---|
 | 5 | Gramm hisobi | **Done** | v1.0.14, prod'da (ADR 0046) |
 | 1 | «Доставлен» avtomatik (72 soat) | **Done (8-dek)**, prod'da hali yo'q | ADR 0049, `AutoDeliver` sweep, sozlama o'chiq. Qoldi: «olmadim» deganda qo'lda qaytarish (ball daftari bilan) |
-| 1 | Bitta chegirma yoki ball qoidasi | **At Risk** | ADR 0051 yozilgan. `quote()` bitta chegirma modeliga ega; sertifikat va ball variantlari qo'shilmagan (kontrakt o'zgarishi 7 joyni sindiradi, shuning uchun bitta bo'lak bilan) |
+| 1 | Bitta chegirma yoki ball qoidasi | **In Progress** | ADR 0051. **Sertifikat tayyor** (kontrakt, `quote()` ТЗ testlari, DB manbasi: ushlash/qaytarish/yo'qotish, savat tanlovi, RU/UZ matnlar, Mini App). Qoldi: ball varianti (lotlardan sarflash, 30 % chegara) va sertifikat/ballni berish (Доставлен → sertifikat, 7 kundan keyin ball), Profil ekrani |
 | 1 | To'liq hajmli to'plamlar (2–5 atir, 30/50 ml) | Not Started | |
 | 2 | LUMMI Club: ball, 3 daraja, sharh bonusi, sertifikat 50 000, Uzum kodi LUMMI50 | In Progress | Jadvallar, sozlamalar, ADR 0050 tayyor (8-dek). Ball yig'ish/sarflash, sertifikat berish, Profil, admin hali yo'q |
 | 3 | Referral | Not Started | |

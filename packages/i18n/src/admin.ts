@@ -2201,6 +2201,7 @@ export const adminMessages = defineMessages(
             promo_code: 'Промокод {code}',
             upgrade_right: 'Право на большой флакон',
             birthday_coupon: 'Купон ко дню рождения',
+            certificate: 'Сертификат',
           },
           /** A gift code's free line (ADR 0039), and the discount it stands for. */
           promoGift: 'Подарок по промокоду',
@@ -5865,6 +5866,7 @@ export const adminMessages = defineMessages(
             promo_code: '{code} promokodi',
             upgrade_right: 'Katta flakon huquqi',
             birthday_coupon: 'Tugʻilgan kun kuponi',
+            certificate: 'Sertifikat',
           },
           promoGift: 'Promokod sovgʻasi',
           promoGiftSource: '{code} promokodi sovgʻasi',

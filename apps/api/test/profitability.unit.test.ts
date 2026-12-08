@@ -24,8 +24,9 @@ const PRICING: PricingSettings = {
     upgradeRight: { set: 'before', single_10ml: 'before' },
     promoCode: 'after',
     birthdayCoupon: 'after',
+    certificate: 'before',
   },
-  discountsApplyToMarkedDown: { upgradeRight: false, birthdayCoupon: false },
+  discountsApplyToMarkedDown: { upgradeRight: false, birthdayCoupon: false, certificate: false },
   fullSizeVolumesMl: [30, 50],
   setDiscountScope: 'set_fragrances',
 };

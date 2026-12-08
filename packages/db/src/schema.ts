@@ -805,7 +805,7 @@ export type ActorType = (typeof actorTypeEnum.enumValues)[number];
  * module's `DiscountChoice` has this same shape.
  */
 export type StoredDiscountChoice =
-  | { type: 'upgrade_right' | 'birthday_coupon'; id: number }
+  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
   | { type: 'promo_code' }
   | { type: 'none' };
 

@@ -48,7 +48,9 @@ export type Entitlement =
       fragranceIds: number[];
       expiresAt: Date;
     }
-  | { type: 'birthday_coupon'; id: number; percent: number; maxAmount: number; expiresAt: Date };
+  | { type: 'birthday_coupon'; id: number; percent: number; maxAmount: number; expiresAt: Date }
+  /** A Club certificate (ADR 0050): a fixed amount off one full-size bottle, never a percent. */
+  | { type: 'certificate'; id: number; amount: number; expiresAt: Date };
 
 /**
  * A gift code's free item (ADR 0039) as the caller found it: its regular price (the value reports
@@ -83,7 +85,7 @@ export interface RefusedPromoCode {
  * or `none` («Не применять», #39), which applies no discount so the entitlements keep for later.
  */
 export type DiscountChoice =
-  | { type: 'upgrade_right' | 'birthday_coupon'; id: number }
+  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
   | { type: 'promo_code' }
   | { type: 'none' };
 
@@ -274,9 +276,38 @@ function entitlementOption(
   billable: PricedLine[],
   settings: PricingSettings,
 ): DiscountOption | null {
-  return e.type === 'upgrade_right'
-    ? upgradeRightOption(e, billable, settings)
-    : birthdayOption(e, billable, settings);
+  if (e.type === 'upgrade_right') return upgradeRightOption(e, billable, settings);
+  if (e.type === 'certificate') return certificateOption(e, billable, settings);
+  return birthdayOption(e, billable, settings);
+}
+
+/**
+ * Certificate (ADR 0050, 0051; TZ §2.3): a fixed amount off the single most expensive Full size
+ * unit (30 or 50 ml of any fragrance; never 10 ml, never a set), at most that unit's price. A
+ * marked-down unit only when its flag allows it (ADR 0008). The free-delivery threshold counts
+ * before it (50 ml at 299 000 − 50 000 = 249 000 ships free).
+ */
+function certificateOption(
+  e: Extract<Entitlement, { type: 'certificate' }>,
+  billable: PricedLine[],
+  settings: PricingSettings,
+): DiscountOption | null {
+  let target: PricedLine | null = null;
+  for (const l of billable) {
+    if (l.item.kind !== 'volume') continue;
+    if (!settings.fullSizeVolumesMl.includes(l.item.volumeMl)) continue;
+    if (!discountApplies(l, settings.discountsApplyToMarkedDown.certificate)) continue;
+    if (!target || l.unitPrice > target.unitPrice) target = l;
+  }
+  if (!target) return null;
+  const amount = Math.min(e.amount, target.unitPrice);
+  if (amount === 0) return null;
+  return {
+    discount: { type: 'certificate', id: e.id, amount, lineKey: target.key },
+    base: settings.thresholdBase.certificate,
+    expiresAt: e.expiresAt,
+    growth: null,
+  };
 }
 
 /**
@@ -500,6 +531,10 @@ function assertWholeInputs(input: QuoteInput): void {
   assertSom('delivery tariff', input.deliveryTariff);
   assertSom('free-delivery threshold', input.settings.freeDeliveryThreshold);
   for (const e of input.entitlements) {
+    if (e.type === 'certificate') {
+      assertSom(`certificate ${e.id} amount`, e.amount);
+      continue;
+    }
     assertPercent(`${e.type} ${e.id} percent`, e.percent);
     if (e.type === 'birthday_coupon') assertSom(`birthday coupon ${e.id} max`, e.maxAmount);
   }

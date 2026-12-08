@@ -800,11 +800,14 @@ export const settingDefinitions = {
       } satisfies Record<UpgradeRightSource, typeof thresholdBaseSchema>),
       promoCode: thresholdBaseSchema,
       birthdayCoupon: thresholdBaseSchema,
+      // TZ Etap 2 §2.7: the threshold counts before the certificate (50 ml 299 000 − 50 000 ships free)
+      certificate: thresholdBaseSchema.default('before'),
     }),
     default: {
       upgradeRight: { set: 'before', single_10ml: 'before' },
       promoCode: 'after',
       birthdayCoupon: 'after',
+      certificate: 'before',
     } as const,
     area: 'pricing',
     label: {
@@ -821,6 +824,7 @@ export const settingDefinitions = {
       'upgradeRight.single_10ml': { ru: 'Из флакона 10 мл', uz: '10 ml flakondan' },
       promoCode: { ru: 'Промокод', uz: 'Promokod' },
       birthdayCoupon: { ru: 'Купон ко дню рождения', uz: 'Tugʻilgan kun kuponi' },
+      certificate: { ru: 'Сертификат', uz: 'Sertifikat' },
     },
     optionLabels: {
       before: { ru: 'До скидки', uz: 'Chegirmadan oldin' },
@@ -845,8 +849,12 @@ export const settingDefinitions = {
   },
   /** Whether upgrade rights and birthday coupons also discount marked-down items; promo codes carry their own flag (ADR 0008). */
   'pricing.discountsApplyToMarkedDown': {
-    schema: z.object({ upgradeRight: z.boolean(), birthdayCoupon: z.boolean() }),
-    default: { upgradeRight: false, birthdayCoupon: false },
+    schema: z.object({
+      upgradeRight: z.boolean(),
+      birthdayCoupon: z.boolean(),
+      certificate: z.boolean().default(false),
+    }),
+    default: { upgradeRight: false, birthdayCoupon: false, certificate: false },
     area: 'pricing',
     label: {
       ru: 'Скидка на товары с уценкой',
@@ -859,6 +867,7 @@ export const settingDefinitions = {
     fields: {
       upgradeRight: { ru: 'Право на апгрейд', uz: 'Yangilash huquqi' },
       birthdayCoupon: { ru: 'Купон ко дню рождения', uz: 'Tugʻilgan kun kuponi' },
+      certificate: { ru: 'Сертификат', uz: 'Sertifikat' },
     },
   },
   /** The volumes an upgrade right can discount: Full size (TZ §3.4 «Полный объём»); never 10 ml. */

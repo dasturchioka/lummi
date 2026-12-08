@@ -465,7 +465,11 @@ describe('quote(): upgrade right (ADR 0003, 0007, 0009)', () => {
         entitlements: [setRight(1, [GUIDANCE])],
         settings: {
           ...DEFAULTS,
-          discountsApplyToMarkedDown: { upgradeRight: true, birthdayCoupon: false },
+          discountsApplyToMarkedDown: {
+            upgradeRight: true,
+            birthdayCoupon: false,
+            certificate: false,
+          },
         },
       },
       expected: { discount: { amount: 35_000, lineKey: 'g50' }, total: 289_000 },
@@ -826,7 +830,11 @@ describe('quote(): birthday coupon (ADR 0007, 0008, 0009)', () => {
         entitlements: [birthday(5, 20, 100_000)],
         settings: {
           ...DEFAULTS,
-          discountsApplyToMarkedDown: { upgradeRight: false, birthdayCoupon: true },
+          discountsApplyToMarkedDown: {
+            upgradeRight: false,
+            birthdayCoupon: true,
+            certificate: false,
+          },
         },
       },
       expected: { discount: { amount: 64_800 }, deliveryFee: 0, total: 259_200 },
@@ -1841,5 +1849,163 @@ describe('pricing settings', () => {
     expect(fullSize.safeParse([10, 30, 50]).success).toBe(false);
     expect(fullSize.safeParse([30, 50]).success).toBe(true);
     expect(fullSize.safeParse([50]).success).toBe(true);
+  });
+});
+
+/** A Club certificate (ADR 0050): 50 000 so'm off one full-size bottle, ending in 20 days. */
+function certificate(id: number, amount = 50_000, expiresAt = IN_20_DAYS): Entitlement {
+  return { type: 'certificate', id, amount, expiresAt };
+}
+
+describe('quote(): the Club certificate (TZ Etap 2 §2.3, §2.7; ADR 0051)', () => {
+  const g50 = volume('g50', GUIDANCE, 50, 299_000);
+
+  runTable([
+    {
+      // TZ acceptance: 50 ml of any fragrance for 249 000 with free delivery
+      name: '50 ml at 299 000 with a 50 000 certificate costs 249 000, and delivery stays free',
+      given: { lines: [g50], entitlements: [certificate(7)] },
+      expected: {
+        itemsSubtotal: 299_000,
+        discount: { type: 'certificate', id: 7, amount: 50_000, lineKey: 'g50' },
+        thresholdBase: 'before',
+        thresholdBaseAmount: 299_000,
+        deliveryFee: 0,
+        total: 249_000,
+        amountToFreeDelivery: 0,
+      },
+    },
+    {
+      name: 'a 30 ml bottle takes the certificate too, and below the threshold pays the tariff',
+      given: { lines: [volume('g30', GUIDANCE, 30, 189_000)], entitlements: [certificate(7)] },
+      expected: {
+        discount: { type: 'certificate', amount: 50_000, lineKey: 'g30' },
+        deliveryFee: TARIFF,
+        total: 189_000 - 50_000 + TARIFF,
+      },
+    },
+    {
+      name: 'a 10 ml bottle is not covered: no certificate discount',
+      given: { lines: [volume('g10', GUIDANCE, 10, 99_000)], entitlements: [certificate(7)] },
+      expected: { discount: null, total: 99_000 + TARIFF },
+    },
+    {
+      name: 'a set is not covered either',
+      given: { lines: [set('set', 99_000)], entitlements: [certificate(7)] },
+      expected: { discount: null },
+    },
+    {
+      name: 'it discounts the single dearest covered bottle, once, whatever the quantity',
+      given: {
+        lines: [
+          volume('g30', GUIDANCE, 30, 189_000, { qty: 2 }),
+          volume('t50', TYGAR, 50, 249_000),
+        ],
+        entitlements: [certificate(7)],
+      },
+      expected: {
+        discount: { type: 'certificate', amount: 50_000, lineKey: 't50' },
+        itemsSubtotal: 2 * 189_000 + 249_000,
+      },
+    },
+    {
+      name: 'it never takes off more than the bottle costs',
+      given: {
+        lines: [volume('g30', GUIDANCE, 30, 40_000)],
+        entitlements: [certificate(7, 50_000)],
+      },
+      expected: { discount: { type: 'certificate', amount: 40_000 }, total: TARIFF },
+    },
+    {
+      name: 'a marked-down bottle is not discounted unless its flag allows it (ADR 0008)',
+      given: {
+        lines: [
+          volume('g50', GUIDANCE, 50, 299_000, { markdown: { price: 249_000, endsAt: null } }),
+        ],
+        entitlements: [certificate(7)],
+      },
+      expected: { discount: null },
+    },
+    {
+      name: 'a marked-down bottle takes it when the flag allows it',
+      given: {
+        lines: [
+          volume('g50', GUIDANCE, 50, 299_000, { markdown: { price: 249_000, endsAt: null } }),
+        ],
+        entitlements: [certificate(7)],
+        settings: {
+          ...DEFAULTS,
+          discountsApplyToMarkedDown: { ...DEFAULTS.discountsApplyToMarkedDown, certificate: true },
+        },
+      },
+      expected: { discount: { type: 'certificate', amount: 50_000 }, total: 199_000 + TARIFF },
+    },
+    {
+      // one discount only (TZ §2.7), judged by the total including delivery (ADR 0002): the coupon
+      // takes more off (59 800) but its threshold counts after it, 239 200 < 250 000, so delivery
+      // comes back (264 200); the certificate counts before, so 249 000 ships free and wins
+      name: 'beside a birthday coupon the lower total including delivery wins, the other is an alternative',
+      given: { lines: [g50], entitlements: [certificate(7), birthday(3, 20, 100_000)] },
+      expected: {
+        discount: { type: 'certificate', id: 7, amount: 50_000 },
+        total: 249_000,
+        alternatives: [
+          {
+            discount: { type: 'birthday_coupon', id: 3, amount: 59_800 },
+            deliveryFee: TARIFF,
+            total: 264_200,
+            cheaperBy: 0, // it is dearer than the applied certificate
+          },
+        ],
+      },
+    },
+    {
+      name: 'the customer’s own switch to the coupon holds, though it costs more',
+      given: {
+        lines: [g50],
+        entitlements: [certificate(7), birthday(3, 20, 100_000)],
+        choice: { type: 'birthday_coupon', id: 3 },
+      },
+      expected: {
+        discount: { type: 'birthday_coupon', id: 3 },
+        staleChoice: false,
+        total: 264_200,
+        alternatives: [{ discount: { type: 'certificate', id: 7 }, cheaperBy: 15_200 }],
+      },
+    },
+    {
+      name: 'an entered promo code wins over a certificate (ADR 0002), which waits as an alternative',
+      given: {
+        lines: [g50],
+        entitlements: [certificate(7)],
+        promoCode: percentPromo('SALE10', 10),
+      },
+      expected: {
+        discount: { type: 'promo_code', code: 'SALE10' },
+        alternatives: [{ discount: { type: 'certificate', id: 7 }, cheaperBy: 20_100 }],
+      },
+    },
+    {
+      name: 'a certificate switched to with no bottle to discount is stale, and nothing is applied',
+      given: {
+        lines: [volume('g10', GUIDANCE, 10, 99_000)],
+        entitlements: [certificate(7)],
+        choice: { type: 'certificate', id: 7 },
+      },
+      expected: { discount: null, staleChoice: true },
+    },
+  ]);
+
+  it('is counted before the threshold: 249 000 after it still ships free, as the TZ says', () => {
+    const q = quote(input({ lines: [g50], entitlements: [certificate(7)] }));
+    expect(q.freeDeliveryThreshold).toBe(250_000);
+    expect(q.thresholdBaseAmount).toBeGreaterThanOrEqual(q.freeDeliveryThreshold);
+    expect(q.deliveryFee).toBe(0);
+  });
+
+  it('refuses a fractional certificate amount', () => {
+    expect(() => quote(input({ lines: [g50], entitlements: [certificate(7, 50_000.5)] }))).toThrow(
+      RangeError,
+    );
   });
 });

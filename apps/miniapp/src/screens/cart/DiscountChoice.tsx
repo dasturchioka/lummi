@@ -38,16 +38,19 @@ export function lapsedOf(d: Discount | null): LapsedDiscount | null {
  * An entitlement's source, as the switch's messages are keyed (a row, the hint, the lapsed notice):
  * an upgrade right by where it came from, a set or a 10 ml bottle.
  */
-type Source = UpgradeRightSource | 'birthday_coupon';
+type Source = UpgradeRightSource | 'birthday_coupon' | 'certificate';
 const sourceOf = (
-  e: { type: 'birthday_coupon' } | { type: 'upgrade_right'; source: UpgradeRightSource },
+  e:
+    | { type: 'birthday_coupon' }
+    | { type: 'certificate' }
+    | { type: 'upgrade_right'; source: UpgradeRightSource },
 ): Source => (e.type === 'upgrade_right' ? e.source : e.type);
 
 const EASE_OUT = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
 
 /** «Tygar 30 мл»: the bottle an upgrade right discounts, the cart line its `lineKey` names. */
 function bottleOf(d: Discount | null, lines: CartLineDto[], template: string): string | null {
-  if (d?.type !== 'upgrade_right') return null;
+  if (d?.type !== 'upgrade_right' && d?.type !== 'certificate') return null;
   const line = lines.find((l) => String(l.id) === d.lineKey);
   return line?.kind === 'volume' ? fill(template, { name: line.name, ml: String(line.ml) }) : null;
 }
@@ -127,6 +130,9 @@ export function DiscountChoice({
         </>
       );
     }
+    // a certificate is an amount, the others a percent
+    if (x.type === 'certificate')
+      return fill(c.option.certificate, { amount: formatMoney(x.amount, language) });
     const percent = String(o.terms?.percent ?? (x.type === 'upgrade_right' ? x.percent : ''));
     return fill(c.option[sourceOf(x)], { percent });
   };
