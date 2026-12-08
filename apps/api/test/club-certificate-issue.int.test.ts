@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { OrderStatus } from '@lummi/contracts';
-import { certificates, eq, orders, settings, upgradeRights } from '@lummi/db';
+import { certificates, eq, orders, outbox, settings, upgradeRights } from '@lummi/db';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
@@ -119,6 +119,10 @@ describe('the Discovery set certificate (TZ Etap 2 §2.3; ADR 0050)', () => {
     // issued on 9 Nov (Tashkent): works through 9 Dec, ends at 00:00 on 10 Dec
     expect(cert!.expiresAt.toISOString()).toBe('2026-12-09T19:00:00.000Z');
     expect(await t.db.select().from(upgradeRights)).toHaveLength(0);
+    // and the shopper is told with the delivery message, not left to find it in the profile
+    const delivered = (await t.db.select().from(outbox)).filter((m) => /доставлен/i.test(m.text));
+    expect(delivered).toHaveLength(1);
+    expect(delivered[0]!.text).toMatch(/сертификат LUMMI Club на 50\D000\sсум — до 9 декабря/);
   });
 
   it('is one per customer, however many sets they buy', async () => {

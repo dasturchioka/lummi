@@ -133,6 +133,15 @@ export const botMessages = defineMessages(
         exhausted: 'Этот код уже использовали максимальное число раз.',
         club_off: 'Сертификаты по кодам скоро появятся. Загляните позже.',
       },
+      /** The Club certificate and points (TZ Etap 2 §2.2–2.3): `{amount}` is money or points, `{until}` the last day. */
+      certificateIssued:
+        'Вам открыт сертификат LUMMI Club на {amount} — до {until} включительно. Он уже в «Мои скидки» в профиле и применится к вашему заказу.',
+      certificateReminder:
+        'Ваш сертификат LUMMI Club на {amount} действует до {until} включительно. Успейте использовать его в заказе.',
+      pointsArrived:
+        'Вам пришли баллы LUMMI Club: {amount}. Ими можно оплатить до {percent}% стоимости товаров в заказе.',
+      pointsExpiring:
+        'Баллы LUMMI Club в размере {amount} сгорят {until}. Потратьте их на заказ: до {percent}% стоимости товаров.',
       /** LUMMI Club tier moves (TZ Etap 2 §2.4): `{name}` is the owner's tier name, `{percent}` the points back. */
       clubTier: {
         up: 'Поздравляем! Ваш уровень в LUMMI Club — «{name}»: теперь {percent}% баллами с каждого заказа. 🎁',
@@ -373,6 +382,14 @@ export const botMessages = defineMessages(
         exhausted: 'Bu kod eng koʻp marta ishlatib boʻlingan.',
         club_off: 'Kod boʻyicha sertifikatlar tez orada paydo boʻladi. Keyinroq qaytib keling.',
       },
+      certificateIssued:
+        'Sizga LUMMI Club sertifikati ochildi: {amount}, {until} kuni oxirigacha. U profildagi «Mening chegirmalarim» boʻlimida va buyurtmangizga qoʻllanadi.',
+      certificateReminder:
+        'LUMMI Club sertifikatingiz ({amount}) {until} kuni oxirigacha amal qiladi. Uni buyurtmada ishlatib ulguring.',
+      pointsArrived:
+        'LUMMI Club ballari keldi: {amount}. Ular bilan buyurtmadagi tovarlar narxining {percent}% igacha toʻlash mumkin.',
+      pointsExpiring:
+        'LUMMI Clubdagi {amount} ball {until} kuni kuyadi. Ularni buyurtmaga sarflang: tovarlar narxining {percent}% igacha.',
       clubTier: {
         up: 'Tabriklaymiz! LUMMI Clubdagi darajangiz — «{name}»: endi har buyurtmadan {percent}% ball. 🎁',
         warn: 'LUMMI Clubdagi «{name}» darajangiz {date} kuni pasayishi mumkin: uni saqlash uchun shu sanagacha buyurtma bering.',

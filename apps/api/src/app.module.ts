@@ -52,6 +52,7 @@ import { ClubAdminService } from './club/club-admin.service';
 import { ClubController } from './club/club.controller';
 import { ClubService } from './club/club.service';
 import { CertificateCodesBot } from './club/certificate-codes';
+import { ClubNotices } from './club/club-notices';
 import { PointsAccrual } from './club/points-accrual';
 import { AutoDeliver } from './order-status/auto-deliver';
 import { ReserveSweeps } from './order-status/reserve-sweeps';
@@ -251,6 +252,7 @@ export class AppModule {
         ReserveSweeps,
         AutoDeliver,
         PointsAccrual,
+        ClubNotices,
         CertificateCodesBot,
         ClubService,
         ClubAdminService,

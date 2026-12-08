@@ -172,6 +172,7 @@ export class OrderStatusService {
       lines: await linesOf(tx, order.id),
       payload: plan.payload,
       openedRights: [],
+      issuedCertificate: null,
     };
     if (fx.fits && !fx.fits(move)) return { kind: 'refused', code: 'invalid_payload' };
 
@@ -205,7 +206,8 @@ export class OrderStatusService {
         await this.discountSources.closeRightsOpenedBy(tx, order);
         break;
       case 'open_rights':
-        move.openedRights = await this.discountSources.openRights(tx, order, move.lines);
+        ({ rights: move.openedRights, certificate: move.issuedCertificate } =
+          await this.discountSources.openRights(tx, order, move.lines));
         break;
     }
 

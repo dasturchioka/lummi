@@ -978,6 +978,25 @@ describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
     expect(earns.map((e) => [e.kind, e.delta])).toEqual([['earn', lots[0]!.amount]]);
   });
 
+  it('tells the customer once, in the reminder hour, when the points arrive', async () => {
+    await clubOn(t.edges.clock.now());
+    const number = await deliveredOrder();
+    await tick();
+    await tick();
+    expect((await messages()).filter((m) => /пришли баллы/.test(m.text))).toHaveLength(0);
+    // a week on, at 10:00 Tashkent (05:00 UTC), the lot is usable
+    const day = new Date(t.edges.clock.now().getTime() + 8 * 24 * HOUR);
+    t.edges.clock.set(new Date(`${day.toISOString().slice(0, 10)}T05:00:00Z`));
+    await tick();
+    const told = (await messages()).filter((m) => /пришли баллы/.test(m.text));
+    expect(told).toHaveLength(1);
+    const o = await orderRow(number);
+    const [lot] = await t.db.select().from(pointsLots).where(eq(pointsLots.orderId, o.id));
+    expect(told[0]!.text).toMatch(new RegExp(String(lot!.amount).slice(0, 1)));
+    await tick();
+    expect((await messages()).filter((m) => /пришли баллы/.test(m.text))).toHaveLength(1);
+  });
+
   it('does not pay an order placed before the Club was switched on', async () => {
     const client = await shopper();
     const number = await placeOrder(client, await firstSlug());

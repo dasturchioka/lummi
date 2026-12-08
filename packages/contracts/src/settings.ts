@@ -538,6 +538,39 @@ export const settingDefinitions = {
       uz: 'Kuniga bir marta, shu soatning dastlabki daqiqalarida.',
     },
   },
+  'club.certificateFirstReminderDays': {
+    schema: z.number().int().min(1).max(30),
+    default: 7,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Сертификат: первое напоминание, дней до конца', uz: 'Sertifikat: birinchi eslatma, tugashiga necha kun' },
+    hint: {
+      ru: 'За сколько дней до конца бот напоминает о сертификате, если он не использован.',
+      uz: 'Sertifikat ishlatilmagan boʻlsa, tugashidan necha kun oldin bot eslatadi.',
+    },
+  },
+  'club.certificateLastReminderDays': {
+    schema: z.number().int().min(1).max(30),
+    default: 1,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Сертификат: последнее напоминание, дней до конца', uz: 'Sertifikat: oxirgi eslatma, tugashiga necha kun' },
+    hint: {
+      ru: 'Последнее напоминание о сертификате. Меньше первого.',
+      uz: 'Sertifikat haqidagi oxirgi eslatma. Birinchisidan kam boʻlishi kerak.',
+    },
+  },
+  'club.pointsExpiryWarnDays': {
+    schema: z.number().int().min(1).max(60),
+    default: 7,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Баллы: предупреждение о сгорании, дней', uz: 'Ballar: kuyish ogohlantirishi, kun' },
+    hint: {
+      ru: 'За сколько дней до сгорания бот предупреждает о баллах (раз, на одну партию).',
+      uz: 'Ballar kuyishidan necha kun oldin bot ogohlantiradi (har partiyaga bir marta).',
+    },
+  },
   'club.codeAttemptsPerHour': {
     schema: z.number().int().min(1).max(100),
     default: 10,

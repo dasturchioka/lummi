@@ -25,6 +25,8 @@ export interface Move<A extends OrderAction> {
   payload: TransitionPayload<A>;
   /** The upgrade rights this move opened (only «Доставлен» opens any, #38); empty otherwise. */
   openedRights: readonly Pick<UpgradeRightRow, 'source' | 'percent' | 'expiresAt'>[];
+  /** The Club certificate this move issued (a Discovery set delivered with the Club on), or null. */
+  issuedCertificate: { amount: number; expiresAt: Date } | null;
 }
 
 /** The shopper's message text, and whether it carries «Написать менеджеру». */
@@ -90,6 +92,16 @@ function rightOpened(m: Move<OrderAction>, lang: Language): string | null {
   return fill(bot(lang).upgradeRightOpened[r.source], {
     percent: String(r.percent),
     until: formatCalendarDate(formatLocalDate(lastDayOf(r.expiresAt)), lang),
+  });
+}
+
+/** «Вам открыт сертификат …»: the certificate «Доставлен» of a Discovery set issued. */
+function certificateIssued(m: Move<OrderAction>, lang: Language): string | null {
+  const c = m.issuedCertificate;
+  if (!c) return null;
+  return fill(bot(lang).certificateIssued, {
+    amount: formatMoney(c.amount, lang),
+    until: formatCalendarDate(formatLocalDate(lastDayOf(c.expiresAt)), lang),
   });
 }
 
@@ -181,7 +193,11 @@ export const EFFECTS: { [A in OrderAction]: Effects<A> } = {
     discountSource: 'open_rights',
     // and says so in one more line, so the shopper hears of it before the first reminder
     message: (m, lang) => ({
-      text: [fill(bot(lang).delivered, { number: number(m) }), rightOpened(m, lang)]
+      text: [
+        fill(bot(lang).delivered, { number: number(m) }),
+        rightOpened(m, lang),
+        certificateIssued(m, lang),
+      ]
         .filter((line) => line !== null)
         .join('\n'),
     }),

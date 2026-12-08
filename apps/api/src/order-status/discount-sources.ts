@@ -42,17 +42,26 @@ export class DiscountSourceHooks {
     tx: DbOrTx,
     order: OrderRow,
     lines: readonly OrderLineRow[],
-  ): Promise<UpgradeRightRow[]> {
+  ): Promise<{
+    rights: UpgradeRightRow[];
+    certificate: { amount: number; expiresAt: Date } | null;
+  }> {
     const now = this.edges.clock.now();
     // With the Club on, a Discovery set gives the certificate, not the percent right (ADR 0050)
-    await issueDiscoveryCertificate(tx, order, lines, now);
+    const certificate = await issueDiscoveryCertificate(tx, order, lines, now);
     const replaced = await certificateReplacesSetRight(tx, order);
-    return openUpgradeRights(
+    const rights = await openUpgradeRights(
       tx,
       order,
       replaced ? lines.filter((l) => l.kind === 'volume') : lines,
       now,
     );
+    return {
+      rights,
+      certificate: certificate
+        ? { amount: certificate.amount, expiresAt: certificate.expiresAt }
+        : null,
+    };
   }
 
   /**

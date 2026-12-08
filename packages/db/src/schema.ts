@@ -2363,6 +2363,9 @@ export const pointsLots = pgTable(
     reviewId: bigint('review_id', { mode: 'number' }).references(() => reviews.id),
     availableAt: timestamp('available_at', { withTimezone: true }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** When the customer was told a purchase lot arrived / that the lot is about to expire (once each). */
+    arrivedNotifiedAt: timestamp('arrived_notified_at', { withTimezone: true }),
+    expiryNotifiedAt: timestamp('expiry_notified_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

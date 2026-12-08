@@ -407,6 +407,13 @@
       "when": 1796697967353,
       "tag": "0057_order_club_percent",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1796715302935,
+      "tag": "0058_points_lot_notices",
+      "breakpoints": true
     }
   ]
 }
