@@ -88,6 +88,7 @@ export class BirthdayAdminService {
       birthdayYear: c.birthdayYear,
       percent: c.percent,
       maxAmount: c.maxAmount,
+      fixedAmount: c.fixedAmount,
       issuedAt: c.issuedAt.toISOString(),
       delivered: c.outboxId !== null && r.failed === null,
       usedOrderNumber: r.orderNumber,

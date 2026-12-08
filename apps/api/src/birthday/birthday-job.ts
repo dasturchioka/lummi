@@ -108,15 +108,25 @@ export class BirthdayCouponJob {
 
   private async issue(c: CustomerRow, w: CouponWindow, now: Date): Promise<boolean> {
     return this.outbox.withTx(async (tx) => {
-      const terms = await readSettings(tx, ['birthday.percent', 'birthday.maxAmount']);
+      const terms = await readSettings(tx, [
+        'birthday.percent',
+        'birthday.maxAmount',
+        'birthday.byTier',
+        'club.tiers',
+      ]);
+      // ADR 0055: with the switch on, the Club tier's fixed gift replaces the percent coupon; a
+      // customer with no tier yet is the first tier's. A gift of 0 falls back to the percent coupon.
+      const tier = terms['club.tiers'].find((t) => t.key === c.clubTier) ?? terms['club.tiers'][0]!;
+      const gift = terms['birthday.byTier'] && tier.birthdayGift > 0 ? tier.birthdayGift : null;
       const [coupon] = await tx
         .insert(birthdayCoupons)
         .values({
           customerId: c.id,
           birthdayYear: w.birthdayYear,
           birthday: formatLocalDate(w.birthday),
-          percent: terms['birthday.percent'],
-          maxAmount: terms['birthday.maxAmount'],
+          percent: gift === null ? terms['birthday.percent'] : 0,
+          maxAmount: gift === null ? terms['birthday.maxAmount'] : 0,
+          fixedAmount: gift,
           issuedAt: now,
           expiresAt: w.expiresAt,
         })
@@ -134,17 +144,21 @@ export class BirthdayCouponJob {
 
   private message(
     c: CustomerRow,
-    coupon: { percent: number; maxAmount: number; expiresAt: Date },
+    coupon: { percent: number; maxAmount: number; fixedAmount: number | null; expiresAt: Date },
   ): OutboxMessage {
     const t = botMessages[c.language].bot;
     const url = this.env.MINIAPP_URL;
+    const until = formatCalendarDate(formatLocalDate(lastDayOf(coupon.expiresAt)), c.language);
     return {
       chatId: c.telegramId,
-      text: fill(t.birthdayCoupon, {
-        percent: String(coupon.percent),
-        max: formatMoney(coupon.maxAmount, c.language),
-        until: formatCalendarDate(formatLocalDate(lastDayOf(coupon.expiresAt)), c.language),
-      }),
+      text:
+        coupon.fixedAmount === null
+          ? fill(t.birthdayCoupon, {
+              percent: String(coupon.percent),
+              max: formatMoney(coupon.maxAmount, c.language),
+              until,
+            })
+          : fill(t.birthdayGift, { amount: formatMoney(coupon.fixedAmount, c.language), until }),
       options: url
         ? { reply_markup: { inline_keyboard: [[{ text: t.openShop, web_app: { url } }]] } }
         : {},

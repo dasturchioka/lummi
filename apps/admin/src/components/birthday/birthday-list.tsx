@@ -64,7 +64,9 @@ export function BirthdayList({
     </>
   );
   const terms = (c: AdminBirthdayCouponDto) =>
-    fill(m.discount, { percent: String(c.percent), max: formatMoney(c.maxAmount, language) });
+    c.fixedAmount === null
+      ? fill(m.discount, { percent: String(c.percent), max: formatMoney(c.maxAmount, language) })
+      : fill(m.gift, { amount: formatMoney(c.fixedAmount, language) });
   const delivery = (c: AdminBirthdayCouponDto) => (
     <Badge tone={c.delivered ? 'sage' : 'look'}>
       {c.delivered ? m.delivery.delivered : m.delivery.notDelivered}

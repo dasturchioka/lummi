@@ -405,10 +405,12 @@ export class OrdersService {
       const reserveUntil = new Date(now.getTime() + settings['orders.reserveTtlSeconds'] * 1000);
       const positionOf = new Map(bought.map((l, i) => [String(l.lineId), i]));
       const discount: Discount | null =
-        quote.discount?.type === 'upgrade_right' || quote.discount?.type === 'certificate'
+        quote.discount?.type === 'upgrade_right' ||
+        quote.discount?.type === 'certificate' ||
+        (quote.discount?.type === 'birthday_coupon' && quote.discount.lineKey !== undefined)
           ? {
               ...quote.discount,
-              lineKey: String(positionOfKey(positionOf, quote.discount.lineKey)),
+              lineKey: String(positionOfKey(positionOf, quote.discount.lineKey!)),
             }
           : quote.discount;
       const point = destination.kind === 'point' ? destination.point : null;

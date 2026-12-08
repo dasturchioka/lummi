@@ -1908,8 +1908,14 @@ export const birthdayCoupons = pgTable(
     birthdayYear: integer('birthday_year').notNull(),
     /** The day it celebrates, `YYYY-MM-DD`. */
     birthday: date('birthday', { mode: 'string' }).notNull(),
+    /** A percent coupon (stage 1). A tier gift (Etap 2, `fixedAmount` set) has 0 here. */
     percent: smallint('percent').notNull(),
     maxAmount: integer('max_amount').notNull(),
+    /**
+     * The Club's birthday gift by tier (TZ Etap 2 §2.6, ADR 0055): a fixed so'm off one 30 / 50 ml
+     * bottle, the amount of the customer's tier when it was issued. Null for a percent coupon.
+     */
+    fixedAmount: integer('fixed_amount'),
     issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     usedByOrderId: bigint('used_by_order_id', { mode: 'number' }).references(() => orders.id),
@@ -1924,7 +1930,9 @@ export const birthdayCoupons = pgTable(
       .where(sql`${t.usedByOrderId} is not null`),
     check(
       'birthday_coupons_terms_check',
-      sql`${t.percent} between 1 and 100 and ${t.maxAmount} >= 0 and ${t.expiresAt} > ${t.issuedAt}`,
+      sql`${t.maxAmount} >= 0 and ${t.expiresAt} > ${t.issuedAt} and (
+        (${t.fixedAmount} is null and ${t.percent} between 1 and 100)
+        or (${t.fixedAmount} > 0 and ${t.percent} = 0))`,
     ),
   ],
 );

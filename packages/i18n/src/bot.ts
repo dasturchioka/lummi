@@ -152,6 +152,9 @@ export const botMessages = defineMessages(
       /** The birthday coupon, 10:00 Tashkent a few days before (TZ §3.8, #30): `{max}` is money, `{until}` the last day. */
       birthdayCoupon:
         'С наступающим днём рождения! 🎁\nДарим вам купон −{percent}% на ароматы LUMMI, скидка до {max}. Он действует до {until} включительно и сам применится в корзине.',
+      /** The Club's birthday gift by tier (ADR 0055): `{amount}` is money. */
+      birthdayGift:
+        'С наступающим днём рождения! 🎁\nДарим вам {amount} на один флакон LUMMI 30 или 50 мл. Подарок действует до {until} включительно и сам применится в корзине.',
       /**
        * «Привязать Telegram» (ADR 0038): the staff member opened the one-time link from the admin
        * profile. In the language of their Telegram.
@@ -398,6 +401,8 @@ export const botMessages = defineMessages(
       },
       birthdayCoupon:
         'Yaqinlashayotgan tugʻilgan kuningiz bilan tabriklaymiz! 🎁\nSizga LUMMI iforlariga −{percent}% kupon sovgʻa qilamiz, chegirma {max}gacha. Kupon {until} kuni oxirigacha amal qiladi va savatda oʻzi qoʻllanadi.',
+      birthdayGift:
+        'Yaqinlashayotgan tugʻilgan kuningiz bilan tabriklaymiz! 🎁\nSizga bitta LUMMI 30 yoki 50 ml flakoniga {amount} sovgʻa qilamiz. Sovgʻa {until} kuni oxirigacha amal qiladi va savatda oʻzi qoʻllanadi.',
       staffLink: {
         linked:
           'Tayyor: bu Telegram LUMMI admin panelidagi {name} xodimiga bogʻlandi. Endi buyurtmalar guruhidagi tugmalar sizni taniydi.',

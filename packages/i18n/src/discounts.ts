@@ -13,6 +13,8 @@ export const discountsMessages = defineMessages(
       coupon: 'Купон ко дню рождения',
       /** An active coupon: what it gives. `{max}` is money. */
       couponTerms: 'На ароматы, до {max}. В корзине применится сам.',
+      /** The Club's birthday gift by tier (ADR 0055). */
+      giftTerms: 'На один флакон 30 или 50 мл. В корзине применится сам.',
       daysLeft: {
         one: 'Остался {n} день',
         few: 'Осталось {n} дня',
@@ -147,6 +149,7 @@ export const discountsMessages = defineMessages(
       title: 'Mening chegirmalarim',
       coupon: 'Tugʻilgan kun kuponi',
       couponTerms: 'Iforlarga, {max}gacha. Savatda oʻzi qoʻllanadi.',
+      giftTerms: 'Bitta 30 yoki 50 ml flakonga. Savatda oʻzi qoʻllanadi.',
       daysLeft: {
         one: '{n} kun qoldi',
         few: '{n} kun qoldi',

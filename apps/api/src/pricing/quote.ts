@@ -48,7 +48,18 @@ export type Entitlement =
       fragranceIds: number[];
       expiresAt: Date;
     }
-  | { type: 'birthday_coupon'; id: number; percent: number; maxAmount: number; expiresAt: Date }
+  /**
+   * A birthday coupon: a percent of the items, capped (stage 1), or, with `fixedAmount`, the Club's
+   * gift by tier (ADR 0055): a fixed amount off one full-size bottle, like a certificate.
+   */
+  | {
+      type: 'birthday_coupon';
+      id: number;
+      percent: number;
+      maxAmount: number;
+      fixedAmount: number | null;
+      expiresAt: Date;
+    }
   /** A Club certificate (ADR 0050): a fixed amount off one full-size bottle, never a percent. */
   | { type: 'certificate'; id: number; amount: number; expiresAt: Date }
   /** A friend's gift (ADR 0053): a fixed amount off the goods of a first order from `minOrder`. */
@@ -414,12 +425,34 @@ function upgradeRightOption(
   };
 }
 
-/** Birthday coupon (ADR 0007): items × %, capped; sets count, marked-down items only if allowed. */
+/**
+ * Birthday coupon (ADR 0007): items × %, capped; sets count, marked-down items only if allowed.
+ * The Club's gift by tier (ADR 0055; TZ Etap 2 §2.6) is a fixed amount off the single most
+ * expensive Full size unit (30 or 50 ml; never 10 ml, never a set), at most that unit's price.
+ */
 function birthdayOption(
   e: Extract<Entitlement, { type: 'birthday_coupon' }>,
   billable: PricedLine[],
   settings: PricingSettings,
 ): DiscountOption | null {
+  if (e.fixedAmount !== null) {
+    let target: PricedLine | null = null;
+    for (const l of billable) {
+      if (l.item.kind !== 'volume') continue;
+      if (!settings.fullSizeVolumesMl.includes(l.item.volumeMl)) continue;
+      if (!discountApplies(l, settings.discountsApplyToMarkedDown.birthdayCoupon)) continue;
+      if (!target || l.unitPrice > target.unitPrice) target = l;
+    }
+    if (!target) return null;
+    const gift = Math.min(e.fixedAmount, target.unitPrice);
+    if (gift === 0) return null;
+    return {
+      discount: { type: 'birthday_coupon', id: e.id, amount: gift, lineKey: target.key },
+      base: settings.thresholdBase.birthdayCoupon,
+      expiresAt: e.expiresAt,
+      growth: null,
+    };
+  }
   const eligible = eligibleSubtotal(billable, settings.discountsApplyToMarkedDown.birthdayCoupon);
   const amount = Math.min(percentOf(eligible, e.percent), e.maxAmount);
   if (amount === 0) return null;
@@ -616,7 +649,10 @@ function assertWholeInputs(input: QuoteInput): void {
       continue;
     }
     assertPercent(`${e.type} ${e.id} percent`, e.percent);
-    if (e.type === 'birthday_coupon') assertSom(`birthday coupon ${e.id} max`, e.maxAmount);
+    if (e.type === 'birthday_coupon') {
+      assertSom(`birthday coupon ${e.id} max`, e.maxAmount);
+      if (e.fixedAmount !== null) assertSom(`birthday coupon ${e.id} gift`, e.fixedAmount);
+    }
   }
   const p = input.promoCode;
   if (p && !('refused' in p)) {

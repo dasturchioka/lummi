@@ -31,10 +31,14 @@ function CouponCard({ c }: { c: BirthdayCouponDto }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center justify-between gap-3">
           <span className="type-row font-semibold">{d.coupon}</span>
-          <Badge tone="discount">−{c.percent}%</Badge>
+          <Badge tone="discount">
+            {c.fixedAmount === null ? `−${c.percent}%` : `−${formatMoney(c.fixedAmount, language)}`}
+          </Badge>
         </p>
         <p className="type-small mt-0.5 text-pretty text-muted">
-          {fill(d.couponTerms, { max: formatMoney(c.maxAmount, language) })}
+          {c.fixedAmount === null
+            ? fill(d.couponTerms, { max: formatMoney(c.maxAmount, language) })
+            : d.giftTerms}
         </p>
         <p className="type-small mt-2 font-medium text-ink tabular-nums">
           {c.daysLeft === 0 ? d.lastDay : plural(language, c.daysLeft, d.daysLeft)} · {until}

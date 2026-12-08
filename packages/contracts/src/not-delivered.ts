@@ -75,6 +75,8 @@ export const adminBirthdayCouponSchema = z.object({
   percent: z.number().int(),
   /** The most it takes off, so'm. */
   maxAmount: z.number().int(),
+  /** The Club's gift by tier (ADR 0055); null for a percent coupon. */
+  fixedAmount: z.number().int().nullable(),
   issuedAt: z.string().datetime(),
   /** False when the customer could not be messaged, or the queued message failed: «не доставлено» (the coupon stays in the profile). */
   delivered: z.boolean(),

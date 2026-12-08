@@ -270,6 +270,107 @@ describe('the daily job at 10:00 Asia/Tashkent issues the coupon', () => {
     expect((await coupons())[0]!.expiresAt.toISOString()).toBe('2027-03-16T19:00:00.000Z');
   });
 
+  describe('the Club gift by tier (TZ Etap 2 §2.6, ADR 0055)', () => {
+    const switchOn = async () => {
+      const owner = await t.ownerSession();
+      const res = await owner.client.admin.settings.update({
+        params: { key: 'birthday.byTier' },
+        body: { value: true },
+      });
+      expect(res.status).toBe(200);
+    };
+
+    it('is off by default: the 20% coupon stays', async () => {
+      await bornOn('1996-03-14');
+      await runJobAt('2027-03-11T05:00:00Z');
+      expect(await coupons()).toMatchObject([
+        { percent: 20, maxAmount: 100_000, fixedAmount: null },
+      ]);
+    });
+
+    it('a customer with no tier yet gets the first tier’s 30 000, announced in the message', async () => {
+      await switchOn();
+      await bornOn('1996-03-14');
+      await runJobAt('2027-03-11T05:00:00Z');
+      expect(await coupons()).toMatchObject([{ percent: 0, maxAmount: 0, fixedAmount: 30_000 }]);
+      const [message] = await messages();
+      expect(message!.text).toContain('30\u202f000\u202fсум');
+      expect(message!.text).toContain('30 или 50 мл');
+      expect(message!.text).not.toContain('%');
+    });
+
+    it('each tier its own amount: Gold 50 000, Signature 100 000; in Uzbek for an Uzbek customer', async () => {
+      await switchOn();
+      await bornOn('1996-03-14');
+      await bornOn('1990-03-14', vali, '998901112233');
+      await t.db
+        .update(customers)
+        .set({ clubTier: 'gold' })
+        .where(eq(customers.telegramId, ali.id));
+      await t.db
+        .update(customers)
+        .set({ clubTier: 'signature' })
+        .where(eq(customers.telegramId, vali.id));
+      await runJobAt('2027-03-11T05:00:00Z');
+      const byCustomer = new Map((await coupons()).map((c) => [c.customerId, c.fixedAmount]));
+      expect(byCustomer.get((await customerOf(ali)).id)).toBe(50_000);
+      expect(byCustomer.get((await customerOf(vali)).id)).toBe(100_000);
+      const texts = (await messages()).map((m) => m.text);
+      expect(texts.some((x) => x.includes('100\u202f000\u202fsoʻm'))).toBe(true);
+    });
+
+    it('a tier whose gift is 0 falls back to the percent coupon', async () => {
+      await switchOn();
+      const owner = await t.ownerSession();
+      await bornOn('1996-03-14');
+      await t.db
+        .update(customers)
+        .set({ clubTier: 'club' })
+        .where(eq(customers.telegramId, ali.id));
+      await owner.client.admin.settings.update({
+        params: { key: 'club.tiers' },
+        body: {
+          value: [
+            {
+              key: 'club',
+              nameRu: 'LUMMI',
+              nameUz: 'LUMMI',
+              minSpend: 0,
+              percent: 5,
+              birthdayGift: 0,
+            },
+            {
+              key: 'gold',
+              nameRu: 'Gold',
+              nameUz: 'Gold',
+              minSpend: 500_000,
+              percent: 7,
+              birthdayGift: 50_000,
+            },
+            {
+              key: 'signature',
+              nameRu: 'S',
+              nameUz: 'S',
+              minSpend: 1_500_000,
+              percent: 10,
+              birthdayGift: 100_000,
+            },
+          ],
+        },
+      });
+      await runJobAt('2027-03-11T05:00:00Z');
+      expect(await coupons()).toMatchObject([{ percent: 20, fixedAmount: null }]);
+    });
+
+    it('a coupon already issued keeps its terms when the switch is turned on later', async () => {
+      await bornOn('1996-03-14');
+      await runJobAt('2027-03-11T05:00:00Z');
+      await switchOn();
+      await runJobAt('2027-03-12T05:00:00Z');
+      expect(await coupons()).toMatchObject([{ percent: 20, fixedAmount: null }]);
+    });
+  });
+
   it('run twice, or twice at once, issues one coupon and one message', async () => {
     await bornOn('1996-03-14');
     await runJobAt('2027-03-11T05:00:00Z');
@@ -531,6 +632,51 @@ describe('the coupon in the cart and the order', () => {
     });
     await add(s, a!, 50);
     expect(await quoteOf(s)).toMatchObject({ discount: { amount: 43_800 } });
+  });
+
+  describe('the Club gift by tier in the cart and the order (ADR 0055)', () => {
+    async function withGift() {
+      const owner = await t.ownerSession();
+      await owner.client.admin.settings.update({
+        params: { key: 'birthday.byTier' },
+        body: { value: true },
+      });
+      return withCoupon();
+    }
+
+    it('takes its fixed amount off the 50 ml bottle, never a percent of the cart', async () => {
+      const [a] = await slugs(1);
+      const { s, coupon } = await withGift();
+      expect(coupon.fixedAmount).toBe(30_000);
+      await add(s, a!, 50); // 219 000
+      expect(await quoteOf(s)).toMatchObject({
+        itemsSubtotal: 219_000,
+        discount: { type: 'birthday_coupon', id: coupon.id, amount: 30_000 },
+        thresholdBase: 'after',
+        deliveryFee: 25_000,
+        total: 219_000 - 30_000 + 25_000,
+      });
+    });
+
+    it('does not cover a 10 ml bottle: nothing is applied', async () => {
+      const [a] = await slugs(1);
+      const { s } = await withGift();
+      await add(s, a!, 10);
+      expect(await quoteOf(s)).toMatchObject({ discount: null });
+    });
+
+    it('is held by the order with its line, and a cancel gives it back', async () => {
+      const [a] = await slugs(1);
+      const { s, coupon } = await withGift();
+      await add(s, a!, 30);
+      const order = await placeOrder(s);
+      expect(order).toMatchObject({ discount: { type: 'birthday_coupon', amount: 30_000 } });
+      const [held] = await coupons();
+      expect(held!.usedByOrderId).not.toBeNull();
+      await cancel(s, order.number);
+      const [back] = await coupons();
+      expect(back).toMatchObject({ id: coupon.id, usedByOrderId: null });
+    });
   });
 
   it('an entered promo code wins; the coupon is offered as the alternative', async () => {
