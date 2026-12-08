@@ -91,6 +91,9 @@ export async function judgePromoCode(
   });
   const [p] = await tx.select().from(promoCodes).where(eq(promoCodes.code, code));
   if (!p) return refused('unknown');
+  // a holiday campaign's personal code (ADR 0056): another customer's, or one not yet open, is unknown
+  if (p.customerId !== null && p.customerId !== customerId) return refused('unknown');
+  if (p.startsAt !== null && now.getTime() < p.startsAt.getTime()) return refused('unknown');
   if (!p.active) return refused('inactive');
   if (isPastExpiry(p.expiresAt, now)) return refused('expired');
   const uses = await countUses(tx, p.id, customerId);

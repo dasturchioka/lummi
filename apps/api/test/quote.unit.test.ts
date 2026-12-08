@@ -101,7 +101,11 @@ function birthday(
   maxAmount: number,
   expiresAt = IN_10_DAYS,
 ): Entitlement {
-  return { type: 'birthday_coupon', id, percent, maxAmount, expiresAt };
+  return { type: 'birthday_coupon', id, percent, maxAmount, fixedAmount: null, expiresAt };
+}
+/** The Club's birthday gift by tier (ADR 0055): a fixed amount off one full-size bottle. */
+function birthdayGift(id: number, fixedAmount: number, expiresAt = IN_10_DAYS): Entitlement {
+  return { type: 'birthday_coupon', id, percent: 0, maxAmount: 0, fixedAmount, expiresAt };
 }
 type PromoOpts = { minOrderTotal?: number; appliesToMarkedDown?: boolean };
 function percentPromo(
@@ -2159,6 +2163,55 @@ describe("quote(): a friend's gift (TZ Etap 2 §2.5, §2.7; ADR 0053)", () => {
           },
         ],
       },
+    },
+  ]);
+});
+
+describe('quote(): the birthday gift by tier (TZ Etap 2 §2.6; ADR 0055)', () => {
+  const g50 = volume('g50', GUIDANCE, 50, 299_000);
+
+  runTable([
+    {
+      name: 'a 50 000 gift takes 50 000 off the 50 ml bottle and names its line',
+      given: { lines: [g50], entitlements: [birthdayGift(4, 50_000)] },
+      expected: {
+        discount: { type: 'birthday_coupon', id: 4, amount: 50_000, lineKey: 'g50' },
+        // the threshold counts after a birthday gift (TZ §2.7): 249 000 is under it, delivery returns
+        thresholdBase: 'after',
+        total: 249_000 + TARIFF,
+      },
+    },
+    {
+      name: 'a 10 ml bottle is not covered',
+      given: {
+        lines: [volume('g10', GUIDANCE, 10, 99_000)],
+        entitlements: [birthdayGift(4, 30_000)],
+      },
+      expected: { discount: null },
+    },
+    {
+      name: 'a set is not covered',
+      given: { lines: [set('set', 99_000)], entitlements: [birthdayGift(4, 30_000)] },
+      expected: { discount: null },
+    },
+    {
+      name: 'it never takes off more than the bottle costs',
+      given: {
+        lines: [volume('g30', GUIDANCE, 30, 40_000)],
+        entitlements: [birthdayGift(4, 100_000)],
+      },
+      expected: { discount: { type: 'birthday_coupon', amount: 40_000 } },
+    },
+    {
+      name: 'it discounts the single dearest covered bottle, once',
+      given: {
+        lines: [
+          volume('g30', GUIDANCE, 30, 189_000, { qty: 2 }),
+          volume('t50', TYGAR, 50, 249_000),
+        ],
+        entitlements: [birthdayGift(4, 30_000)],
+      },
+      expected: { discount: { type: 'birthday_coupon', amount: 30_000, lineKey: 't50' } },
     },
   ]);
 });

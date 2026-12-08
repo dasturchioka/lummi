@@ -1277,6 +1277,23 @@ export const settingDefinitions = {
   // Birthday coupon (TZ §3.8, #30). Its threshold base and marked-down flag are the
   // `pricing.thresholdBase` and `pricing.discountsApplyToMarkedDown` entries above. Percent and
   // cap are fixed on each coupon when it is issued, as its bot message announced them.
+  /**
+   * The Club's gift by tier instead of the 20% coupon (TZ Etap 2 §2.6, ADR 0055): a fixed amount
+   * (the tier's `birthdayGift`) off one 30 / 50 ml bottle. Off, the stage 1 percent coupon stays.
+   */
+  'birthday.byTier': {
+    schema: z.boolean(),
+    default: false,
+    area: 'pricing',
+    label: {
+      ru: 'Подарок ко дню рождения по уровню Club',
+      uz: 'Club darajasi boʻyicha tugʻilgan kun sovgʻasi',
+    },
+    hint: {
+      ru: 'Включено: вместо купона −20% клиент получает фиксированную сумму по своему уровню (суммы задаются в уровнях Club) на флакон 30 или 50 мл. Уже выданные купоны не меняются.',
+      uz: 'Yoqilgan boʻlsa: −20% kupon oʻrniga mijoz oʻz darajasidagi qatʼiy summani (summalar Club darajalarida) 30 yoki 50 ml flakonga oladi. Berilgan kuponlar oʻzgarmaydi.',
+    },
+  },
   /** The coupon's discount on items, whole percent (TZ: 20%). */
   'birthday.percent': {
     schema: z.number().int().min(1).max(100),

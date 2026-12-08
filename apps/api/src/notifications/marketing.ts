@@ -34,10 +34,12 @@ export const SCENARIO_PRIORITY: Record<MarketingScenario, number> = {
   certificate_expiring: 0,
   points_expiring: 1,
   tier_change: 2,
-  first_order: 3,
-  set_to_bottle: 4,
-  abandoned_cart: 5,
-  repeat_order: 6,
+  // the owner's dated holiday campaign (ADR 0056) outranks the automatic invitations
+  holiday_campaign: 3,
+  first_order: 4,
+  set_to_bottle: 5,
+  abandoned_cart: 6,
+  repeat_order: 7,
 };
 
 export interface PlannedMarketing {

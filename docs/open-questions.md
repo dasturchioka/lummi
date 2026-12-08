@@ -226,3 +226,10 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 ## Constructor sets (the owner, 2026-12-08, ADR 0052)
 - **Done:** one box on the new-set form makes a set the customer fills (2 to 10 fragrances, each a bottle of the set's vial size: 5, 10 or 30 ml, the set's own price); a fixed set stays what it was. The kind is fixed after creation (the customer agreed, msg 165).
 - **To confirm with a real order on staging:** the 5 ml bottle is a volume row like the others; check that a 5 ml constructor order's cost snapshot and handover look right. The gram ledger, as the owner said the same day, is fine for now.
+
+## Holiday campaigns (2026-12-09, ADR 0056)
+
+- **Points as the benefit.** TZ §2.6 says «скидка или баллы». Built: percent and fixed discounts. Points would be a lot with an expiry at the campaign's last day, but whether they come with a code or at launch is not in the TZ. Ask the customer when we show the page.
+- **The picture.** The TZ lists a picture per campaign. The marketing queue and the outbox send text only; a photo needs outbox support. Left for the next sprint.
+- **Does a holiday message count in the limit of 1 a day / 3 a week?** Built: yes (one queue). The customer may want holidays outside the limit.
+- **Birthday gift for a customer with no tier yet** gets the first tier's amount (30 000). Confirm.

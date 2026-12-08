@@ -15,7 +15,8 @@ export interface ShareLine {
  * - An upgrade right or a Club certificate discounts one unit of the line it names (`lineKey`, the line's position,
  *   ADR 0007): the whole amount sits on that line.
  * - Club points are shared over every line by their totals, marked-down ones too.
- * - A birthday coupon or a promo code is shared over the lines it could discount: those not
+ * - The Club's birthday gift by tier (ADR 0055) names its line like a certificate; a percent
+ *   birthday coupon (stage 1, no `lineKey`) or a promo code is shared over the lines it could discount: those not
  *   marked down (ADR 0008), or every line when all are, by their totals (`sharedBy`, the
  *   reports' one largest-remainder rule). The snapshot does not record whether a code
  *   or the setting let the discount reach marked-down lines, so they are left out: when one did,
@@ -32,7 +33,11 @@ export function discountShares(
   const shares = lines.map(() => 0);
   if (amount === 0 || lines.length === 0) return shares;
 
-  if (discount?.type === 'upgrade_right' || discount?.type === 'certificate') {
+  if (
+    discount?.type === 'upgrade_right' ||
+    discount?.type === 'certificate' ||
+    (discount?.type === 'birthday_coupon' && discount.lineKey !== undefined)
+  ) {
     const at = lines.findIndex((l) => String(l.position) === discount.lineKey);
     if (at < 0)
       throw new Error(`a ${discount.type} on line ${discount.lineKey}, which is not there`);

@@ -56,13 +56,20 @@ export async function birthdayEntitlements(
     id: c.id,
     percent: c.percent,
     maxAmount: c.maxAmount,
+    fixedAmount: c.fixedAmount,
     expiresAt: c.expiresAt,
   }));
 }
 
 /** An active coupon as Profile shows it. */
 export function toCouponDto(
-  c: { id: number; percent: number; maxAmount: number; expiresAt: Date },
+  c: {
+    id: number;
+    percent: number;
+    maxAmount: number;
+    fixedAmount: number | null;
+    expiresAt: Date;
+  },
   now: Date,
 ): BirthdayCouponDto {
   const lastDay = lastDayOf(c.expiresAt);
@@ -70,6 +77,7 @@ export function toCouponDto(
     id: c.id,
     percent: c.percent,
     maxAmount: c.maxAmount,
+    fixedAmount: c.fixedAmount,
     lastDay: formatLocalDate(lastDay),
     daysLeft: daysLeft(lastDay, now),
   };

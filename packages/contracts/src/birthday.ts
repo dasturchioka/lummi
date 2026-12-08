@@ -36,6 +36,8 @@ export const birthdayCouponSchema = z.object({
   percent: z.number().int(),
   /** The most it takes off, so'm. */
   maxAmount: z.number().int().nonnegative(),
+  /** The Club's gift by tier (ADR 0055): a fixed so'm off one 30 / 50 ml bottle; null for a percent coupon. */
+  fixedAmount: z.number().int().positive().nullable(),
   /** The last day it works, Tashkent `YYYY-MM-DD` (through 23:59:59). */
   lastDay: z.string(),
   /** Whole days after today until `lastDay`; 0 on the last day. */
