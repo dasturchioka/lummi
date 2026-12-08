@@ -70,6 +70,16 @@ export class CartController {
     });
   }
 
+  @TsRestHandler(contract.cart.stepUp)
+  stepUp(@SessionCustomerId() customerId: number) {
+    return tsRestHandler(contract.cart.stepUp, async ({ params }) => {
+      const res = await this.cart.stepUpLine(customerId, params.lineId);
+      if (res === 'not_found') return notFound;
+      if (res === 'sold_out') return { status: 409 as const, body: { code: 'sold_out' as const } };
+      return { status: 200 as const, body: await this.cart.get(customerId) };
+    });
+  }
+
   @TsRestHandler(contract.cart.applyPromoCode)
   applyPromoCode(@SessionCustomerId() customerId: number) {
     return tsRestHandler(contract.cart.applyPromoCode, async ({ body }) => {

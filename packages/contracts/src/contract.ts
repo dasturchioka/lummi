@@ -599,6 +599,20 @@ export const contract = c.router({
       responses: { 200: cartSchema, 401: cartErrorSchema, 404: cartErrorSchema },
       summary: 'Set a line quantity, never above available',
     },
+    stepUp: {
+      method: 'PUT',
+      path: '/cart/lines/:lineId/step-up',
+      pathParams: z.object({ lineId: z.coerce.number().int().positive() }),
+      body: c.noBody(),
+      responses: {
+        200: cartSchema,
+        401: cartErrorSchema,
+        404: cartErrorSchema,
+        409: cartErrorSchema,
+      },
+      summary:
+        'Swap a bottle line for the next larger volume of the same fragrance (TZ §2.9); 404 when the line is gone or has no offer, 409 sold_out when the larger bottle has none left',
+    },
     removeLine: {
       method: 'DELETE',
       path: '/cart/lines/:lineId',
@@ -694,7 +708,7 @@ export const contract = c.router({
       body: openReferralBodySchema,
       responses: { 200: openReferralResultSchema, 401: referralErrorSchema },
       summary:
-        'The signed-in customer opened `r_<code>`: links them to the inviter and freezes the gift when they are a friend without orders; any other case answers `linked: false` and the shop opens as usual (a known code\'s refusal is logged with its reason)',
+        "The signed-in customer opened `r_<code>`: links them to the inviter and freezes the gift when they are a friend without orders; any other case answers `linked: false` and the shop opens as usual (a known code's refusal is logged with its reason)",
     },
   },
   checkout: {
@@ -1879,7 +1893,7 @@ const adminReferrals = c.router({
         403: referralErrorSchema,
       },
       summary:
-        'Staff: the invitations (inviter, friend, gift, status, the inviter\'s reward) and the refused attempts with their reason, newest first',
+        "Staff: the invitations (inviter, friend, gift, status, the inviter's reward) and the refused attempts with their reason, newest first",
     },
   },
 });

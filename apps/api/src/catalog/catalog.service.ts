@@ -31,6 +31,8 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
 import { activeMarkdown, volumePrice } from '../pricing/quote';
+import { clubPercentFor } from '../club/earning';
+import { pointsEarned } from '../club/club-math';
 import { stepUps } from '../pricing/step-up';
 import { readPricingSettings } from '../pricing/pricing-settings';
 import { upgradeRightPrices } from '../upgrade-rights/upgrade-rights';
@@ -670,6 +672,13 @@ export class CatalogService {
         )
       : [];
 
+    // «Вы получите N баллов» (TZ §2.9): the tier percent the next order would freeze (null: Club off)
+    const percent = await clubPercentFor(this.db, customerId);
+    const clubPoints =
+      percent === null
+        ? null
+        : cards.map((c) => ({ ml: c.ml, points: pointsEarned(c.effectivePrice, percent) }));
+
     return {
       slug: f.slug,
       name: f.name,
@@ -691,6 +700,7 @@ export class CatalogService {
       upgradeRightPrices: rights,
       fullSizeMl: pricing.fullSizeVolumesMl,
       stepUps: offers,
+      clubPoints,
       showAvailableCount: step['catalog.showAvailableCount'],
     };
   }
