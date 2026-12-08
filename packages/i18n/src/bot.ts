@@ -123,6 +123,16 @@ export const botMessages = defineMessages(
       reviewThanksLow:
         'Спасибо, что рассказали. Нам жаль, что что-то пошло не так: менеджер свяжется с вами.',
       reviewAlready: 'Вы уже оценили этот заказ. Спасибо!',
+      /** A Uzum card's code typed in the bot (TZ Etap 2 §2.3, ADR 0050): the certificate, or why not. */
+      certificateCode: {
+        issued:
+          'Код принят! 🎁 Дарим вам сертификат на {amount}: он действует на один флакон 30 или 50 мл до {until} включительно и сам применится в корзине.',
+        has_orders: 'Сертификат по коду выдаётся тем, кто ещё не делал заказов в LUMMI.',
+        has_certificate: 'У вас уже есть сертификат LUMMI: он выдаётся один раз.',
+        inactive: 'Этот код больше не действует.',
+        exhausted: 'Этот код уже использовали максимальное число раз.',
+        club_off: 'Сертификаты по кодам скоро появятся. Загляните позже.',
+      },
       /** The birthday coupon, 10:00 Tashkent a few days before (TZ §3.8, #30): `{max}` is money, `{until}` the last day. */
       birthdayCoupon:
         'С наступающим днём рождения! 🎁\nДарим вам купон −{percent}% на ароматы LUMMI, скидка до {max}. Он действует до {until} включительно и сам применится в корзине.',
@@ -347,6 +357,15 @@ export const botMessages = defineMessages(
       reviewThanksLow:
         'Aytganingiz uchun rahmat. Nimadir yaxshi chiqmagani uchun afsusdamiz: menejer siz bilan bogʻlanadi.',
       reviewAlready: 'Siz bu buyurtmani allaqachon baholagansiz. Rahmat!',
+      certificateCode: {
+        issued:
+          'Kod qabul qilindi! 🎁 Sizga {amount} sertifikat sovgʻa qilamiz: u bitta 30 yoki 50 ml flakonga {until} kuni oxirigacha amal qiladi va savatda oʻzi qoʻllanadi.',
+        has_orders: 'Kod boʻyicha sertifikat LUMMIda hali buyurtma bermaganlarga beriladi.',
+        has_certificate: 'Sizda LUMMI sertifikati allaqachon bor: u bir marta beriladi.',
+        inactive: 'Bu kod endi amal qilmaydi.',
+        exhausted: 'Bu kod eng koʻp marta ishlatib boʻlingan.',
+        club_off: 'Kod boʻyicha sertifikatlar tez orada paydo boʻladi. Keyinroq qaytib keling.',
+      },
       birthdayCoupon:
         'Yaqinlashayotgan tugʻilgan kuningiz bilan tabriklaymiz! 🎁\nSizga LUMMI iforlariga −{percent}% kupon sovgʻa qilamiz, chegirma {max}gacha. Kupon {until} kuni oxirigacha amal qiladi va savatda oʻzi qoʻllanadi.',
       staffLink: {

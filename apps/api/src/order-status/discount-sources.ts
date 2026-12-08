@@ -1,6 +1,11 @@
 import type { DbOrTx, OrderLineRow, OrderRow, UpgradeRightRow } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
+import {
+  certificateReplacesSetRight,
+  closeCertificateOpenedBy,
+  issueDiscoveryCertificate,
+} from '../club/certificates';
 import { releasePoints } from '../club/points';
 import { releaseEntitlements } from '../entitlements/entitlements';
 import { voidPromoUse } from '../promo/promo-codes';
@@ -38,7 +43,16 @@ export class DiscountSourceHooks {
     order: OrderRow,
     lines: readonly OrderLineRow[],
   ): Promise<UpgradeRightRow[]> {
-    return openUpgradeRights(tx, order, lines, this.edges.clock.now());
+    const now = this.edges.clock.now();
+    // With the Club on, a Discovery set gives the certificate, not the percent right (ADR 0050)
+    await issueDiscoveryCertificate(tx, order, lines, now);
+    const replaced = await certificateReplacesSetRight(tx, order);
+    return openUpgradeRights(
+      tx,
+      order,
+      replaced ? lines.filter((l) => l.kind === 'volume') : lines,
+      now,
+    );
   }
 
   /**
@@ -47,5 +61,6 @@ export class DiscountSourceHooks {
    */
   async closeRightsOpenedBy(tx: DbOrTx, order: OrderRow): Promise<void> {
     await closeUpgradeRightsOpenedBy(tx, order.id, this.edges.clock.now());
+    await closeCertificateOpenedBy(tx, order.id, this.edges.clock.now());
   }
 }

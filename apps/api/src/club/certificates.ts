@@ -1,4 +1,15 @@
-import { and, certificates, eq, gt, isNull, sql, type DbOrTx } from '@lummi/db';
+import {
+  and,
+  certificates,
+  eq,
+  gt,
+  isNull,
+  sql,
+  type DbOrTx,
+  type OrderLineRow,
+  type OrderRow,
+} from '@lummi/db';
+import { readSettings } from '../settings/settings.service';
 import type { HeldEntitlement } from '../entitlements/entitlements';
 import type { Entitlement } from '../pricing/quote';
 import { rightEnd } from '../upgrade-rights/upgrade-rights';
@@ -84,4 +95,56 @@ export async function heldCertificate(
     expiresAt: held.expiresAt,
     lost: held.comesBack ? null : held.closed ? 'closed' : 'expired',
   };
+}
+
+/** Whether this order's Discovery set earns the Club certificate instead of the percent right. */
+export async function certificateReplacesSetRight(tx: DbOrTx, order: OrderRow): Promise<boolean> {
+  // only an order placed while the Club was on (its percent is frozen), so the old base keeps its rights
+  if (order.clubPercent === null) return false;
+  const s = await readSettings(tx, ['club.enabled']);
+  return s['club.enabled'];
+}
+
+/**
+ * «Доставлен» of an order with a Discovery set gives its customer the Club certificate (TZ §2.3;
+ * ADR 0050): `club.certificate.amount` for `club.certificate.validDays`, once per customer (a
+ * unique row, so a second set or a Uzum code adds nothing). A gift code's set and a gift sample
+ * earn none. Returns the certificate it issued, or null.
+ */
+export async function issueDiscoveryCertificate(
+  tx: DbOrTx,
+  order: OrderRow,
+  lines: readonly OrderLineRow[],
+  now: Date,
+) {
+  if (!(await certificateReplacesSetRight(tx, order))) return null;
+  const bought = lines.some((l) => l.kind === 'discovery_set' && !l.promoGift && !l.giftSample);
+  if (!bought) return null;
+  const s = await readSettings(tx, ['club.certificate.amount', 'club.certificate.validDays']);
+  if (s['club.certificate.amount'] <= 0) return null;
+  const [row] = await tx
+    .insert(certificates)
+    .values({
+      customerId: order.customerId,
+      source: 'discovery_order',
+      sourceOrderId: order.id,
+      amount: s['club.certificate.amount'],
+      issuedAt: now,
+      expiresAt: certificateEnd(now, s['club.certificate.validDays']),
+    })
+    .onConflictDoNothing()
+    .returning();
+  return row ?? null;
+}
+
+/** A returned source order closes the certificate it gave; one already spent stays with its order. */
+export async function closeCertificateOpenedBy(
+  tx: DbOrTx,
+  sourceOrderId: number,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(certificates)
+    .set({ closedAt: now })
+    .where(and(eq(certificates.sourceOrderId, sourceOrderId), isNull(certificates.closedAt)));
 }

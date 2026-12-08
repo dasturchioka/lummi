@@ -47,6 +47,7 @@ import { BirthdayAdminController } from './birthday/birthday-admin.controller';
 import { BirthdayAdminService } from './birthday/birthday-admin.service';
 import { DiscountsController } from './birthday/discounts.controller';
 import { OrderStatusService } from './order-status/order-status.service';
+import { CertificateCodesBot } from './club/certificate-codes';
 import { PointsAccrual } from './club/points-accrual';
 import { AutoDeliver } from './order-status/auto-deliver';
 import { ReserveSweeps } from './order-status/reserve-sweeps';
@@ -244,6 +245,7 @@ export class AppModule {
         ReserveSweeps,
         AutoDeliver,
         PointsAccrual,
+        CertificateCodesBot,
         UpgradeRightReminders,
         CatalogAdminService,
         CatalogImportService,

@@ -13,6 +13,7 @@ import type { Edges } from '../edges';
 import { EDGES, ENV } from '../tokens';
 import { describeError } from '../logging/describe-error';
 import { BotReceipts, RECEIPT_CALLBACK, type IncomingReceipt } from './bot-receipts.service';
+import { CertificateCodesBot } from '../club/certificate-codes';
 import { REVIEW_CALLBACK, ReviewsBot } from '../reviews/reviews-bot';
 import { CARD_CALLBACK } from '../orders-group/card-view';
 import { ManualReviewPosts } from '../orders-group/manual-review-posts';
@@ -51,6 +52,7 @@ export class BotService implements OnApplicationShutdown {
     @Inject(OrderCards) private readonly orderCards: OrderCards,
     @Inject(ManualReviewPosts) private readonly manualReviews: ManualReviewPosts,
     @Inject(StaffTelegramLinks) private readonly staffLinks: StaffTelegramLinks,
+    @Inject(CertificateCodesBot) private readonly certificateCodes: CertificateCodesBot,
     @Inject(EDGES) private readonly edges: Edges,
     @Inject(BOT_INFO) botInfo: UserFromGetMe | undefined,
   ) {
@@ -261,6 +263,8 @@ export class BotService implements OnApplicationShutdown {
   private async onText(ctx: BotContext): Promise<void> {
     const text = ctx.message?.text;
     if (!text || !ctx.from || ctx.from.is_bot) return;
+    // a Uzum card's code first (TZ Etap 2 §2.3); any other text may be a review comment
+    if (await this.certificateCodes.onText(ctx.tx, ctx.from.id, text)) return;
     await this.reviewsBot.onText(ctx.tx, ctx.from.id, text);
   }
 
