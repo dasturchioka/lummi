@@ -49,6 +49,13 @@ export function useRemoveLine() {
   );
 }
 
+/** «Возьмите объём больше» (TZ §2.9): the line becomes the next larger volume, the cart comes back re-quoted. */
+export function useStepUpLine() {
+  return useCartMutation(async (lineId: number) =>
+    unwrap(await api.cart.stepUp({ params: { lineId } }), 200),
+  );
+}
+
 /** A typed code: the cart comes back with the quote saying whether it applies (ticket #29). */
 export type ApplyPromoResult = { cart: CartDto } | { tooManyFor: number };
 

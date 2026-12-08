@@ -604,7 +604,7 @@ describe("the cart hints in so'm (TZ Etap 2 §2.9)", () => {
     const res = await add(slug!, 30);
     if (res.status !== 200) throw new Error();
     const line = res.body.lines.find((l) => l.kind === 'volume' && l.ml === 30)!;
-    const swapped = await client.cart.stepUp({ params: { lineId: line.id }, body: undefined });
+    const swapped = await client.cart.stepUp({ params: { lineId: line.id } });
     expect(swapped.status).toBe(200);
     if (swapped.status !== 200) return;
     expect(swapped.body.lines).toHaveLength(1);
@@ -620,8 +620,8 @@ describe("the cart hints in so'm (TZ Etap 2 §2.9)", () => {
     if (res.status !== 200) throw new Error();
     const lineId = res.body.lines[0]!.id;
     expect(res.body.stepUpOffers).toEqual([]);
-    expect((await a.client.cart.stepUp({ params: { lineId }, body: undefined })).status).toBe(404);
-    expect((await b.client.cart.stepUp({ params: { lineId }, body: undefined })).status).toBe(404);
+    expect((await a.client.cart.stepUp({ params: { lineId } })).status).toBe(404);
+    expect((await b.client.cart.stepUp({ params: { lineId } })).status).toBe(404);
   });
 
   it('offers nothing when the larger bottle cannot take the quantity, and nothing with the setting off', async () => {
@@ -638,7 +638,7 @@ describe("the cart hints in so'm (TZ Etap 2 §2.9)", () => {
     await t.db.insert(settings).values({ key: 'catalog.stepUp.enabled', value: false });
     expect((await (await me()).get()).stepUpOffers).toEqual([]);
     const lineId = withOffer.lines[0]!.id;
-    expect((await client.cart.stepUp({ params: { lineId }, body: undefined })).status).toBe(404);
+    expect((await client.cart.stepUp({ params: { lineId } })).status).toBe(404);
   });
 
   it('the card says how many points a bottle earns at the tier percent, none with the Club off', async () => {

@@ -314,3 +314,59 @@ describe('CartView: a gift code’s gift (ADR 0039)', () => {
     expect(screen.getByText(next)).not.toBeNull();
   });
 });
+
+describe("CartView: the hints in so'm (TZ §2.9)", () => {
+  const base = CART_FIXTURES.plain;
+  const lineId = base.lines[0]!.id;
+  const withOffer = (freeDelivery: boolean) => ({
+    ...base,
+    stepUpOffers: [
+      {
+        lineId,
+        slug: 'symphony',
+        name: 'Symphony',
+        fromMl: 30 as const,
+        toMl: 50 as const,
+        extra: 70_000,
+        freeDelivery,
+      },
+    ],
+  });
+
+  it("a larger-volume offer says how many so'm more, no percent", () => {
+    render(<CartView cart={withOffer(false)} />);
+    const text = read(screen.getByTestId('cart-step-up'));
+    expect(text).toBe('Возьмите объём больше: 50 мл всего на 70 000 сум дороже');
+    expect(text).not.toContain('%');
+  });
+
+  it('adds that delivery turns free when the swap alone lifts the cart', () => {
+    render(<CartView cart={withOffer(true)} />);
+    expect(read(screen.getByTestId('cart-step-up'))).toContain('доставка станет бесплатной');
+  });
+
+  it('a tap asks the server to swap that line; none without an offer', () => {
+    const onStepUp = vi.fn();
+    const { unmount } = render(<CartView cart={withOffer(false)} onStepUp={onStepUp} />);
+    fireEvent.click(screen.getByTestId('cart-step-up'));
+    expect(onStepUp).toHaveBeenCalledWith(lineId);
+    unmount();
+    render(<CartView cart={base} />);
+    expect(screen.queryByTestId('cart-step-up')).toBeNull();
+  });
+
+  it('in Uzbek', () => {
+    language = 'uz';
+    render(<CartView cart={withOffer(false)} />);
+    expect(read(screen.getByTestId('cart-step-up'))).toBe(
+      'Kattaroq hajmni oling: 50 ml atigi 70 000 soʻm qimmatroq',
+    );
+  });
+
+  it('a suggestion says the delivery fee it saves', () => {
+    render(<CartView cart={CART_FIXTURES['worst-nudge']} />);
+    const lines = screen.queryAllByTestId('suggestion-free');
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(read(l)).toBe('Доставка станет бесплатной (−25 000 сум)');
+  });
+});

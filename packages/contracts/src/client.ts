@@ -52,6 +52,7 @@ export const clientRoutes = {
     addDiscovery: route('POST', '/cart/sets/discovery', [200, 401, 404, 409]),
     addBuilder: route('POST', '/cart/sets/builder', [200, 401, 404, 409, 422]),
     setQuantity: route('PATCH', '/cart/lines/:lineId', [200, 401, 404]),
+    stepUp: route('PUT', '/cart/lines/:lineId/step-up', [200, 401, 404, 409]),
     removeLine: route('DELETE', '/cart/lines/:lineId', [200, 401]),
     applyPromoCode: route('PUT', '/cart/promo-code', [200, 401, 429]),
     removePromoCode: route('DELETE', '/cart/promo-code', [200, 401]),

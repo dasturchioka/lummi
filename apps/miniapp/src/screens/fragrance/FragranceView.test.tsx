@@ -83,6 +83,7 @@ const card = (over: Partial<FragranceCard> = {}): FragranceCard => ({
   upgradeRightPrices: [],
   fullSizeMl: [30, 50],
   stepUps: [],
+  clubPoints: null,
   showAvailableCount: true,
   ...over,
 });
