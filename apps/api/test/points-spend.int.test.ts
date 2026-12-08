@@ -164,6 +164,17 @@ describe('an order paid with points', () => {
     });
   });
 
+  it('earns and counts toward the tier only on what was paid in money (the customer’s rule, 8 Dec)', async () => {
+    const { c, customerId } = await ali50();
+    await lot(customerId, { amount: 50_000, expiresInDays: 100 });
+    const created = await place(c);
+    expect(created.discount).toMatchObject({ type: 'points', amount: 50_000 });
+    const [o] = await t.db.select().from(orders).where(eq(orders.number, created.number));
+    // the base of both the points and the tier: goods minus the discount, the points-paid part
+    // included in it, and never the delivery (299 000 with 50 000 points: 249 000, here 169 000)
+    expect(o!.itemsSubtotal - o!.discountAmount).toBe(219_000 - 50_000);
+  });
+
   it('give every lot back its share when the unpaid order is cancelled', async () => {
     const { c, customerId } = await ali50();
     const soon = await lot(customerId, { amount: 20_000, expiresInDays: 10 });
