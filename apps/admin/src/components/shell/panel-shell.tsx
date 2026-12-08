@@ -26,7 +26,7 @@ export async function PanelShell({
       <Sidebar member={member} language={language} theme={theme} t={t} />
       <div className="min-w-0">
         <MobileBar member={member} language={language} theme={theme} t={t} />
-        <main className="mx-auto w-full max-w-[1120px] px-4 pt-6 pb-16 sm:px-6 lg:px-10 lg:pt-10">
+        <main className="mx-auto w-full max-w-[1120px] has-[[data-wide]]:max-w-[1680px] px-4 pt-6 pb-16 sm:px-6 lg:px-10 lg:pt-10">
           {children}
         </main>
       </div>
