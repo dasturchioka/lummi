@@ -72,7 +72,8 @@ export const ORDER_TRANSITIONS: readonly OrderTransition[] = [
   { from: 'payment_confirmed', action: 'accept', to: 'accepted', actors: ['staff'] },
   { from: 'accepted', action: 'start_assembly', to: 'assembling', actors: ['staff'] },
   { from: 'assembling', action: 'hand_to_bts', to: 'handed_to_bts', actors: ['staff'] },
-  { from: 'handed_to_bts', action: 'deliver', to: 'delivered', actors: ['staff'] },
+  // the system delivers on its own `orders.autoDeliverHours` after the handover (ADR 0049)
+  { from: 'handed_to_bts', action: 'deliver', to: 'delivered', actors: ['staff', 'system'] },
   { from: 'delivered', action: 'return', to: 'returned', actors: ['staff'] },
   {
     from: 'awaiting_payment',

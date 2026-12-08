@@ -25,7 +25,8 @@ const ALLOWED: Record<string, { to: OrderStatus; actors: OrderActorType[] }> = {
   'payment_confirmed|accept': { to: 'accepted', actors: ['staff'] },
   'accepted|start_assembly': { to: 'assembling', actors: ['staff'] },
   'assembling|hand_to_bts': { to: 'handed_to_bts', actors: ['staff'] },
-  'handed_to_bts|deliver': { to: 'delivered', actors: ['staff'] },
+  // a manager's click, or the system 72 h after the handover (ADR 0049)
+  'handed_to_bts|deliver': { to: 'delivered', actors: ['staff', 'system'] },
   // a whole delivered order came back (ADR 0006)
   'delivered|return': { to: 'returned', actors: ['staff'] },
   // «Отменён» from any state before «Доставлен»; the shopper and the expiry sweep only while unpaid
@@ -85,7 +86,7 @@ describe('the transition table (ADR 0011, 0006)', () => {
 
   it('covers every pair: 9 statuses x 10 actions x 4 actors', () => {
     expect(triples).toHaveLength(9 * 10 * 4);
-    expect(allowed).toHaveLength(19);
+    expect(allowed).toHaveLength(20);
   });
 
   it.each(allowed)('allows $action from $from by $actor', ({ from, action, actor }) => {
