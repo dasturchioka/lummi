@@ -904,7 +904,7 @@ export const discoverySet = pgTable(
     check('discovery_set_vial_ml_check', sql`${t.vialMl} in (5, 10, 30)`),
     check(
       'discovery_set_builder_size_check',
-      sql`${t.builderSize} is null or (${t.builderSize} between 2 and 10 and ${t.vialMl} = 10)`,
+      sql`${t.builderSize} is null or ${t.builderSize} between 2 and 10`,
     ),
     check('discovery_set_key_check', sql`${t.key} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
     check('discovery_set_money_check', sql`${t.price} >= 0 and ${t.onHand} >= 0`),

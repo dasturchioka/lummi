@@ -77,7 +77,7 @@ export const ordersMessages = defineMessages(
       itemGone: {
         volume: 'Этот объём закончился. Выберите другой или загляните позже.',
         discovery_set: 'Discovery set закончился. Загляните позже или соберите свой набор.',
-        builder_set: 'Закончились 10 мл: {names}. Выберите замену в наборе.',
+        builder_set: 'Закончились {ml} мл: {names}. Выберите замену в наборе.',
       },
       /** 422 `unknown_item`: the fragrance or set was taken off sale while the shopper looked. */
       itemUnknown: 'Этот товар больше не продаётся. Выберите другой в каталоге.',
@@ -206,6 +206,7 @@ export const ordersMessages = defineMessages(
       qty: '{ml} мл · {qty} шт.',
       units: '{qty} шт.',
       setOf: 'Набор 5 × 10 мл',
+      setOfN: 'Набор {n} × {ml} мл',
       recipient: 'Получатель',
       delivery: 'Доставка BTS',
       typed: 'Адрес указан вручную',
@@ -280,7 +281,7 @@ export const ordersMessages = defineMessages(
       repeatReason: {
         sold_out: 'Нет в наличии',
         /** `{names}`: the fragrances whose 10 ml is short, as the server names them. */
-        set_incomplete: 'Нет 10 мл: {names}',
+        set_incomplete: 'Нет {ml} мл: {names}',
         capped: 'Больше нет в наличии',
         max_qty: 'В корзине не больше {max} шт.',
       },
@@ -362,7 +363,7 @@ export const ordersMessages = defineMessages(
       itemGone: {
         volume: 'Bu hajm tugadi. Boshqasini tanlang yoki keyinroq kiring.',
         discovery_set: 'Discovery set tugadi. Keyinroq kiring yoki oʻz toʻplamingizni yigʻing.',
-        builder_set: '10 ml tugadi: {names}. Toʻplamda boshqasini tanlang.',
+        builder_set: '{ml} ml tugadi: {names}. Toʻplamda boshqasini tanlang.',
       },
       itemUnknown: 'Bu mahsulot endi sotilmaydi. Katalogdan boshqasini tanlang.',
       itemNotFoundTitle: 'Bu endi sotilmaydi',
@@ -484,6 +485,7 @@ export const ordersMessages = defineMessages(
       qty: '{ml} ml · {qty} ta',
       units: '{qty} ta',
       setOf: 'Toʻplam 5 × 10 ml',
+      setOfN: 'Toʻplam {n} × {ml} ml',
       recipient: 'Qabul qiluvchi',
       delivery: 'BTS yetkazish',
       typed: 'Manzil qoʻlda kiritilgan',
@@ -546,7 +548,7 @@ export const ordersMessages = defineMessages(
       repeatNoneText: 'Keyinroq kiring yoki katalogdan boshqa iforlarni tanlang.',
       repeatReason: {
         sold_out: 'Mavjud emas',
-        set_incomplete: '10 ml yoʻq: {names}',
+        set_incomplete: '{ml} ml yoʻq: {names}',
         capped: 'Boshqa qolmagan',
         max_qty: 'Savatda {max} tadan koʻp boʻlmaydi',
       },

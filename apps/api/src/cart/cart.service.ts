@@ -8,7 +8,7 @@ import {
   type RepeatResultDto,
   type RepeatShortReason,
 } from '@lummi/contracts';
-import { FIVE_ML_SET_KEY, MAIN_SET_KEY, SET_SIZE } from '@lummi/contracts/constants';
+import { FIVE_ML_SET_KEY, MAIN_SET_KEY, SET_SIZE, SET_VIAL_ML } from '@lummi/contracts/constants';
 import {
   and,
   asc,
@@ -233,7 +233,7 @@ export class CartService {
   /**
    * Adds a builder set: five different fragrances for the main set's builder, or the count of the
    * constructor set `key` (2026-12-08), each with a 10 ml available (ADR 0009). The same picks add
-   * up on one line; the quantity is capped by the scarcest 10 ml. A hidden, fixed or unknown `key`
+   * up on one line; the quantity is capped by the scarcest bottle (10 ml, or the constructor set's vial size). A hidden, fixed or unknown `key`
    * is not found.
    */
   async addBuilder(
@@ -244,12 +244,14 @@ export class CartService {
   ): Promise<AddSetOutcome> {
     return this.db.transaction(async (tx) => {
       let size = SET_SIZE;
+      let ml = SET_VIAL_ML;
       if (key !== undefined) {
         const row = await findDiscoverySet(tx, key);
         if (!row || row.hidden || row.builderSize === null) return { result: 'not_found' } as const;
         size = row.builderSize;
+        ml = row.vialMl;
       }
-      const picked = judgeBuilderPick(slugs, await tenMlOf(tx, { slugs }), size);
+      const picked = judgeBuilderPick(slugs, await tenMlOf(tx, { slugs }, ml), size);
       if (!picked.ok) {
         return picked.reason === 'unavailable'
           ? ({ result: 'unavailable', slugs: picked.slugs } as const)

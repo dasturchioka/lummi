@@ -21,7 +21,10 @@ function useReasonText() {
       case 'sold_out':
         return o.orders.repeatReason.sold_out;
       case 'set_incomplete':
-        return fill(o.orders.repeatReason.set_incomplete, { names: l.missing.join(', ') });
+        return fill(o.orders.repeatReason.set_incomplete, {
+          ml: String(l.ml),
+          names: l.missing.join(', '),
+        });
       case 'capped':
         return o.orders.repeatReason.capped;
       case 'max_qty':

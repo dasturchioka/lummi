@@ -16,7 +16,8 @@ export function setLead(
   language: Language,
 ): string {
   // a constructor set (2026-12-08): the customer picks its fragrances
-  if (set.builderSize !== null) return plural(language, set.builderSize, s.leadConstructor);
+  if (set.builderSize !== null)
+    return fill(plural(language, set.builderSize, s.leadConstructor), { ml: String(set.vialMl) });
   return fixedSetSize(set.key) === null
     ? fill(s.leadAny, { ml: String(set.vialMl) })
     : s.discovery[set.key === FIVE_ML_SET_KEY ? 5 : 10].lead;

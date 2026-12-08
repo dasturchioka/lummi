@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { auditLog, cartLines, discoverySet, eq, orderLines } from '@lummi/db';
+import { auditLog, cartLines, discoverySet, eq, inArray, orderLines, volumes } from '@lummi/db';
+import { readLiquidStock } from '../src/catalog/catalog.service';
+import { fragranceIdOf, setConcentrateMg } from './harness/stock';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { giftSampleOff } from './harness/gift-sample';
@@ -11,7 +13,7 @@ import type { TestUser } from './harness/sign-init-data';
 
 /**
  * Constructor sets (the owner, 2026-12-08): a checkbox on the set form makes a set whose
- * fragrances the customer picks, at the set's own price and count, from free 10 ml. No composition,
+ * fragrances the customer picks, at the set's own price and count, from free bottles of its vial size (5, 10 or 30 ml). No composition,
  * no boxes; the main set's builder stays as it was.
  */
 const snapshot = JSON.parse(
@@ -36,9 +38,9 @@ beforeEach(async () => {
 const ali: TestUser = { id: 71, first_name: 'Ali', language_code: 'ru' };
 const name = { ru: 'Соберите сами', uz: 'Oʻzingiz yigʻing' };
 
-async function makeSet(builderSize = 3, price = 300_000) {
+async function makeSet(builderSize = 3, price = 300_000, vialMl: 5 | 10 | 30 = 10) {
   const res = await owner.client.admin.sets.create({
-    body: { name, price, vialMl: 10, builderSize },
+    body: { name, price, vialMl, builderSize },
   });
   if (res.status !== 201) throw new Error(`create: ${res.status}`);
   return res.body;
@@ -62,7 +64,7 @@ describe('the owner makes a constructor set', () => {
     expect(row!.payload).toMatchObject({ builderSize: 3, composition: [] });
   });
 
-  it('refuses a composition with it, a 5 or 30 ml one, and a fixed set without a composition', async () => {
+  it('refuses a composition with it and a fixed set without a composition', async () => {
     const send = async (body: Record<string, unknown>) =>
       (
         await fetch(`${t.baseUrl}/admin/sets`, {
@@ -74,12 +76,14 @@ describe('the owner makes a constructor set', () => {
     const main = await owner.client.admin.sets.get();
     const ids = (main.body as { composition: { id: number }[] }).composition.map((c) => c.id);
     expect(await send({ builderSize: 3, composition: ids.slice(0, 3) })).toBe(422);
-    expect(await send({ builderSize: 3, vialMl: 5 })).toBe(422);
-    expect(await send({ builderSize: 3, vialMl: 30 })).toBe(422);
     expect(await send({})).toBe(422);
+    expect(await send({ builderSize: 3, vialMl: 7 })).toBe(400);
     expect(await send({ builderSize: 1 })).toBe(400);
     expect(await send({ builderSize: 11 })).toBe(400);
     expect(await send({ builderSize: 3 })).toBe(201);
+    // any vial size takes it (the customer, 2026-12-08)
+    expect(await send({ builderSize: 3, vialMl: 5 })).toBe(201);
+    expect(await send({ builderSize: 3, vialMl: 30 })).toBe(201);
   });
 
   it('keeps what it was made: the count can change, the kind cannot', async () => {
@@ -249,5 +253,94 @@ describe('the cart and the order', () => {
       soldOut: true,
     });
     expect(cart.status === 200 && cart.body.quote.itemsSubtotal).toBe(0);
+  });
+});
+
+describe.each([5, 30] as const)('a %s ml constructor set (the customer, 2026-12-08)', (ml) => {
+  const fill = { 5: 4_393, 30: 26_358 }[ml];
+
+  /** The first three fragrances hold exactly one bottle of `ml`, every other has none of any size. */
+  async function oneBottleOfThree() {
+    const all = await slugsOf(t, 200);
+    const three = all.slice(0, 3);
+    for (const slug of all) await setConcentrateMg(t, slug, three.includes(slug) ? fill : 0);
+    return three;
+  }
+
+  it('is made with its vial size and no boxes', async () => {
+    const set = await makeSet(3, 300_000, ml);
+    expect(set).toMatchObject({ builderSize: 3, vialMl: ml, composition: [], onHand: 0 });
+  });
+
+  it('counts its own bottles in the list and the picker', async () => {
+    await makeSet(3, 300_000, ml);
+    const three = await oneBottleOfThree();
+    const { client } = await t.signIn(ali);
+    const list = await client.sets.list();
+    expect(list.status === 200 && list.body.find((s) => s.key === 'set-3')).toMatchObject({
+      vialMl: ml,
+      available: 1,
+      soldOut: false,
+    });
+    const picker = await client.sets.builderOf({ params: { key: 'set-3' } });
+    if (picker.status !== 200) throw new Error('picker');
+    expect(picker.body.ml).toBe(ml);
+    expect(picker.body.options.map((o) => o.slug).sort()).toEqual([...three].sort());
+  });
+
+  it('is sold out when its size runs out though 10 ml is plenty', async () => {
+    await makeSet(3, 300_000, ml);
+    const three = await oneBottleOfThree();
+    // two bottles of 10 ml are plenty for the 10 ml builder; for 30 ml, less than one fill
+    for (const slug of three) await setConcentrateMg(t, slug, ml === 30 ? 20_000 : 4_000);
+    const { client } = await t.signIn(ali);
+    const list = await client.sets.list();
+    expect(list.status === 200 && list.body.find((s) => s.key === 'set-3')).toMatchObject({
+      soldOut: true,
+    });
+    const shop = await shopper(t, ali, '998901234567');
+    const add = await shop.cart.addBuilder({ body: { slugs: three, key: 'set-3', qty: 1 } });
+    expect(add.status).not.toBe(200);
+  });
+
+  it('is carted, ordered on its own bottles and cancelled back', async () => {
+    await makeSet(3, 300_000, ml);
+    const three = await oneBottleOfThree();
+    const point = await samarkandPoint(t);
+    const shop = await shopper(t, ali, '998901234567');
+    expect(
+      (await shop.cart.addBuilder({ body: { slugs: three, key: 'set-3', qty: 1 } })).status,
+    ).toBe(200);
+    const cart = await shop.cart.get();
+    expect(cart.status === 200 && cart.body.lines[0]).toMatchObject({
+      kind: 'builder_set',
+      key: 'set-3',
+      ml,
+    });
+    const res = await shop.orders.create({ body: orderBody(point.id, 300_000) });
+    expect(res.status).toBe(201);
+    const [line] = await t.db.select().from(orderLines);
+    expect(line).toMatchObject({ kind: 'builder_set', setKey: 'set-3', ml });
+    // the held bottles are the set's size: those volumes, and none of that size left in stock
+    const sizes = await t.db
+      .select({ ml: volumes.ml })
+      .from(volumes)
+      .where(inArray(volumes.id, line!.setVolumeIds ?? []));
+    expect(sizes.map((v) => v.ml)).toEqual([ml, ml, ml]);
+    const left = async () =>
+      (await readLiquidStock(t.db, [await fragranceIdOf(t, three[0]!)])).bottles(
+        await fragranceIdOf(t, three[0]!),
+        ml,
+      );
+    expect(await left()).toBe(0);
+    // the cancel gives them back
+    const number = res.status === 201 ? res.body.number : 0;
+    const manager = await t.managerSession();
+    const cancelled = await manager.client.admin.orders.cancel({
+      params: { number },
+      body: { expectedStatus: 'awaiting_payment', reason: 'customer_refused' },
+    });
+    expect(cancelled.status).toBe(200);
+    expect(await left()).toBe(1);
   });
 });

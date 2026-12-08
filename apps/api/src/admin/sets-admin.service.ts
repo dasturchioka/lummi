@@ -1,10 +1,5 @@
 import type { AdminDiscoverySet, DiscoverySetInput, NewDiscoverySet } from '@lummi/contracts';
-import {
-  asDiscoveryVialMl,
-  isSetComplete,
-  SET_MIN_SIZE,
-  SET_VIAL_ML,
-} from '@lummi/contracts/constants';
+import { asDiscoveryVialMl, isSetComplete, SET_MIN_SIZE } from '@lummi/contracts/constants';
 import {
   discoverySet,
   discoverySetItems,
@@ -62,13 +57,11 @@ export class SetsAdminService {
    */
   async create(actor: StaffRow, input: NewDiscoverySet): Promise<Outcome<AdminDiscoverySet>> {
     return this.db.transaction(async (tx) => {
-      // a constructor set (2026-12-08) has a count and no composition, only in 10 ml; any other has a composition
+      // a constructor set (2026-12-08) has a count and no composition, in any vial size; any other has a composition
       const composition = input.composition ?? [];
       if (input.builderSize !== undefined) {
         if (composition.length > 0)
           return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
-        if (input.vialMl !== SET_VIAL_ML)
-          return { ok: false, reason: 'invalid', fields: ['vialMl'] } as const;
       } else if (composition.length < SET_MIN_SIZE) {
         return { ok: false, reason: 'invalid', fields: ['composition'] } as const;
       }

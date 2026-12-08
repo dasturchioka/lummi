@@ -184,10 +184,14 @@ export interface TenMl {
   available: number;
 }
 
-/** The 10 ml bottle of each fragrance (by id or slug) with what is available now. */
+/**
+ * The `ml` bottle (10 ml unless a constructor set of another vial size asks, 2026-12-08) of each
+ * fragrance (by id or slug) with what is available now.
+ */
 export async function tenMlOf(
   db: DbOrTx,
   by: { ids: readonly number[] } | { slugs: readonly string[] } | { all: true },
+  ml: number = SET_VIAL_ML,
 ): Promise<TenMl[]> {
   if (!('all' in by) && ('ids' in by ? by.ids : by.slugs).length === 0) return [];
   const q = db
@@ -203,7 +207,7 @@ export async function tenMlOf(
     .innerJoin(fragrances, eq(fragrances.id, volumes.fragranceId))
     .where(
       and(
-        eq(volumes.ml, SET_VIAL_ML),
+        eq(volumes.ml, ml),
         'all' in by
           ? undefined
           : 'ids' in by
@@ -219,7 +223,7 @@ export async function tenMlOf(
   );
   return rows.map((r) => ({
     ...r,
-    available: r.hidden ? 0 : stock.bottles(r.fragranceId, SET_VIAL_ML),
+    available: r.hidden ? 0 : stock.bottles(r.fragranceId, ml),
   }));
 }
 

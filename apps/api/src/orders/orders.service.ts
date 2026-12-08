@@ -14,7 +14,7 @@ import {
   type OrdersPageDto,
   type PromoGiftItem,
 } from '@lummi/contracts';
-import { MAIN_SET_KEY, SET_VIAL_ML } from '@lummi/contracts/constants';
+import { MAIN_SET_KEY } from '@lummi/contracts/constants';
 import {
   and,
   asc,
@@ -506,7 +506,7 @@ export class OrdersService {
               // set's builder has neither
               nameRu: l.setName?.ru ?? dictionaries.ru.sets.lineBuilder,
               nameUz: l.setName?.uz ?? dictionaries.uz.sets.lineBuilder,
-              ml: l.kind === 'discovery_set' ? l.vialMl : SET_VIAL_ML,
+              ml: l.kind === 'discovery_set' ? l.vialMl : l.ml,
               setKey: l.key,
               photo: l.photo,
               setVolumeIds: l.kind === 'builder_set' ? l.items.map((i) => i.volumeId) : null,

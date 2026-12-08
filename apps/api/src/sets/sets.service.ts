@@ -4,6 +4,7 @@ import {
   isSetComplete,
   MAIN_SET_KEY,
   SET_SIZE,
+  SET_VIAL_ML,
 } from '@lummi/contracts/constants';
 import type { Db } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
@@ -17,6 +18,7 @@ import {
   tenMlOf,
   withState,
   type DiscoveryState,
+  type TenMl,
 } from './sets';
 
 /** The sets the customer sees (ADR 0009, 0042, 0044): the Discovery sets on sale, each at its own price, and the builder at the main one's. */
@@ -33,13 +35,14 @@ export class SetsService {
     const states = await Promise.all(
       rows.filter((r) => !r.hidden).map((r) => withState(this.db, r)),
     );
-    // a constructor set has no composition: it sells while enough fragrances have a 10 ml
-    const tenMl = states.some((s) => isConstructor(s.row))
-      ? await tenMlOf(this.db, { all: true })
-      : [];
+    // a constructor set has no composition: it sells while enough fragrances have a bottle of its
+    // vial size (5, 10 or 30 ml, so the stock is read once per size)
+    const byMl = new Map<number, TenMl[]>();
+    for (const ml of new Set(states.filter((s) => isConstructor(s.row)).map((s) => s.row.vialMl)))
+      byMl.set(ml, await tenMlOf(this.db, { all: true }, ml));
     return states
       .filter((s) => isConstructor(s.row) || isSetComplete(s.key, s.composition.length))
-      .map((s) => toShop(s, tenMl));
+      .map((s) => toShop(s, byMl.get(s.row.vialMl) ?? []));
   }
 
   /** One set; null for a hidden or unknown key (the shop never confirms a hidden set exists). */
@@ -47,31 +50,34 @@ export class SetsService {
     const row = await findDiscoverySet(this.db, key);
     if (!row || row.hidden) return null;
     const state = await withState(this.db, row);
-    return toShop(state, isConstructor(row) ? await tenMlOf(this.db, { all: true }) : []);
+    return toShop(
+      state,
+      isConstructor(row) ? await tenMlOf(this.db, { all: true }, row.vialMl) : [],
+    );
   }
 
   /** A constructor set's picker: its price and size and the fragrances offered; null for a hidden, fixed or unknown key. */
   async builderOf(key: string): Promise<Builder | null> {
     const row = await findDiscoverySet(this.db, key);
     if (!row || row.hidden || row.builderSize === null) return null;
-    return this.builderFor(row.price, row.builderSize);
+    return this.builderFor(row.price, row.builderSize, row.vialMl);
   }
 
   /** The fragrances the builder offers: a visible one with a 10 ml bottle available, best sellers first. */
   async builder(): Promise<Builder> {
     const row = await readDiscoverySet(this.db, MAIN_SET_KEY);
-    return this.builderFor(row.price, SET_SIZE);
+    return this.builderFor(row.price, SET_SIZE, SET_VIAL_ML);
   }
 
-  private async builderFor(price: number, size: number): Promise<Builder> {
+  private async builderFor(price: number, size: number, ml: number): Promise<Builder> {
     const [rank, tenMl] = await Promise.all([
       this.catalog.topSellersOrder(),
-      tenMlOf(this.db, { all: true }),
+      tenMlOf(this.db, { all: true }, ml),
     ]);
     const offered = new Set(tenMl.filter((t) => t.available > 0).map((t) => t.fragranceId));
     // `rank` holds every visible fragrance in top-sellers order
     const ids = rank.filter((id) => offered.has(id));
-    return { price, size, options: await this.catalog.listItems(ids) };
+    return { price, size, ml, options: await this.catalog.listItems(ids) };
   }
 }
 

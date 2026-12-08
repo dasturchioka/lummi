@@ -76,7 +76,9 @@ export const builderSchema = z.object({
   price: z.number().int().nonnegative(),
   /** How many fragrances the customer picks: five for the main set's builder, the set's own for a constructor set. */
   size: z.number().int().min(SET_MIN_SIZE).max(SET_MAX_SIZE),
-  /** Only fragrances with a 10 ml bottle available, in top-sellers order. */
+  /** The bottle size each pick is: 10 for the main set's builder, the set's vial size for a constructor set. */
+  ml: z.number().int().positive().default(10),
+  /** Only fragrances with a bottle of `ml` available, in top-sellers order. */
   options: z.array(fragranceListItemSchema),
 });
 export type Builder = z.infer<typeof builderSchema>;

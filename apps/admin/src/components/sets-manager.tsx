@@ -665,8 +665,6 @@ export function SetForm({
             onChange={(e) => {
               const ml = Number(e.target.value) as DiscoveryVialMl;
               setVialMl(ml);
-              // only 10 ml sets can be constructors
-              if (ml !== 10) setConstructor(false);
             }}
           >
             {DISCOVERY_VIAL_MLS.map((ml) => (
@@ -683,7 +681,6 @@ export function SetForm({
             type="checkbox"
             className="mt-0.5 size-[18px] shrink-0 accent-graphite"
             checked={constructor}
-            disabled={vialMl !== 10}
             onChange={(e) => {
               setConstructor(e.target.checked);
               edited();
@@ -692,7 +689,7 @@ export function SetForm({
           <span className="min-w-0">
             <span className="block font-medium">{s.constructorLabel}</span>
             <span className="block text-[13px] text-pretty text-muted-foreground">
-              {vialMl === 10 ? s.constructorHint : s.constructorOnly10}
+              {s.constructorHint}
             </span>
           </span>
         </label>

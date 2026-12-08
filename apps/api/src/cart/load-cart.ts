@@ -93,6 +93,8 @@ export interface DiscoveryLineView extends LineBase {
 export interface BuilderLineView extends LineBase {
   kind: 'builder_set';
   key: string | null;
+  /** The bottle size of each pick: 10 for the main set's builder, the constructor set's vial size. */
+  ml: number;
   setName: { ru: string; uz: string } | null;
   items: (SetItem & { volumeId: number })[];
   /** Which picks leave the line sold out; `inCart`: only because an earlier line took the last unit. */
@@ -266,12 +268,21 @@ export async function loadQuote(
     ),
   );
   for (const key of [...wantedSets].sort()) discovery.set(key, await loadDiscovery(tx, key));
-  const builderIds = [...new Set(setRows.flatMap((r) => r.fragranceIds ?? []))];
-  const tenMlOfFragrance = new Map<number, TenMl>(
-    builderIds.length === 0
-      ? []
-      : (await tenMlOf(tx, { ids: builderIds })).map((t) => [t.fragranceId, t]),
-  );
+  // A builder line's bottle is 10 ml for the main set's builder and the set's vial size for a
+  // constructor set (2026-12-08), so the bottles are read per size and keyed by size and fragrance.
+  const builderMl = (r: { setKey: string | null }) =>
+    (r.setKey ? discovery.get(r.setKey)?.row.vialMl : undefined) ?? SET_VIAL_ML;
+  const idsByMl = new Map<number, Set<number>>();
+  for (const r of setRows)
+    if (r.kind === 'builder_set') {
+      const ids = idsByMl.get(builderMl(r)) ?? new Set<number>();
+      for (const id of r.fragranceIds ?? []) ids.add(id);
+      idsByMl.set(builderMl(r), ids);
+    }
+  const tenMlOfFragrance = new Map<string, TenMl>();
+  for (const [ml, ids] of idsByMl)
+    for (const t of await tenMlOf(tx, { ids: [...ids] }, ml))
+      tenMlOfFragrance.set(`${ml}:${t.fragranceId}`, t);
 
   // What each fragrance's concentrate still has for the lines after the ones already placed, in
   // line order (ADR 0043): its volumes share one liquid, a 10 ml may sit in a volume line and in
@@ -279,7 +290,7 @@ export async function loadQuote(
   // fits is flagged like a sold-out one and takes nothing. A hidden fragrance is not for sale.
   const stock = await readLiquidStock(tx, [
     ...rows.map((r) => r.fragranceId),
-    ...tenMlOfFragrance.keys(),
+    ...[...tenMlOfFragrance.values()].map((t) => t.fragranceId),
   ]);
   const hidden = new Set([
     ...rows.filter((r) => r.hidden).map((r) => r.fragranceId),
@@ -356,7 +367,10 @@ export async function loadQuote(
         ...view,
       });
     } else {
-      const five = (sr.fragranceIds ?? []).flatMap((id) => tenMlOfFragrance.get(id) ?? []);
+      const ml = builderMl(sr);
+      const five = (sr.fragranceIds ?? []).flatMap(
+        (id) => tenMlOfFragrance.get(`${ml}:${id}`) ?? [],
+      );
       const constructorSet = sr.setKey ? discovery.get(sr.setKey) : undefined;
       // a constructor set's line needs the set on sale with the count it asks (a hidden one, one
       // the owner made fixed or resized since: flagged like a sold-out line, kept in the cart)
@@ -365,23 +379,24 @@ export async function loadQuote(
       const view = capped(
         sr.qty,
         onSale && size > 0 && five.length === size && (sr.fragranceIds ?? []).length === size
-          ? Math.min(...five.map((t) => left(t.fragranceId, SET_VIAL_ML)))
+          ? Math.min(...five.map((t) => left(t.fragranceId, ml)))
           : 0,
       );
       const short = view.soldOut
         ? five
-            .filter((t) => left(t.fragranceId, SET_VIAL_ML) <= 0)
+            .filter((t) => left(t.fragranceId, ml) <= 0)
             .map((t) => ({ slug: t.slug, name: t.name, inCart: t.available > 0 }))
         : [];
       if (!view.soldOut)
         take(
           five.map((t) => t.fragranceId),
-          SET_VIAL_ML,
+          ml,
           view.qty,
         );
       setLines.push({
         kind: 'builder_set',
         key: constructorSet?.key ?? null,
+        ml,
         setName: constructorSet
           ? { ru: constructorSet.row.nameRu, uz: constructorSet.row.nameUz }
           : null,
@@ -633,6 +648,7 @@ export function toLineDto(l: CartLineView): DistributiveOmit<CartLineDto, 'id'> 
         ...base,
         kind: l.kind,
         key: l.key,
+        ml: l.ml,
         setName: l.setName,
         fragrances: fragrancesOf(l.items),
         short: l.short,

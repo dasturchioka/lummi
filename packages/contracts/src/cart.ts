@@ -47,10 +47,12 @@ export const builderLineSchema = z.object({
   kind: z.literal('builder_set'),
   /** The constructor set the picks are for (2026-12-08) and its name; null on the main set's builder. */
   key: setKeySchema.nullable(),
+  /** The bottle size of each pick: 10 on the main set's builder, the constructor set's vial size. */
+  ml: z.number().int().positive().default(10),
   setName: setNameSchema.nullable(),
   fragrances: setFragrances,
   /**
-   * The picks whose 10 ml cannot fill this line (empty unless it is sold out). `inCart` marks one
+   * The picks whose bottle (`ml`) cannot fill this line (empty unless it is sold out). `inCart` marks one
    * that is short only because an earlier line of this cart already holds it (spec Changes 2026-11-10).
    */
   short: z.array(z.object({ slug: z.string(), name: z.string(), inCart: z.boolean() })),

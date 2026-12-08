@@ -529,8 +529,8 @@ export function BuilderView({
             <DockAlert
               text={
                 gone.length > 0
-                  ? fill(s.unavailableNamed, { names: gone.join(', ') })
-                  : s.unavailable
+                  ? fill(s.unavailableNamed, { names: gone.join(', '), ml: String(builder.ml) })
+                  : fill(s.unavailable, { ml: String(builder.ml) })
               }
             />
           ) : null}
@@ -564,12 +564,16 @@ export function BuilderView({
           <p className="type-body mt-2 text-pretty text-muted">
             {size === SET_SIZE && title === undefined
               ? s.builderLead
-              : plural(language, size, s.builderLeadN)}
+              : fill(plural(language, size, s.builderLeadN), { ml: String(builder.ml) })}
           </p>
         </div>
       </header>
       {builder.options.length === 0 ? (
-        <EmptyState icon={<BoxIcon size={28} />} title={s.empty} text={s.emptyText} />
+        <EmptyState
+          icon={<BoxIcon size={28} />}
+          title={s.empty}
+          text={fill(s.emptyText, { ml: String(builder.ml) })}
+        />
       ) : (
         <>
           <SetBox chosen={chosen} price={builder.price} size={size} />

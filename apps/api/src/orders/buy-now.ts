@@ -1,5 +1,5 @@
 import type { BuyNowItem } from '@lummi/contracts';
-import { SET_SIZE } from '@lummi/contracts/constants';
+import { SET_SIZE, SET_VIAL_ML } from '@lummi/contracts/constants';
 import { and, eq, fragrances, sellableVolume, volumes, type DbOrTx } from '@lummi/db';
 import type { StoredLine } from '../cart/load-cart';
 import { findDiscoverySet, judgeBuilderPick, tenMlOf } from '../sets/sets';
@@ -44,12 +44,14 @@ export async function buyNowLine(tx: DbOrTx, item: BuyNowItem): Promise<StoredLi
       // answers like an unknown one); a 10 ml that is short is the quote's to flag, not a 404
       // A constructor set (2026-12-08) is judged by its own count; a hidden, fixed or unknown one is null.
       let size = SET_SIZE;
+      let ml = SET_VIAL_ML;
       if (item.key !== undefined) {
         const set = await findDiscoverySet(tx, item.key);
         if (!set || set.hidden || set.builderSize === null) return null;
         size = set.builderSize;
+        ml = set.vialMl;
       }
-      const found = await tenMlOf(tx, { slugs: item.slugs });
+      const found = await tenMlOf(tx, { slugs: item.slugs }, ml);
       const picked = judgeBuilderPick(item.slugs, found, size);
       if (!picked.ok && picked.reason !== 'unavailable') return null;
       const five = found.filter((t) => !t.hidden && item.slugs.includes(t.slug));

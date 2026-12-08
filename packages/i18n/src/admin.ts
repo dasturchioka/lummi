@@ -2593,8 +2593,7 @@ export const adminMessages = defineMessages(
         compositionHintFixed:
           'Ровно {n} разных ароматов: цена главного набора — это и цена набора из своих ароматов. Порядок показывается клиенту.',
         constructorLabel: 'Клиент сам выбирает ароматы',
-        constructorHint: 'Только для флаконов 10 мл. Потом тип не изменить.',
-        constructorOnly10: 'Только для флаконов 10 мл.',
+        constructorHint: 'После создания тип не изменить.',
         constructorSize: 'Сколько ароматов',
         constructorSizeHint: 'От {min} до {max}.',
         constructorTag: 'Конструктор',
@@ -6376,8 +6375,7 @@ export const adminMessages = defineMessages(
         compositionHintFixed:
           'Aynan {n} ta turli atir: asosiy toʻplam narxi mijozning oʻz atirlaridan yigʻgan toʻplam narxi hamdir. Tartib mijozga shunday koʻrsatiladi.',
         constructorLabel: 'Mijoz atirlarni oʻzi tanlaydi',
-        constructorHint: 'Faqat 10 ml’li flakonlar uchun. Keyin turini oʻzgartirib boʻlmaydi.',
-        constructorOnly10: 'Faqat 10 ml’li flakonlar uchun.',
+        constructorHint: 'Yaratilgandan keyin turini oʻzgartirib boʻlmaydi.',
         constructorSize: 'Nechta atir',
         constructorSizeHint: '{min} dan {max} gacha.',
         constructorTag: 'Konstruktor',

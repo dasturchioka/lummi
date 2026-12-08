@@ -217,6 +217,7 @@ function itemGoneText(o: ReturnType<typeof useOrdersText>, line: BuyNowLineDto |
   if (!line || line.kind === 'volume') return o.checkout.itemGone.volume;
   if (line.kind === 'discovery_set') return o.checkout.itemGone.discovery_set;
   return fill(o.checkout.itemGone.builder_set, {
+    ml: String(line.ml),
     names: line.short.map((f) => f.name).join(', '),
   });
 }

@@ -39,9 +39,10 @@ const item = (n: number): FragranceListItem => ({
   photo: null,
   volumes: [],
 });
-const builder = (n = 7, size = 5): Builder => ({
+const builder = (n = 7, size = 5, ml = 10): Builder => ({
   price: 299_000,
   size,
+  ml,
   options: Array.from({ length: n }, (_, i) => item(i + 1)),
 });
 const set = (over: Partial<DiscoverySet> = {}): DiscoverySet => ({
@@ -124,6 +125,26 @@ describe('BuilderView of a constructor set (the owner, 2026-12-08)', () => {
     expect(
       screen.getByRole('checkbox', { name: /Fragrance 4/ }).getAttribute('aria-disabled'),
     ).toBe('true');
+  });
+});
+
+describe('BuilderView of a constructor set of another vial size (customer, 2026-12-08)', () => {
+  it.each([5, 30])('names the set’s own bottle size: %s ml', (ml) => {
+    render(
+      <BuilderView
+        builder={builder(7, 3, ml)}
+        title="Свой выбор"
+        picked={[]}
+        onToggle={() => undefined}
+      />,
+    );
+    expect(screen.getByText(new RegExp(`каждый по ${ml} мл`))).toBeTruthy();
+    expect(screen.queryByText(/по 10 мл/)).toBeNull();
+  });
+
+  it('shows the empty state with the set’s size', () => {
+    render(<BuilderView builder={builder(0, 3, 30)} title="Свой выбор" picked={[]} />);
+    expect(screen.getByText(/Все 30 мл разобрали/)).toBeTruthy();
   });
 });
 

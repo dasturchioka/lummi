@@ -384,6 +384,7 @@ function Line({
             {line.short.some((f) => !f.inCart) ? (
               <p className="type-caption text-pretty text-muted [overflow-wrap:anywhere]">
                 {fill(s.unavailableShort, {
+                  ml: String(line.ml),
                   names: line.short
                     .filter((f) => !f.inCart)
                     .map((f) => f.name)
@@ -398,7 +399,7 @@ function Line({
                   key={f.slug}
                   className="type-caption text-pretty text-muted [overflow-wrap:anywhere]"
                 >
-                  {fill(s.inCartAbove, { name: f.name })}
+                  {fill(s.inCartAbove, { name: f.name, ml: String(line.ml) })}
                 </p>
               ))}
             <button

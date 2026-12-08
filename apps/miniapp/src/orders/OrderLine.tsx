@@ -67,7 +67,14 @@ export function OrderLine({ line }: { line: OrderLineView }) {
         >
           <p className="type-small min-w-0 text-muted">
             {line.kind !== 'volume'
-              ? `${o.orders.setOf} · ${fill(o.orders.units, { qty: String(line.qty) })}`
+              ? `${
+                  line.setComposition?.length
+                    ? fill(o.orders.setOfN, {
+                        n: String(line.setComposition.length),
+                        ml: String(line.ml),
+                      })
+                    : o.orders.setOf
+                } · ${fill(o.orders.units, { qty: String(line.qty) })}`
               : fill(o.orders.qty, { ml: String(line.ml), qty: String(line.qty) })}
           </p>
           <Money
