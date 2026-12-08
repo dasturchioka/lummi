@@ -1,9 +1,10 @@
-import type { AdminCustomerDetail } from '@lummi/contracts';
+import type { AdminCustomerClub, AdminCustomerDetail } from '@lummi/contracts';
 import { Avatar } from '@/components/avatar';
 import { formatMoney, formatPhone, type Language } from '@lummi/i18n';
 import { ordersMessages } from '@lummi/i18n/orders';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
+import { CustomerClub } from '@/components/customers/customer-club';
 import { CustomerBirthDate } from '@/components/customer-birth-date';
 import { BlockedBadge, TelegramLink } from '@/components/customers-view';
 import { EmptyState } from '@/components/empty-state';
@@ -24,12 +25,15 @@ export function CustomerView({
   language,
   customer,
   isOwner,
+  club = null,
 }: {
   t: AdminMessages;
   language: Language;
   customer: AdminCustomerDetail;
   /** The date of birth's «Исправить» is the owner's (TZ §3.8). */
   isOwner: boolean;
+  /** The owner's Club read; `null` for a manager or when it did not load. */
+  club?: AdminCustomerClub | null;
 }) {
   const c = t.customers;
   const status = ordersMessages[language].orders.status;
@@ -84,6 +88,8 @@ export function CustomerView({
         </dl>
         <p className="mt-4 text-xs text-muted-foreground">{c.spentHint}</p>
       </Card>
+
+      {club && <CustomerClub customerId={customer.id} initial={club} language={language} t={t} />}
 
       <h2 className="mb-3 font-display text-[13px] leading-[1.35] tracking-[0.2em] uppercase">
         {c.ordersTitle}

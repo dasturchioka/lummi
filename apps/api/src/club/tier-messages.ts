@@ -4,9 +4,8 @@ import { fill, formatCalendarDate } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
 import type { OutboxService } from '../outbox/outbox.service';
 import { readSettings } from '../settings/settings.service';
-import { WARN_DAYS, type TierChanges } from './tiers';
-
-const DAY_MS = 86_400_000;
+import { downgradeAt } from './club-math';
+import type { TierChanges } from './tiers';
 
 /**
  * Tells the customers whose tier moved today (TZ Etap 2 §2.4): a rise, a fall, and the 14-day
@@ -21,7 +20,8 @@ export async function announceTierMoves(
 ): Promise<void> {
   const ids = [...moves.changed.map((m) => m.customerId), ...moves.warned];
   if (ids.length === 0) return;
-  const { 'club.tiers': tiers } = await readSettings(tx, ['club.tiers']);
+  const s = await readSettings(tx, ['club.tiers', 'club.tierWarnDays', 'club.tierMinHoldDays']);
+  const tiers = s['club.tiers'];
   const rows = await tx.select().from(customers).where(inArray(customers.id, ids));
   const byId = new Map(rows.map((c) => [c.id, c]));
   const rank = (key: string | null) => tiers.findIndex((t) => t.key === key);
@@ -41,7 +41,12 @@ export async function announceTierMoves(
     const c = byId.get(id);
     const held = tiers.find((x) => x.key === c?.clubTier);
     if (!c || !held) continue;
-    const date = formatLocalDate(tashkentDay(new Date(now.getTime() + WARN_DAYS * DAY_MS)));
+    // the fall comes after the warning period and never before the tier was held the minimum time
+    const fall = downgradeAt(
+      { since: c.clubTierSince, warnedAt: now },
+      { warnDays: s['club.tierWarnDays'], minHoldDays: s['club.tierMinHoldDays'] },
+    );
+    const date = formatLocalDate(tashkentDay(fall));
     await outbox.enqueue(tx, {
       chatId: c.telegramId,
       text: fill(dictionaries[c.language].bot.clubTier.warn, {

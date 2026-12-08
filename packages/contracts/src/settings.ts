@@ -488,6 +488,56 @@ export const settingDefinitions = {
       uz: '«Yetkazildi» dan keyingi kunlar (qaytarish uchun vaqt). Shu vaqtgacha profilda «tez orada keladi».',
     },
   },
+  'club.tierWarnDays': {
+    schema: z.number().int().min(1).max(90),
+    default: 14,
+    area: 'shop',
+    unit: 'days',
+    label: {
+      ru: 'Предупреждение о снижении уровня, дней',
+      uz: 'Daraja tushishi ogohlantirishi, kun',
+    },
+    hint: {
+      ru: 'За сколько дней клиента предупреждают, что уровень снизится.',
+      uz: 'Daraja tushishidan necha kun oldin mijoz ogohlantiriladi.',
+    },
+  },
+  'club.tierMinHoldDays': {
+    schema: z.number().int().min(0).max(365),
+    default: 30,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Минимум держать уровень, дней', uz: 'Darajani eng kam saqlash, kun' },
+    hint: {
+      ru: 'Уровень не снижается раньше, чем через столько дней после получения.',
+      uz: 'Daraja olinganidan keyin shuncha kun tushmaydi.',
+    },
+  },
+  'club.endingSoonDays': {
+    schema: z.number().int().min(1).max(120),
+    default: 30,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Баллы «скоро сгорят», дней', uz: 'Ballar «tez kuyadi», kun' },
+    hint: {
+      ru: 'За сколько дней до сгорания профиль показывает предупреждение.',
+      uz: 'Kuyishdan necha kun oldin profilda ogohlantirish koʻrsatiladi.',
+    },
+  },
+  'club.tierHour': {
+    schema: z.number().int().min(0).max(23),
+    default: 3,
+    area: 'shop',
+    unit: 'none',
+    label: {
+      ru: 'Час пересчёта уровней (Ташкент)',
+      uz: 'Darajalarni qayta hisoblash soati (Toshkent)',
+    },
+    hint: {
+      ru: 'Раз в сутки, в первые минуты этого часа.',
+      uz: 'Kuniga bir marta, shu soatning dastlabki daqiqalarida.',
+    },
+  },
   'club.pointsTtlDays': {
     schema: z.number().int().min(7).max(730),
     default: 120,

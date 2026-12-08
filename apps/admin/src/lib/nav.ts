@@ -8,6 +8,7 @@ import {
   CircleUserRound,
   CreditCard,
   Droplet,
+  Gift,
   FileText,
   House,
   Link2,
@@ -82,6 +83,7 @@ export const NAV: NavGroup[] = [
       { key: 'campaignLinks', icon: Link2, href: '/campaign-links', roles: OWNER },
       { key: 'broadcasts', icon: Megaphone, href: '/broadcasts', roles: OWNER },
       { key: 'birthdayCoupons', icon: Cake, href: '/birthday-coupons', roles: OWNER },
+      { key: 'clubCodes', icon: Gift, href: '/club-codes', roles: OWNER },
     ],
   },
   {

@@ -7,6 +7,7 @@ import {
   type Language,
 } from '@lummi/i18n';
 import { ordersMessages } from '@lummi/i18n/orders';
+import { signedPoints } from './club-admin';
 import type { AdminMessages } from './i18n';
 import { formatTashkent, num } from './setting-copy';
 import { fill } from './utils';
@@ -470,6 +471,37 @@ const describers: Record<string, Describer> = {
   'customer.birth_date_corrected': (c) => {
     c.take('changed');
     return [c.t.audit.detail.birthCorrected];
+  },
+
+  // the owner's «Loyalty» (ADR 0050): a manual move of points, and the Uzum card codes
+  'club.points_adjusted': (c) => {
+    c.take('delta', 'reason');
+    return [
+      fill(c.t.audit.detail.pointsAdjusted, { change: signedPoints(int(c.p.delta) ?? 0) }),
+      str(c.p.reason) && fill(c.t.audit.detail.reason, { reason: str(c.p.reason) ?? '' }),
+    ];
+  },
+  'club.code_created': (c) => {
+    const keys = ['code', 'amount', 'validDays', 'activationLimit', 'active'];
+    c.take(...keys);
+    return keys
+      .filter((k) => k in c.p)
+      .map((k) =>
+        fill(c.t.audit.detail.field, { label: label(c.t, k), value: valueText(c, c.p[k]) }),
+      );
+  },
+  'club.code_updated': (c) => {
+    c.take('before', 'after');
+    const before = isRecord(c.p.before) ? c.p.before : {};
+    const after = isRecord(c.p.after) ? c.p.after : {};
+    return Object.keys(after)
+      .filter((k) => valueText(c, before[k]) !== valueText(c, after[k]))
+      .map((k) =>
+        fill(c.t.audit.detail.field, {
+          label: label(c.t, k),
+          value: `${valueText(c, before[k])} → ${valueText(c, after[k])}`,
+        }),
+      );
   },
 
   'order.created': (c) => {

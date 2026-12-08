@@ -15,9 +15,6 @@ import {
 import { readSettings } from '../settings/settings.service';
 import { tierFor, tierMove } from './club-math';
 
-/** The warning before a fall (TZ §2.4) and the least time a tier is held before it may fall. */
-export const WARN_DAYS = 14;
-const MIN_HOLD_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /**
@@ -95,7 +92,13 @@ export interface TierChanges {
  * key they now hold, so the caller can tell them.
  */
 export async function recalculateTiers(tx: DbOrTx, now: Date): Promise<TierChanges> {
-  const s = await readSettings(tx, ['club.enabled', 'club.tiers', 'club.tierWindowDays']);
+  const s = await readSettings(tx, [
+    'club.enabled',
+    'club.tiers',
+    'club.tierWindowDays',
+    'club.tierWarnDays',
+    'club.tierMinHoldDays',
+  ]);
   if (!s['club.enabled']) return { changed: [], warned: [] };
   const since = new Date(now.getTime() - s['club.tierWindowDays'] * DAY_MS);
 
@@ -119,7 +122,7 @@ export async function recalculateTiers(tx: DbOrTx, now: Date): Promise<TierChang
       { key: c.clubTier, since: c.clubTierSince, warnedAt: c.clubTierDowngradeNoticeAt },
       target,
       now,
-      { warnDays: WARN_DAYS, minHoldDays: MIN_HOLD_DAYS },
+      { warnDays: s['club.tierWarnDays'], minHoldDays: s['club.tierMinHoldDays'] },
     );
     if (move.kind === 'keep') continue;
     if (move.kind === 'warn') {

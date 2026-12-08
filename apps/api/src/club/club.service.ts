@@ -24,11 +24,11 @@ import type { Edges } from '../edges';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES } from '../tokens';
 import { pointsBalances } from './points';
-import { tierSpend, WARN_DAYS } from './tiers';
+import { downgradeAt } from './club-math';
+import { tierSpend } from './tiers';
 
 const DAY_MS = 86_400_000;
 /** Points ending within this many days are shown as «скоро сгорят». */
-const ENDING_SOON_DAYS = 30;
 const HISTORY = 20;
 
 /** Profile «LUMMI Club» (TZ Etap 2 §2.4): everything is derived from the ledger rows, nothing cached. */
@@ -47,6 +47,9 @@ export class ClubService {
       'club.tierWindowDays',
       'club.pointsMaxPayPercent',
       'club.welcome.minOrder',
+      'club.tierWarnDays',
+      'club.tierMinHoldDays',
+      'club.endingSoonDays',
     ]);
     const [c] = await this.db.select().from(customers).where(eq(customers.id, customerId));
     if (!c) return null;
@@ -112,7 +115,7 @@ export class ClubService {
       .orderBy(pointsLots.expiresAt)
       .limit(1);
     let endingSoon: MyClubDto['balance']['endingSoon'] = null;
-    if (soonest && soonest.at.getTime() - now.getTime() <= ENDING_SOON_DAYS * DAY_MS) {
+    if (soonest && soonest.at.getTime() - now.getTime() <= s['club.endingSoonDays'] * DAY_MS) {
       const [sum] = await this.db
         .select({ amount: sql<number>`coalesce(sum(${pointsLots.remaining}), 0)::int` })
         .from(pointsLots)
@@ -124,7 +127,12 @@ export class ClubService {
             sql`${pointsLots.expiresAt} > ${now} and ${pointsLots.expiresAt} <= ${soonest.at}`,
           ),
         );
-      endingSoon = { amount: sum?.amount ?? 0, lastDay: formatLocalDate(lastDayOf(soonest.at)) };
+      // a lot ends at the moment it was given, not at midnight: its last day is the day of the last
+      // millisecond it can be spent (15:30 on the 20th → the 20th; midnight of the 18th → the 17th)
+      endingSoon = {
+        amount: sum?.amount ?? 0,
+        lastDay: formatLocalDate(tashkentDay(new Date(soonest.at.getTime() - 1))),
+      };
     }
 
     const [cert] = await this.db
@@ -173,7 +181,12 @@ export class ClubService {
       tierWindowDays: s['club.tierWindowDays'],
       downgradeOn: c.clubTierDowngradeNoticeAt
         ? formatLocalDate(
-            tashkentDay(new Date(c.clubTierDowngradeNoticeAt.getTime() + WARN_DAYS * DAY_MS)),
+            tashkentDay(
+              downgradeAt(
+                { since: c.clubTierSince, warnedAt: c.clubTierDowngradeNoticeAt },
+                { warnDays: s['club.tierWarnDays'], minHoldDays: s['club.tierMinHoldDays'] },
+              ),
+            ),
           )
         : null,
       balance: {

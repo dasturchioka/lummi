@@ -17,5 +17,15 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const { language, t } = await getAdminMessages();
   // only the owner corrects a date of birth (TZ §3.8 «только админ», #30)
   const isOwner = me.status === 200 && me.body.role === 'owner';
-  return <CustomerView t={t} language={language} customer={res.body} isOwner={isOwner} />;
+  // the owner's «LUMMI Club» panel (ADR 0050); a failed read leaves the page without it
+  const club = isOwner ? await api.club.customer({ params: { id: Number(id) } }) : null;
+  return (
+    <CustomerView
+      t={t}
+      language={language}
+      customer={res.body}
+      isOwner={isOwner}
+      club={club?.status === 200 ? club.body : null}
+    />
+  );
 }

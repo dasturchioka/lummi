@@ -51,6 +51,19 @@ const DAY_MS = 86_400_000;
  * after `warnDays` and at most once in `minHoldDays` since it was reached. If the spend recovered
  * meanwhile the warning is cleared and nothing changes.
  */
+/**
+ * The day a warned fall happens: after the warning period and not before the tier has been held
+ * the minimum time, whichever is later; what the customer is told and what the sweep does agree.
+ */
+export function downgradeAt(
+  held: { since: Date | null; warnedAt: Date },
+  rules: { warnDays: number; minHoldDays: number },
+): Date {
+  const warned = held.warnedAt.getTime() + rules.warnDays * DAY_MS;
+  const held30 = held.since ? held.since.getTime() + rules.minHoldDays * DAY_MS : 0;
+  return new Date(Math.max(warned, held30));
+}
+
 export function tierMove(
   tiers: readonly ClubTier[],
   held: { key: string | null; since: Date | null; warnedAt: Date | null },
@@ -64,8 +77,8 @@ export function tierMove(
   if (to > from) return { kind: 'set', key: target!.key };
   if (to === from) return held.warnedAt ? { kind: 'clear_warning' } : { kind: 'keep' };
   if (held.warnedAt === null) return { kind: 'warn' };
-  const warned = now.getTime() - held.warnedAt.getTime() >= rules.warnDays * DAY_MS;
-  const held30 =
-    held.since === null || now.getTime() - held.since.getTime() >= rules.minHoldDays * DAY_MS;
-  return warned && held30 ? { kind: 'set', key: target?.key ?? null } : { kind: 'keep' };
+  return now.getTime() >=
+    downgradeAt({ since: held.since, warnedAt: held.warnedAt }, rules).getTime()
+    ? { kind: 'set', key: target?.key ?? null }
+    : { kind: 'keep' };
 }
