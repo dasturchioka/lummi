@@ -132,7 +132,9 @@ function History({ club }: { club: MyClubDto }) {
                     {formatCalendarDate(h.at.slice(0, 10), language)}
                   </span>
                 </span>
-                <span className="type-small font-semibold tabular-nums">
+                <span
+                  className={`type-small font-semibold tabular-nums ${h.delta > 0 ? 'text-sage-ink' : 'text-alert'}`}
+                >
                   {h.delta > 0 ? '+' : '−'}
                   {formatMoney(Math.abs(h.delta), language)}
                 </span>

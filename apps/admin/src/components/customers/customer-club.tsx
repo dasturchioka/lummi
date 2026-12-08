@@ -229,7 +229,9 @@ export function CustomerClub({
                       {clubDate(h.at)}
                     </time>
                   </span>
-                  <span className="font-semibold whitespace-nowrap tabular-nums">
+                  <span
+                    className={`font-semibold whitespace-nowrap tabular-nums ${h.delta > 0 ? 'text-sage-ink' : 'text-alert'}`}
+                  >
                     {signedPoints(h.delta)}
                   </span>
                 </li>
