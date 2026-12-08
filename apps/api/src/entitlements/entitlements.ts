@@ -232,7 +232,8 @@ export function discountOptionsOf(
   });
   const choosing =
     rows.length > 1 &&
-    (rows.some((r) => r.e !== null) || rows.find((r) => r.applied)!.discount === null);
+    (rows.some((r) => r.e !== null || r.discount?.type === 'points') ||
+      rows.find((r) => r.applied)!.discount === null);
   if (!choosing) return [];
   const last = Number.MAX_SAFE_INTEGER;
   const key = (r: (typeof rows)[number]) => ({

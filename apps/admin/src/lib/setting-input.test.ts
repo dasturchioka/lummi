@@ -77,6 +77,16 @@ describe('drafts and issues', () => {
   });
 });
 
+describe('a field with a default', () => {
+  it('is edited as what is under the default, not as raw JSON', () => {
+    expect(describeInput(z.enum(['before', 'after']).default('before'))).toEqual({
+      kind: 'enum',
+      options: ['before', 'after'],
+    });
+    expect(describeInput(z.boolean().default(false))).toEqual({ kind: 'boolean' });
+  });
+});
+
 describe('rows (the Club tiers)', () => {
   const schema = z.array(z.object({ name: z.string(), min: z.number().int() })).length(2);
   const spec = describeInput(schema);

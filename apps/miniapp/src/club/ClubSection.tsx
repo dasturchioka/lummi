@@ -1,4 +1,4 @@
-import type { MyClubDto } from '@lummi/contracts';
+import { formatLocalDate, tashkentDay, type MyClubDto } from '@lummi/contracts';
 import { fill, formatCalendarDate, formatMoney } from '@lummi/i18n';
 import { usePrefs } from '../lib/prefs';
 import { Badge } from '../ui/Badge';
@@ -129,7 +129,7 @@ function History({ club }: { club: MyClubDto }) {
                   <span className="type-small block text-ink">{why}</span>
                   <span className="type-caption block text-muted">
                     {h.orderNumber ? `${fill(c.order, { number: String(h.orderNumber) })} · ` : ''}
-                    {formatCalendarDate(h.at.slice(0, 10), language)}
+                    {formatCalendarDate(formatLocalDate(tashkentDay(new Date(h.at))), language)}
                   </span>
                 </span>
                 <span

@@ -132,6 +132,16 @@ describe('points in the cart', () => {
   });
 });
 
+describe('the switch with points only', () => {
+  it('offers «Не применять» when points are the only discount, so they can be kept', async () => {
+    const { c, customerId } = await ali50();
+    await lot(customerId, { amount: 50_000, expiresInDays: 100 });
+    const cart = await cartOf(c);
+    expect(cart.quote.discount).toMatchObject({ type: 'points' });
+    expect(cart.discountOptions.map((o) => o.discount?.type ?? null)).toEqual(['points', null]);
+  });
+});
+
 describe('an order paid with points', () => {
   it('spends the lot that expires first, one entry per lot, and the balance drops', async () => {
     const { c, customerId } = await ali50();

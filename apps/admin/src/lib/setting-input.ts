@@ -71,8 +71,9 @@ function leaf(def: any): Leaf | null {
 
 export function describeInput(schema: ZodTypeAny): InputSpec {
   let def = (schema as any)._def;
-  // a refinement only adds a rule the server checks; the shape underneath is what is edited
-  while (def.typeName === 'ZodEffects') def = def.schema._def;
+  // a refinement or a default only adds a rule the server checks; the shape underneath is what is edited
+  while (def.typeName === 'ZodEffects' || def.typeName === 'ZodDefault')
+    def = (def.typeName === 'ZodEffects' ? def.schema : def.innerType)._def;
   const plain = leaf(def);
   if (plain) return plain;
   if (def.typeName === 'ZodNullable') {
