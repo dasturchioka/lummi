@@ -37,6 +37,7 @@ import { z } from 'zod';
 import { fill, formatPhone } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
 import { escapeHtml } from '../orders-group/card-view';
+import { grantReviewPoints } from '../club/bonus';
 import { AuditService } from '../audit/audit.service';
 import type { Edges } from '../edges';
 import { OutboxService, type OutboxTask } from '../outbox/outbox.service';
@@ -337,6 +338,8 @@ export class ReviewsService {
         targetId: id,
         payload: { orderId: current.orderId, rating: current.rating },
       });
+      // the Club's points for a published review, once (TZ Etap 2 §2.4)
+      if (published) await grantReviewPoints(tx, id, actorId, this.edges.clock.now());
       return 'changed' as const;
     });
     if (changed === 'missing') return null;

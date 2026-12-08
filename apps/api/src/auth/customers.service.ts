@@ -12,6 +12,7 @@ import { languageFromTelegram } from '@lummi/i18n';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { moveCartData } from '../cart/move-cart';
+import { grantWelcomePoints } from '../club/bonus';
 import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
 import type { InitDataUser } from './init-data';
@@ -55,6 +56,8 @@ export class CustomersService {
           targetType: 'customer',
           targetId: created.id,
         });
+        // the Club's welcome gift, while it is on (TZ Etap 2 §2.4)
+        await grantWelcomePoints(tx, created.id, this.edges.clock.now());
         return created;
       }
       const [updated] = await tx
