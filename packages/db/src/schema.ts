@@ -100,6 +100,15 @@ export const customers = pgTable(
      */
     birthDate: date('birth_date', { mode: 'string' }),
     birthDateSetAt: timestamp('birth_date_set_at', { withTimezone: true }),
+    /**
+     * LUMMI Club tier held now (ADR 0050): a key of `club.tiers`; null until the first tier is
+     * earned. `club_tier_since` is when it was reached; `club_tier_downgrade_notice_at` is when the
+     * 14-day warning of a fall was sent (null = no fall pending). The purchases that decide the tier
+     * are computed, never stored.
+     */
+    clubTier: text('club_tier'),
+    clubTierSince: timestamp('club_tier_since', { withTimezone: true }),
+    clubTierDowngradeNoticeAt: timestamp('club_tier_downgrade_notice_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2307,3 +2316,178 @@ export const stockMoves = pgTable(
   ],
 );
 export type StockMoveRow = typeof stockMoves.$inferSelect;
+
+// ---- LUMMI Club (ADR 0050)
+
+export const POINTS_LOT_KINDS = ['purchase', 'welcome', 'review', 'referral', 'manual'] as const;
+export type PointsLotKind = (typeof POINTS_LOT_KINDS)[number];
+export const pointsLotKindEnum = pgEnum('points_lot_kind', POINTS_LOT_KINDS);
+
+export const POINTS_ENTRY_KINDS = [
+  'earn',
+  'spend',
+  'release',
+  'expire',
+  'clawback',
+  'adjust',
+] as const;
+export type PointsEntryKind = (typeof POINTS_ENTRY_KINDS)[number];
+export const pointsEntryKindEnum = pgEnum('points_entry_kind', POINTS_ENTRY_KINDS);
+
+/**
+ * One earning of points (ADR 0050): a purchase, the welcome gift, a review, a referral or a manual
+ * add. 1 point = 1 so'm. `remaining` goes down when points are spent (from the lot that expires first, in the
+ * order's transaction) and back up, never above `amount`, when a cancel or return releases them. A purchase's points arrive `available_at` (7 days after «Доставлен»); until
+ * then the profile shows them as coming. `percent` is the tier percent frozen when the order was
+ * placed. The balance is the sum of `remaining` of the lots with `available_at <= now < expires_at`.
+ */
+export const pointsLots = pgTable(
+  'points_lots',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    kind: pointsLotKindEnum('kind').notNull(),
+    amount: integer('amount').notNull(),
+    remaining: integer('remaining').notNull(),
+    /** The tier percent that earned a purchase lot, as it was when the order was placed. */
+    percent: smallint('percent'),
+    orderId: bigint('order_id', { mode: 'number' }).references(() => orders.id),
+    reviewId: bigint('review_id', { mode: 'number' }).references(() => reviews.id),
+    availableAt: timestamp('available_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('points_lots_customer_idx').on(t.customerId, t.expiresAt),
+    // a purchase earns once, a review earns once, the welcome gift is given once
+    uniqueIndex('points_lots_purchase_order_idx')
+      .on(t.orderId)
+      .where(sql`${t.kind} = 'purchase'`),
+    uniqueIndex('points_lots_review_idx')
+      .on(t.reviewId)
+      .where(sql`${t.reviewId} is not null`),
+    uniqueIndex('points_lots_welcome_idx')
+      .on(t.customerId)
+      .where(sql`${t.kind} = 'welcome'`),
+    check(
+      'points_lots_terms_check',
+      sql`${t.amount} > 0 and ${t.remaining} between 0 and ${t.amount} and ${t.expiresAt} > ${t.availableAt} and (${t.percent} is null or ${t.percent} between 1 and 100)`,
+    ),
+    check(
+      'points_lots_source_check',
+      sql`(${t.kind} <> 'purchase' or ${t.orderId} is not null) and (${t.kind} <> 'review' or ${t.reviewId} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * The points journal (ADR 0050): one row per move, never rewritten. `delta` is signed (an earning is
+ * positive, a spend or expiry negative); `lot_id` names the lot it touched, so a cancel returns the
+ * same lots. The author is `actor_type` + `actor_id` (null for the system), the reason is free text
+ * for a manual `adjust` and a code otherwise.
+ */
+export const pointsEntries = pgTable(
+  'points_entries',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    kind: pointsEntryKindEnum('kind').notNull(),
+    delta: integer('delta').notNull(),
+    lotId: bigint('lot_id', { mode: 'number' }).references(() => pointsLots.id),
+    orderId: bigint('order_id', { mode: 'number' }).references(() => orders.id),
+    reason: text('reason'),
+    actorType: actorTypeEnum('actor_type').notNull(),
+    actorId: bigint('actor_id', { mode: 'number' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('points_entries_customer_idx').on(t.customerId, t.id),
+    index('points_entries_order_idx').on(t.orderId),
+    check('points_entries_delta_check', sql`${t.delta} <> 0`),
+    // a manual move says why (TZ §4); the others carry their own code or none
+    check(
+      'points_entries_adjust_reason_check',
+      sql`${t.kind} <> 'adjust' or ${t.reason} is not null`,
+    ),
+  ],
+);
+
+export type PointsLotRow = typeof pointsLots.$inferSelect;
+export type PointsEntryRow = typeof pointsEntries.$inferSelect;
+
+export const CERTIFICATE_SOURCES = ['discovery_order', 'uzum_code'] as const;
+export type CertificateSource = (typeof CERTIFICATE_SOURCES)[number];
+export const certificateSourceEnum = pgEnum('certificate_source', CERTIFICATE_SOURCES);
+
+/**
+ * The code on the card in a Discovery set bought on Uzum (ADR 0050, TZ §2.3), e.g. `LUMMI50`: the
+ * owner changes it for a new batch of cards. Entering it in the bot counts one activation and hands
+ * out one certificate, within `activation_limit`.
+ */
+export const certificateCodes = pgTable(
+  'certificate_codes',
+  {
+    id: id(),
+    code: text('code').notNull().unique(),
+    amount: integer('amount').notNull(),
+    validDays: smallint('valid_days').notNull(),
+    activationLimit: integer('activation_limit').notNull(),
+    activations: integer('activations').notNull().default(0),
+    active: boolean('active').notNull().default(true),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('certificate_codes_code_check', sql`${t.code} = upper(${t.code}) and ${t.code} <> ''`),
+    check(
+      'certificate_codes_terms_check',
+      sql`${t.amount} > 0 and ${t.validDays} > 0 and ${t.activationLimit} > 0 and ${t.activations} between 0 and ${t.activationLimit}`,
+    ),
+  ],
+);
+
+/**
+ * A certificate of a fixed amount on one full-size bottle (ADR 0050), one per customer ever. Amount
+ * and `expires_at` are fixed at issue. Its state is derived (ADR 0005): active while no order holds
+ * it (`used_by_order_id`), it is not closed and it has not expired; a cancel or a return of the
+ * holding order clears the link within validity; a returned source order closes it. The reminder
+ * markers (7 and 1 day before the end) are stamped once each, sent or not.
+ */
+export const certificates = pgTable(
+  'certificates',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id)
+      .unique(),
+    source: certificateSourceEnum('source').notNull(),
+    sourceOrderId: bigint('source_order_id', { mode: 'number' }).references(() => orders.id),
+    codeId: bigint('code_id', { mode: 'number' }).references(() => certificateCodes.id),
+    amount: integer('amount').notNull(),
+    issuedAt: timestamp('issued_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedByOrderId: bigint('used_by_order_id', { mode: 'number' }).references(() => orders.id),
+    closedAt: timestamp('closed_at', { withTimezone: true }),
+    firstReminderAt: timestamp('first_reminder_at', { withTimezone: true }),
+    lastReminderAt: timestamp('last_reminder_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('certificates_used_by_order_idx')
+      .on(t.usedByOrderId)
+      .where(sql`${t.usedByOrderId} is not null`),
+    check('certificates_terms_check', sql`${t.amount} > 0 and ${t.expiresAt} > ${t.issuedAt}`),
+    check(
+      'certificates_source_check',
+      sql`(${t.source} = 'discovery_order') = (${t.sourceOrderId} is not null) and (${t.source} = 'uzum_code') = (${t.codeId} is not null)`,
+    ),
+  ],
+);
+
+export type CertificateRow = typeof certificates.$inferSelect;
+export type CertificateCodeRow = typeof certificateCodes.$inferSelect;

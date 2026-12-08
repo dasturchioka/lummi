@@ -382,6 +382,206 @@ export const settingDefinitions = {
       uz: '«BTS’ga topshirildi» dan keyingi soatlar. Oʻzbekiston boʻylab yetkazish 3 kundan oshmaydi, shuning uchun 72.',
     },
   },
+  // ---- LUMMI Club (TZ Etap 2 §2.3, §2.4, §3; ADR 0050)
+  /**
+   * The Club switch. Off until the owner turns it on; the `updated_at` of its row is the launch
+   * moment: welcome points go only to customers registered after it, points accrue only for orders
+   * delivered after it (ADR 0050), so nothing fires across the old base.
+   */
+  'club.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'shop',
+    unit: 'none',
+    label: { ru: 'Клуб LUMMI включён', uz: 'LUMMI Klubi yoqilgan' },
+    hint: {
+      ru: 'Выключено по умолчанию. После включения баллы копят только заказы, доставленные после этого момента, а приветственные баллы получают только новые регистрации.',
+      uz: 'Odatda oʻchiq. Yoqilgandan keyin ballni faqat shundan keyin yetkazilgan buyurtmalar beradi, xush kelibsiz ballarini esa faqat yangi roʻyxatdan oʻtganlar oladi.',
+    },
+  },
+  /** The three tiers by purchases of the last `club.tierWindowDays` days (TZ §2.4); names are the owner's. */
+  'club.tiers': {
+    schema: z
+      .array(
+        z.object({
+          key: z.enum(['club', 'gold', 'signature']),
+          nameRu: z.string().trim().min(1).max(30),
+          nameUz: z.string().trim().min(1).max(30),
+          /** Goods after discounts, no delivery, no returns, over the window; so'm. */
+          minSpend: z.number().int().min(0).max(1_000_000_000),
+          /** Points back from a purchase, percent of the goods. */
+          percent: z.number().int().min(1).max(100),
+          /** The fixed birthday gift on a 30 / 50 ml bottle, so'm (TZ §2.6). */
+          birthdayGift: z.number().int().min(0).max(10_000_000),
+        }),
+      )
+      .length(3)
+      .refine(
+        (tiers) =>
+          tiers[0]!.minSpend === 0 &&
+          tiers.every((t, i) => i === 0 || t.minSpend > tiers[i - 1]!.minSpend) &&
+          tiers.map((t) => t.key).join() === 'club,gold,signature',
+        'the first tier starts at 0, the thresholds grow, the keys stay club, gold, signature (customers hold a tier by its key; the owner renames the tiers through nameRu and nameUz)',
+      ),
+    default: [
+      {
+        key: 'club',
+        nameRu: 'LUMMI',
+        nameUz: 'LUMMI',
+        minSpend: 0,
+        percent: 5,
+        birthdayGift: 30_000,
+      },
+      {
+        key: 'gold',
+        nameRu: 'Gold',
+        nameUz: 'Gold',
+        minSpend: 500_000,
+        percent: 7,
+        birthdayGift: 50_000,
+      },
+      {
+        key: 'signature',
+        nameRu: 'Signature',
+        nameUz: 'Signature',
+        minSpend: 1_500_000,
+        percent: 10,
+        birthdayGift: 100_000,
+      },
+    ],
+    area: 'shop',
+    unit: 'none',
+    label: { ru: 'Уровни клуба', uz: 'Klub darajalari' },
+    hint: {
+      ru: 'Три уровня: название, порог покупок за период, процент баллов и подарок на день рождения. Названия пока рабочие, заказчик их утвердит.',
+      uz: 'Uch daraja: nomi, davr uchun xarid chegarasi, ball foizi va tugʻilgan kun sovgʻasi. Nomlar hozircha vaqtinchalik, mijoz tasdiqlaydi.',
+    },
+    hideBounds: true,
+  },
+  'club.tierWindowDays': {
+    schema: z.number().int().min(30).max(1095),
+    default: 365,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Период для уровня, дней', uz: 'Daraja uchun davr, kun' },
+    hint: {
+      ru: 'Покупки за сколько последних дней считаются для уровня.',
+      uz: 'Daraja uchun soʻnggi necha kunlik xaridlar hisoblanadi.',
+    },
+  },
+  'club.pointsDelayDays': {
+    schema: z.number().int().min(0).max(60),
+    default: 7,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Баллы приходят через, дней', uz: 'Ballar necha kundan keyin keladi' },
+    hint: {
+      ru: 'Дней после «Доставлен» (время на возврат). До этого в профиле «скоро придут».',
+      uz: '«Yetkazildi» dan keyingi kunlar (qaytarish uchun vaqt). Shu vaqtgacha profilda «tez orada keladi».',
+    },
+  },
+  'club.pointsTtlDays': {
+    schema: z.number().int().min(7).max(730),
+    default: 120,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Срок жизни баллов, дней', uz: 'Ballarning amal qilish muddati, kun' },
+    hint: {
+      ru: 'Через сколько дней начисленные баллы сгорают.',
+      uz: 'Ballar kelgandan (buyurtmadan emas) necha kun keyin kuyadi.',
+    },
+  },
+  'club.pointsMaxPayPercent': {
+    schema: z.number().int().min(1).max(100),
+    default: 30,
+    area: 'shop',
+    unit: 'none',
+    label: { ru: 'Максимум оплаты баллами, %', uz: 'Ball bilan toʻlovning maksimumi, %' },
+    hint: {
+      ru: 'Какую долю суммы товаров можно оплатить баллами.',
+      uz: 'Mahsulotlar summasining qancha qismini ball bilan toʻlash mumkin.',
+    },
+  },
+  'club.welcome.points': {
+    schema: z.number().int().min(0).max(1000000),
+    default: 5000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Приветственные баллы', uz: 'Xush kelibsiz ballari' },
+    hint: {
+      ru: 'Сразу при регистрации, только после запуска клуба.',
+      uz: 'Roʻyxatdan oʻtganda darhol, faqat klub ishga tushgandan keyin.',
+    },
+  },
+  'club.welcome.minOrder': {
+    schema: z.number().int().min(0).max(10000000),
+    default: 150000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Приветственные баллы: заказ от', uz: 'Xush kelibsiz ballari: buyurtma' },
+    hint: {
+      ru: 'Минимальная сумма заказа, на которую действуют приветственные баллы.',
+      uz: 'Xush kelibsiz ballari amal qiladigan eng kam buyurtma summasi.',
+    },
+  },
+  'club.welcome.ttlDays': {
+    schema: z.number().int().min(1).max(365),
+    default: 60,
+    area: 'shop',
+    unit: 'days',
+    label: {
+      ru: 'Приветственные баллы сгорают через, дней',
+      uz: 'Xush kelibsiz ballari necha kunda kuyadi',
+    },
+    hint: {
+      ru: 'Через сколько дней сгорают приветственные баллы.',
+      uz: 'Xush kelibsiz ballari necha kundan keyin kuyadi.',
+    },
+  },
+  'club.review.textPoints': {
+    schema: z.number().int().min(0).max(1000000),
+    default: 5000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Баллы за отзыв (текст или фото)', uz: 'Sharh uchun ball (matn yoki foto)' },
+    hint: {
+      ru: 'Один раз на заказ, после публикации, независимо от оценки.',
+      uz: 'Buyurtmaga bir marta, eʼlon qilingandan keyin, bahodan qatʼiy nazar.',
+    },
+  },
+  'club.review.videoPoints': {
+    schema: z.number().int().min(0).max(1000000),
+    default: 15000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Баллы за отзыв (видео)', uz: 'Sharh uchun ball (video)' },
+    hint: {
+      ru: 'Один раз на заказ, после публикации.',
+      uz: 'Buyurtmaga bir marta, eʼlon qilingandan keyin.',
+    },
+  },
+  'club.certificate.amount': {
+    schema: z.number().int().min(0).max(10000000),
+    default: 50000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Сертификат после набора, сум', uz: 'Toʻplamdan keyingi sertifikat, soʻm' },
+    hint: {
+      ru: 'Фиксированная сумма на один флакон 30 или 50 мл.',
+      uz: 'Bitta 30 yoki 50 ml flakonga belgilangan summa.',
+    },
+  },
+  'club.certificate.validDays': {
+    schema: z.number().int().min(1).max(365),
+    default: 30,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Сертификат действует, дней', uz: 'Sertifikat amal qiladi, kun' },
+    hint: {
+      ru: 'Считается с выдачи (мини-апп) или с ввода кода (Uzum).',
+      uz: 'Berilgandan (mini-ilova) yoki kod kiritilganidan (Uzum) boshlab hisoblanadi.',
+    },
+  },
   /** The longest greeting card text of a gift order («Это подарок», spec Changes 2026-11-07). */
   'orders.giftMessageMaxLength': {
     schema: z.number().int().min(10).max(1000),

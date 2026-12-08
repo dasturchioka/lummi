@@ -1,0 +1,38 @@
+import type { SettingValue } from '@lummi/contracts';
+
+/** The three tiers as the owner set them (`club.tiers`, ADR 0050). */
+export type ClubTier = SettingValue<'club.tiers'>[number];
+
+/**
+ * The tier a customer holds for `spent` so'm of purchases over the window (goods after discounts,
+ * no delivery, no returns): the highest whose threshold is reached. The first tier starts at 0 but
+ * is held only after a first counted order, so a customer with none holds no tier (TZ §2.4: the
+ * first tier is «с первого заказа»).
+ */
+export function tierFor(
+  tiers: readonly ClubTier[],
+  spent: number,
+  hasCountedOrder: boolean,
+): ClubTier | null {
+  if (!hasCountedOrder) return null;
+  let held: ClubTier | null = null;
+  for (const tier of tiers) if (spent >= tier.minSpend) held = tier;
+  return held;
+}
+
+/** Points a purchase earns: whole so'm, rounded down (14 950 of 299 000 at 5 %). */
+export function pointsEarned(goodsTotal: number, percent: number): number {
+  return Math.floor((goodsTotal * percent) / 100);
+}
+
+/**
+ * The most points an order may be paid with: the ceiling's share of the goods (never delivery),
+ * and never more than the balance. Whole so'm, rounded down (TZ §2.4: up to 30 % of goods).
+ */
+export function maxPointsPayable(
+  goodsTotal: number,
+  ceilingPercent: number,
+  balance: number,
+): number {
+  return Math.max(0, Math.min(balance, Math.floor((goodsTotal * ceilingPercent) / 100)));
+}
