@@ -47,6 +47,8 @@ import { BirthdayAdminController } from './birthday/birthday-admin.controller';
 import { BirthdayAdminService } from './birthday/birthday-admin.service';
 import { DiscountsController } from './birthday/discounts.controller';
 import { OrderStatusService } from './order-status/order-status.service';
+import { ClubController } from './club/club.controller';
+import { ClubService } from './club/club.service';
 import { CertificateCodesBot } from './club/certificate-codes';
 import { PointsAccrual } from './club/points-accrual';
 import { AutoDeliver } from './order-status/auto-deliver';
@@ -197,6 +199,7 @@ export class AppModule {
         CampaignsController,
         CampaignsAdminController,
         DiscountsController,
+        ClubController,
         ReportsController,
         ProfitabilityController,
         PurchasePlanController,
@@ -246,6 +249,7 @@ export class AppModule {
         AutoDeliver,
         PointsAccrual,
         CertificateCodesBot,
+        ClubService,
         UpgradeRightReminders,
         CatalogAdminService,
         CatalogImportService,

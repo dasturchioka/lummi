@@ -1,5 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
+import { myClubSchema } from './club';
 import { birthDateErrorSchema, myDiscountsSchema, setBirthDateBodySchema } from './birthday';
 import {
   adminReviewsErrorSchema,
@@ -380,6 +381,12 @@ export const contract = c.router({
         404: savedPointErrorSchema,
       },
       summary: 'Forget one saved pair (never touches an order); answers with the list left',
+    },
+    club: {
+      method: 'GET',
+      path: '/me/club',
+      responses: { 200: myClubSchema, 401: birthDateErrorSchema },
+      summary: 'Profile «LUMMI Club»: tier, points, certificate and the last moves',
     },
     discounts: {
       method: 'GET',

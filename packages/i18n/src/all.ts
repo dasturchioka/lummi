@@ -1,6 +1,7 @@
 import type { Language } from './language';
 import { adminMessages } from './admin';
 import { botMessages } from './bot';
+import { clubMessages } from './club';
 import { discountsMessages } from './discounts';
 import { favouritesMessages } from './favourites';
 import { miniappMessages } from './miniapp';
@@ -21,6 +22,7 @@ export const dictionaries = {
     ...ordersMessages.ru,
     ...setsMessages.ru,
     ...discountsMessages.ru,
+    ...clubMessages.ru,
     ...favouritesMessages.ru,
     ...reviewsMessages.ru,
     ...adminMessages.ru,
@@ -32,6 +34,7 @@ export const dictionaries = {
     ...ordersMessages.uz,
     ...setsMessages.uz,
     ...discountsMessages.uz,
+    ...clubMessages.uz,
     ...favouritesMessages.uz,
     ...reviewsMessages.uz,
     ...adminMessages.uz,

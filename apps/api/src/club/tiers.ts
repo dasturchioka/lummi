@@ -16,7 +16,7 @@ import { readSettings } from '../settings/settings.service';
 import { tierFor, tierMove } from './club-math';
 
 /** The warning before a fall (TZ §2.4) and the least time a tier is held before it may fall. */
-const WARN_DAYS = 14;
+export const WARN_DAYS = 14;
 const MIN_HOLD_DAYS = 30;
 const DAY_MS = 86_400_000;
 
@@ -46,20 +46,15 @@ export async function expireLots(tx: DbOrTx, now: Date): Promise<number> {
 }
 
 /**
- * Recomputes every tier (TZ §2.4, ADR 0050): the goods after discounts of the orders delivered in
- * the last `club.tierWindowDays` days since the Club launched (no delivery, no returns: only
- * orders still «Доставлен»). A rise is applied at once; a fall is warned first (`warn`) and
- * applied after 14 days at most once a month. Returns the customers whose tier changed, with the
- * key they now hold, so the caller can tell them.
+ * What each customer (or `customerId` alone) spent on goods after discounts over the tier window:
+ * the orders still «Доставлен» after the Club's launch (frozen percent set), delivered since `since`.
+ * No delivery, no returns.
  */
-export async function recalculateTiers(
+export async function tierSpend(
   tx: DbOrTx,
-  now: Date,
-): Promise<{ customerId: number; from: string | null; to: string | null }[]> {
-  const s = await readSettings(tx, ['club.enabled', 'club.tiers', 'club.tierWindowDays']);
-  if (!s['club.enabled']) return [];
-  const since = new Date(now.getTime() - s['club.tierWindowDays'] * DAY_MS);
-
+  since: Date,
+  customerId?: number,
+): Promise<Map<number, number>> {
   const spent = await tx
     .select({
       customerId: orders.customerId,
@@ -79,10 +74,29 @@ export async function recalculateTiers(
         eq(orders.status, 'delivered'),
         isNotNull(orders.clubPercent),
         gte(orderEvents.createdAt, since),
+        customerId === undefined ? undefined : eq(orders.customerId, customerId),
       ),
     )
     .groupBy(orders.customerId);
-  const spentBy = new Map(spent.map((r) => [r.customerId, r.total]));
+  return new Map(spent.map((r) => [r.customerId, r.total]));
+}
+
+/**
+ * Recomputes every tier (TZ §2.4, ADR 0050): the goods after discounts of the orders delivered in
+ * the last `club.tierWindowDays` days since the Club launched (no delivery, no returns: only
+ * orders still «Доставлен»). A rise is applied at once; a fall is warned first (`warn`) and
+ * applied after 14 days at most once a month. Returns the customers whose tier changed, with the
+ * key they now hold, so the caller can tell them.
+ */
+export async function recalculateTiers(
+  tx: DbOrTx,
+  now: Date,
+): Promise<{ customerId: number; from: string | null; to: string | null }[]> {
+  const s = await readSettings(tx, ['club.enabled', 'club.tiers', 'club.tierWindowDays']);
+  if (!s['club.enabled']) return [];
+  const since = new Date(now.getTime() - s['club.tierWindowDays'] * DAY_MS);
+
+  const spentBy = await tierSpend(tx, since);
 
   const holders = await tx
     .select({ id: customers.id })
