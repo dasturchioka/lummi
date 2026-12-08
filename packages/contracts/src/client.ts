@@ -37,6 +37,8 @@ export const clientRoutes = {
     savedPoints: route('GET', '/me/points', [200, 401]),
     removeSavedPoint: route('DELETE', '/me/points/:id', [200, 401, 404]),
     club: route('GET', '/me/club', [200, 401]),
+    marketing: route('GET', '/me/marketing', [200, 401]),
+    setMarketing: route('PUT', '/me/marketing', [200, 401]),
     referral: route('GET', '/me/referral', [200, 401]),
     discounts: route('GET', '/me/discounts', [200, 401]),
     setBirthDate: route('PUT', '/me/birth-date', [200, 401, 403, 409, 422]),

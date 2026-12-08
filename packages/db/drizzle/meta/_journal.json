@@ -435,6 +435,13 @@
       "when": 1796761282980,
       "tag": "0061_referral",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796764513577,
+      "tag": "0062_notifications",
+      "breakpoints": true
     }
   ]
 }

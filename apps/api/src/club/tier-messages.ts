@@ -2,6 +2,12 @@ import { formatLocalDate, tashkentDay } from '@lummi/contracts';
 import { customers, inArray, type DbOrTx } from '@lummi/db';
 import { fill, formatCalendarDate } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
+import {
+  openShopButton,
+  planMarketing,
+  twoLanguages,
+  type PlannedMarketing,
+} from '../notifications/marketing';
 import type { OutboxService } from '../outbox/outbox.service';
 import { readSettings } from '../settings/settings.service';
 import { downgradeAt } from './club-math';
@@ -14,9 +20,10 @@ import type { TierChanges } from './tiers';
  */
 export async function announceTierMoves(
   tx: DbOrTx,
-  outbox: OutboxService,
+  _outbox: OutboxService,
   moves: TierChanges,
   now: Date,
+  miniappUrl?: string,
 ): Promise<void> {
   const ids = [...moves.changed.map((m) => m.customerId), ...moves.warned];
   if (ids.length === 0) return;
@@ -25,17 +32,35 @@ export async function announceTierMoves(
   const rows = await tx.select().from(customers).where(inArray(customers.id, ids));
   const byId = new Map(rows.map((c) => [c.id, c]));
   const rank = (key: string | null) => tiers.findIndex((t) => t.key === key);
+  const stamp = Math.floor(now.getTime() / 1000);
+  const planned: PlannedMarketing[] = [];
+  const tierName = (t: { nameRu: string; nameUz: string }, l: 'ru' | 'uz') =>
+    l === 'uz' ? t.nameUz : t.nameRu;
 
+  // a tier message is the «Новый уровень» scenario of the marketing queue (TZ Etap 2 §2.8): the
+  // limit, the quiet hours and «Не присылать предложения» govern it like the rest
   for (const m of moves.changed) {
     const c = byId.get(m.customerId);
     if (!c) continue;
-    const t = dictionaries[c.language].bot.clubTier;
     const to = tiers.find((x) => x.key === m.to);
-    const name = to ? (c.language === 'uz' ? to.nameUz : to.nameRu) : '';
-    const text = !to
-      ? t.none
-      : fill(rank(m.to) > rank(m.from) ? t.up : t.down, { name, percent: String(to.percent) });
-    await outbox.enqueue(tx, { chatId: c.telegramId, text, options: {} });
+    planned.push({
+      customerId: c.id,
+      scenario: 'tier_change',
+      dedupeKey: `m${stamp}`,
+      plannedAt: now,
+      ...twoLanguages((l) => {
+        const t = dictionaries[l].bot.clubTier;
+        return {
+          text: !to
+            ? t.none
+            : fill(rank(m.to) > rank(m.from) ? t.up : t.down, {
+                name: tierName(to, l),
+                percent: String(to.percent),
+              }),
+          buttons: openShopButton(l, miniappUrl),
+        };
+      }),
+    });
   }
   for (const id of moves.warned) {
     const c = byId.get(id);
@@ -47,13 +72,19 @@ export async function announceTierMoves(
       { warnDays: s['club.tierWarnDays'], minHoldDays: s['club.tierMinHoldDays'] },
     );
     const date = formatLocalDate(tashkentDay(fall));
-    await outbox.enqueue(tx, {
-      chatId: c.telegramId,
-      text: fill(dictionaries[c.language].bot.clubTier.warn, {
-        name: c.language === 'uz' ? held.nameUz : held.nameRu,
-        date: formatCalendarDate(date, c.language),
-      }),
-      options: {},
+    planned.push({
+      customerId: c.id,
+      scenario: 'tier_change',
+      dedupeKey: `w${stamp}`,
+      plannedAt: now,
+      ...twoLanguages((l) => ({
+        text: fill(dictionaries[l].bot.clubTier.warn, {
+          name: tierName(held, l),
+          date: formatCalendarDate(date, l),
+        }),
+        buttons: openShopButton(l, miniappUrl),
+      })),
     });
   }
+  await planMarketing(tx, planned);
 }

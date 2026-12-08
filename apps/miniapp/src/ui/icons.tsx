@@ -13,6 +13,10 @@ export const CameraIcon = (p: P) => (
     {...p}
   />
 );
+/** Bell: notifications. */
+export const BellIcon = (p: P) => (
+  <Icon d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2 2 0 0 0 4 0" {...p} />
+);
 export const SendIcon = (p: P) => <Icon d="M20 4 4 11l6 2.5L12.5 20zM10 13.5 20 4" {...p} />;
 export const PhoneIcon = (p: P) => (
   <Icon d="M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2" {...p} />

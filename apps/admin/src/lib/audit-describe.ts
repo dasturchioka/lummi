@@ -490,6 +490,12 @@ const describers: Record<string, Describer> = {
     c.take('reason', 'friendId', 'inviterId');
     return [fill(c.t.audit.detail.referralRefused, { reason: str(c.p.reason) ?? '' })];
   },
+  // the smart notifications (ADR 0054): the scenario is the target; the wording is in the payload
+  'notifications.text_set': (c) => {
+    c.take('textRu', 'textUz');
+    return [];
+  },
+  'notifications.text_reset': () => [],
   'club.code_created': (c) => {
     const keys = ['code', 'amount', 'validDays', 'activationLimit', 'active'];
     c.take(...keys);

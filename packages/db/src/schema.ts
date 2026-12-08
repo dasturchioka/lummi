@@ -111,6 +111,11 @@ export const customers = pgTable(
     clubTierDowngradeNoticeAt: timestamp('club_tier_downgrade_notice_at', { withTimezone: true }),
     /** The personal referral code in `startapp=r_<code>` (ADR 0053), made when first asked for. */
     referralCode: text('referral_code').unique(),
+    /**
+     * «Не присылать предложения» (TZ Etap 2 §2.8, ADR 0054): set by the button under every marketing
+     * message, cleared in Profile. Order messages are never affected.
+     */
+    marketingOptOutAt: timestamp('marketing_opt_out_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -2533,7 +2538,10 @@ export const REFERRAL_ATTEMPT_REASONS = [
   'disabled',
 ] as const;
 export type ReferralAttemptReason = (typeof REFERRAL_ATTEMPT_REASONS)[number];
-export const referralAttemptReasonEnum = pgEnum('referral_attempt_reason', REFERRAL_ATTEMPT_REASONS);
+export const referralAttemptReasonEnum = pgEnum(
+  'referral_attempt_reason',
+  REFERRAL_ATTEMPT_REASONS,
+);
 
 /**
  * One friend brought by a personal link (ADR 0053): `invitee_id` is unique, so a friend has one
@@ -2595,3 +2603,102 @@ export const referralAttempts = pgTable(
 
 export type ReferralRow = typeof referrals.$inferSelect;
 export type ReferralAttemptRow = typeof referralAttempts.$inferSelect;
+
+// ---- Smart notifications (ADR 0054)
+
+export const MARKETING_SCENARIOS = [
+  'certificate_expiring',
+  'points_expiring',
+  'tier_change',
+  'first_order',
+  'set_to_bottle',
+  'abandoned_cart',
+  'repeat_order',
+] as const;
+export type MarketingScenario = (typeof MARKETING_SCENARIOS)[number];
+
+export const MARKETING_STATUSES = ['pending', 'sent', 'dropped'] as const;
+export type MarketingStatus = (typeof MARKETING_STATUSES)[number];
+
+/** One button of a marketing message: a link, the Mini App, or a callback the bot answers. */
+export type MarketingButton =
+  | { text: string; url: string }
+  | { text: string; webApp: string }
+  | { text: string; callback: string };
+/** A message in one language: its text and rows of buttons. */
+export interface MarketingContent {
+  text: string;
+  buttons: MarketingButton[][];
+}
+
+/**
+ * The marketing queue (ADR 0054): every message the shop sends on its own initiative is planned
+ * here, once per `(customer, scenario, dedupe_key)`, and a drain sends it when the shared limit
+ * (per day and per week), the quiet hours and the customer's opt-out allow. A message that waited
+ * past `expires_at` is dropped, never sent late. Order messages do not pass through here.
+ */
+export const marketingMessages = pgTable(
+  'marketing_messages',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    scenario: text('scenario').notNull(),
+    dedupeKey: text('dedupe_key').notNull(),
+    plannedAt: timestamp('planned_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** The message in both languages, so the customer's language is read when it goes out. */
+    payload: jsonb('payload').$type<{ ru: MarketingContent; uz: MarketingContent }>().notNull(),
+    status: text('status').notNull().default('pending'),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    droppedReason: text('dropped_reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('marketing_messages_dedupe_idx').on(t.customerId, t.scenario, t.dedupeKey),
+    index('marketing_messages_pending_idx')
+      .on(t.plannedAt)
+      .where(sql`${t.status} = 'pending'`),
+    index('marketing_messages_sent_idx')
+      .on(t.customerId, t.sentAt)
+      .where(sql`${t.status} = 'sent'`),
+    check('marketing_messages_status_check', sql`${t.status} in ('pending', 'sent', 'dropped')`),
+    check(
+      'marketing_messages_state_check',
+      sql`(${t.status} = 'sent') = (${t.sentAt} is not null) and (${t.status} = 'dropped') = (${t.droppedReason} is not null)`,
+    ),
+  ],
+);
+
+/** The owner's own wording of a scenario's message; absent = the default text in the i18n files. */
+export const notificationTexts = pgTable('notification_texts', {
+  scenario: text('scenario').primaryKey(),
+  textRu: text('text_ru').notNull(),
+  textUz: text('text_uz').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * The aroma profile (TZ Etap 2 §2.8): the fragrances a customer said they liked, today through the
+ * «set to bottle» question. One row per customer and fragrance.
+ */
+export const aromaProfile = pgTable(
+  'aroma_profile',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    fragranceId: bigint('fragrance_id', { mode: 'number' })
+      .notNull()
+      .references(() => fragrances.id),
+    source: text('source').notNull(),
+    chosenAt: timestamp('chosen_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('aroma_profile_customer_fragrance_idx').on(t.customerId, t.fragranceId)],
+);
+
+export type MarketingMessageRow = typeof marketingMessages.$inferSelect;
+export type NotificationTextRow = typeof notificationTexts.$inferSelect;
+export type AromaProfileRow = typeof aromaProfile.$inferSelect;

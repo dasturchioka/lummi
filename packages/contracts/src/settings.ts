@@ -543,7 +543,10 @@ export const settingDefinitions = {
     default: 7,
     area: 'shop',
     unit: 'days',
-    label: { ru: 'Сертификат: первое напоминание, дней до конца', uz: 'Sertifikat: birinchi eslatma, tugashiga necha kun' },
+    label: {
+      ru: 'Сертификат: первое напоминание, дней до конца',
+      uz: 'Sertifikat: birinchi eslatma, tugashiga necha kun',
+    },
     hint: {
       ru: 'За сколько дней до конца бот напоминает о сертификате, если он не использован.',
       uz: 'Sertifikat ishlatilmagan boʻlsa, tugashidan necha kun oldin bot eslatadi.',
@@ -554,7 +557,10 @@ export const settingDefinitions = {
     default: 1,
     area: 'shop',
     unit: 'days',
-    label: { ru: 'Сертификат: последнее напоминание, дней до конца', uz: 'Sertifikat: oxirgi eslatma, tugashiga necha kun' },
+    label: {
+      ru: 'Сертификат: последнее напоминание, дней до конца',
+      uz: 'Sertifikat: oxirgi eslatma, tugashiga necha kun',
+    },
     hint: {
       ru: 'Последнее напоминание о сертификате. Меньше первого.',
       uz: 'Sertifikat haqidagi oxirgi eslatma. Birinchisidan kam boʻlishi kerak.',
@@ -565,7 +571,10 @@ export const settingDefinitions = {
     default: 7,
     area: 'shop',
     unit: 'days',
-    label: { ru: 'Баллы: предупреждение о сгорании, дней', uz: 'Ballar: kuyish ogohlantirishi, kun' },
+    label: {
+      ru: 'Баллы: предупреждение о сгорании, дней',
+      uz: 'Ballar: kuyish ogohlantirishi, kun',
+    },
     hint: {
       ru: 'За сколько дней до сгорания бот предупреждает о баллах (раз, на одну партию).',
       uz: 'Ballar kuyishidan necha kun oldin bot ogohlantiradi (har partiyaga bir marta).',
@@ -744,7 +753,10 @@ export const settingDefinitions = {
     default: 7,
     area: 'shop',
     unit: 'days',
-    label: { ru: 'Баллы пригласившему через, дней', uz: 'Taklif qilganga ball, necha kundan keyin' },
+    label: {
+      ru: 'Баллы пригласившему через, дней',
+      uz: 'Taklif qilganga ball, necha kundan keyin',
+    },
     hint: {
       ru: 'Дней после «Доставлен» заказа друга (время на возврат).',
       uz: 'Doʻst buyurtmasi «Доставлен» boʻlgandan keyingi kunlar (qaytarish uchun vaqt).',
@@ -2232,6 +2244,187 @@ export const settingDefinitions = {
     hideBounds: true,
   },
   // ---- Messaging
+  // ---- Smart notifications (TZ Etap 2 §2.8, ADR 0054)
+  'notifications.limitPerDay': {
+    schema: z.number().int().min(1).max(10),
+    default: 1,
+    area: 'messaging',
+    unit: 'count',
+    label: { ru: 'Маркетинговых сообщений в день', uz: 'Kuniga marketing xabarlari' },
+    hint: {
+      ru: 'Одному клиенту. Сообщения о заказе не считаются.',
+      uz: 'Bitta mijozga. Buyurtma xabarlari hisoblanmaydi.',
+    },
+  },
+  'notifications.limitPerWeek': {
+    schema: z.number().int().min(1).max(50),
+    default: 3,
+    area: 'messaging',
+    unit: 'count',
+    label: { ru: 'Маркетинговых сообщений в неделю', uz: 'Haftasiga marketing xabarlari' },
+    hint: {
+      ru: 'Одному клиенту, за последние 7 дней.',
+      uz: 'Bitta mijozga, oxirgi 7 kun uchun.',
+    },
+  },
+  'notifications.quietFromHour': {
+    schema: z.number().int().min(0).max(23),
+    default: 10,
+    area: 'messaging',
+    unit: 'hours',
+    label: { ru: 'Сообщения не раньше, час', uz: 'Xabarlar shu soatdan oldin emas' },
+    hint: {
+      ru: 'Час по Ташкенту. Сообщение, запланированное на ночь, уходит в этот час.',
+      uz: 'Toshkent vaqti bilan soat. Tunga rejalashtirilgan xabar shu soatda ketadi.',
+    },
+  },
+  'notifications.quietToHour': {
+    schema: z.number().int().min(1).max(24),
+    default: 21,
+    area: 'messaging',
+    unit: 'hours',
+    label: { ru: 'Сообщения не позже, час', uz: 'Xabarlar shu soatdan keyin emas' },
+    hint: {
+      ru: 'Час по Ташкенту: после него сообщения ждут следующего утра.',
+      uz: 'Toshkent vaqti bilan soat: undan keyin xabarlar ertasi tongni kutadi.',
+    },
+  },
+  'notifications.maxLateHours': {
+    schema: z.number().int().min(1).max(720),
+    default: 48,
+    area: 'messaging',
+    unit: 'hours',
+    label: { ru: 'Сообщение устаревает через, часов', uz: 'Xabar necha soatdan keyin eskiradi' },
+    hint: {
+      ru: 'Если из-за лимита или ночи сообщение ждало дольше, оно не отправляется.',
+      uz: 'Limit yoki tun sababli xabar bundan uzoq kutsa, yuborilmaydi.',
+    },
+  },
+  'notifications.firstOrder.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'messaging',
+    unit: 'none',
+    label: { ru: 'Сообщение «Первый заказ»', uz: '«Birinchi buyurtma» xabari' },
+    hint: {
+      ru: 'Выключено по умолчанию. После включения сообщение получают только те, у кого событие произошло после этого момента: старая база не получит всё сразу.',
+      uz: 'Odatda oʻchiq. Yoqilgandan keyin xabarni faqat shundan keyin hodisa yuz bergan mijozlar oladi: eski baza birdaniga olmaydi.',
+    },
+  },
+  'notifications.firstOrder.delayHours': {
+    schema: z.number().int().min(1).max(720),
+    default: 24,
+    area: 'messaging',
+    unit: 'hours',
+    label: {
+      ru: '«Первый заказ»: через сколько часов',
+      uz: '«Birinchi buyurtma»: necha soatdan keyin',
+    },
+    hint: {
+      ru: 'После регистрации, если нет заказа. Напоминает о приветственных баллах.',
+      uz: 'Roʻyxatdan oʻtgandan keyin, buyurtma boʻlmasa. Xush kelibsiz ballarini eslatadi.',
+    },
+  },
+  'notifications.cart.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'messaging',
+    unit: 'none',
+    label: { ru: 'Сообщение «Брошенная корзина»', uz: '«Tashlab ketilgan savat» xabari' },
+    hint: {
+      ru: 'Выключено по умолчанию. После включения сообщение получают только те, у кого событие произошло после этого момента: старая база не получит всё сразу.',
+      uz: 'Odatda oʻchiq. Yoqilgandan keyin xabarni faqat shundan keyin hodisa yuz bergan mijozlar oladi: eski baza birdaniga olmaydi.',
+    },
+  },
+  'notifications.cart.firstDelayHours': {
+    schema: z.number().int().min(1).max(720),
+    default: 3,
+    area: 'messaging',
+    unit: 'hours',
+    label: {
+      ru: '«Корзина»: первое сообщение через, часов',
+      uz: '«Savat»: birinchi xabar necha soatdan keyin',
+    },
+    hint: {
+      ru: 'С последнего изменения корзины.',
+      uz: 'Savat oxirgi marta oʻzgargandan boshlab.',
+    },
+  },
+  'notifications.cart.repeatDelayHours': {
+    schema: z.number().int().min(1).max(720),
+    default: 24,
+    area: 'messaging',
+    unit: 'hours',
+    label: { ru: '«Корзина»: повтор через, часов', uz: '«Savat»: takror necha soatdan keyin' },
+    hint: {
+      ru: 'После первого сообщения, если корзина не менялась.',
+      uz: 'Birinchi xabardan keyin, savat oʻzgarmagan boʻlsa.',
+    },
+  },
+  'notifications.setToBottle.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'messaging',
+    unit: 'none',
+    label: { ru: 'Сообщение «Набор → флакон»', uz: '«Toʻplam → flakon» xabari' },
+    hint: {
+      ru: 'Выключено по умолчанию. После включения сообщение получают только те, у кого событие произошло после этого момента: старая база не получит всё сразу.',
+      uz: 'Odatda oʻchiq. Yoqilgandan keyin xabarni faqat shundan keyin hodisa yuz bergan mijozlar oladi: eski baza birdaniga olmaydi.',
+    },
+  },
+  'notifications.setToBottle.delayDays': {
+    schema: z.number().int().min(1).max(60),
+    default: 7,
+    area: 'messaging',
+    unit: 'days',
+    label: {
+      ru: '«Набор → флакон»: через сколько дней',
+      uz: '«Toʻplam → flakon»: necha kundan keyin',
+    },
+    hint: {
+      ru: 'После доставки набора. Спрашивает, какой аромат понравился.',
+      uz: 'Toʻplam yetkazilgandan keyin. Qaysi ifor yoqqanini soʻraydi.',
+    },
+  },
+  'notifications.repeat.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'messaging',
+    unit: 'none',
+    label: { ru: 'Сообщение «Пора пополнить?»', uz: '«Toʻldirish vaqti emasmi?» xabari' },
+    hint: {
+      ru: 'Выключено по умолчанию. После включения сообщение получают только те, у кого событие произошло после этого момента: старая база не получит всё сразу.',
+      uz: 'Odatda oʻchiq. Yoqilgandan keyin xabarni faqat shundan keyin hodisa yuz bergan mijozlar oladi: eski baza birdaniga olmaydi.',
+    },
+  },
+  'notifications.repeat.days10': {
+    schema: z.number().int().min(1).max(365),
+    default: 20,
+    area: 'messaging',
+    unit: 'days',
+    label: {
+      ru: '«Пора пополнить?»: после 10 мл, дней',
+      uz: '«Toʻldirish vaqti»: 10 ml dan keyin, kun',
+    },
+    hint: {
+      ru: 'После доставки заказа с флаконом 10 мл, если нового заказа нет.',
+      uz: '10 ml flakonli buyurtma yetkazilgandan keyin, yangi buyurtma boʻlmasa.',
+    },
+  },
+  'notifications.repeat.days30': {
+    schema: z.number().int().min(1).max(365),
+    default: 60,
+    area: 'messaging',
+    unit: 'days',
+    label: {
+      ru: '«Пора пополнить?»: после 30/50 мл, дней',
+      uz: '«Toʻldirish vaqti»: 30/50 ml dan keyin, kun',
+    },
+    hint: {
+      ru: 'После доставки заказа с флаконом 30 или 50 мл, если нового заказа нет.',
+      uz: '30 yoki 50 ml flakonli buyurtma yetkazilgandan keyin, yangi buyurtma boʻlmasa.',
+    },
+  },
   /** Broadcast sends per second. Telegram allows about 30 per second to different chats, so 25 is the ceiling (ADR 0021). Read when the worker starts. */
   'broadcast.sendRatePerSecond': {
     schema: z.number().int().min(1).max(25),

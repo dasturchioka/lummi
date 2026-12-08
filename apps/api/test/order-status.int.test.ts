@@ -1036,7 +1036,11 @@ describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
     await tick();
     const [c] = await t.db.select().from(customers).where(eq(customers.id, o.customerId));
     expect(c).toMatchObject({ clubTier: 'club', clubTierDowngradeNoticeAt: null });
-    // told once, in their language, with the owner's tier name
+    // a night message waits for the quiet hours' end (TZ Etap 2 §2.8): nothing at 03:00 ...
+    expect((await messages()).filter((m) => /LUMMI Club/.test(m.text))).toEqual([]);
+    // ... and it goes at 10:00 Tashkent (05:00 UTC), once, in their language, with the owner's tier name
+    t.edges.clock.set(new Date('2026-11-10T05:01:00Z'));
+    await tick();
     const told = (await messages()).filter((m) => /LUMMI Club/.test(m.text));
     expect(told.map((m) => m.text)).toEqual([
       expect.stringContaining('Ваш уровень в LUMMI Club — «'),

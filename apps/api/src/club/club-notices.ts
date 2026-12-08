@@ -7,6 +7,7 @@ import { CustomersService } from '../auth/customers.service';
 import type { Env } from '../env';
 import type { OutboxMessage } from '../outbox/outbox.service';
 import { readSettings } from '../settings/settings.service';
+import { openShopButton, planMarketing, twoLanguages } from '../notifications/marketing';
 import { ENV } from '../tokens';
 import { WorkerRuntime, type SweepContext } from '../worker/runtime';
 
@@ -44,7 +45,13 @@ export class ClubNotices {
       if (!s['club.enabled']) return;
       const hour = s['upgradeRights.reminderHour'];
       const percent = String(s['club.pointsMaxPayPercent']);
-      const out: { customerId: number; text: (language: 'ru' | 'uz') => string }[] = [];
+      // `queue` set: goes through the marketing queue (one limit, quiet hours, opt-out; TZ §2.8);
+      // without it the message is sent straight away («баллы пришли» is not a scenario of the TZ)
+      const out: {
+        customerId: number;
+        text: (language: 'ru' | 'uz') => string;
+        queue?: { scenario: 'certificate_expiring' | 'points_expiring'; dedupeKey: string };
+      }[] = [];
 
       // the certificate: the reminder `days` before its last day, at the reminder hour
       const moment = (days: number) =>
@@ -81,15 +88,20 @@ export class ClubNotices {
           ),
         )
         .returning();
-      for (const c of [...last, ...first])
-        out.push({
-          customerId: c.customerId,
-          text: (l) =>
-            fill(botMessages[l].bot.certificateReminder, {
-              amount: formatMoney(c.amount, l),
-              until: formatCalendarDate(formatLocalDate(lastDayOf(c.expiresAt)), l),
-            }),
-        });
+      for (const [which, list] of [
+        ['last', last],
+        ['first', first],
+      ] as const)
+        for (const c of list)
+          out.push({
+            customerId: c.customerId,
+            queue: { scenario: 'certificate_expiring', dedupeKey: `c${c.id}:${which}` },
+            text: (l) =>
+              fill(botMessages[l].bot.certificateReminder, {
+                amount: formatMoney(c.amount, l),
+                until: formatCalendarDate(formatLocalDate(lastDayOf(c.expiresAt)), l),
+              }),
+          });
 
       if (utcToTashkent(now).hour === hour) {
         // purchase points that have just become usable (a returned order's lot, emptied, is marked
@@ -147,6 +159,10 @@ export class ClubNotices {
         for (const [customerId, e] of endingBy)
           out.push({
             customerId,
+            queue: {
+              scenario: 'points_expiring',
+              dedupeKey: `e${customerId}:${formatLocalDate(tashkentDay(now))}`,
+            },
             text: (l) =>
               fill(botMessages[l].bot.pointsExpiring, {
                 amount: formatDecimal(e.amount, 0, l),
@@ -167,9 +183,22 @@ export class ClubNotices {
       const byId = new Map(rows.map((r) => [r.id, r]));
       const url = this.env.MINIAPP_URL;
       const messages: OutboxMessage[] = [];
+      const queued: Parameters<typeof planMarketing>[1] = [];
       for (const o of out) {
         const c = byId.get(o.customerId);
-        if (!c || !(await this.customers.canMessage(c.telegramId, tx))) continue;
+        if (!c) continue;
+        if (o.queue) {
+          // the queue itself drops what cannot be sent (opted out, bot blocked)
+          queued.push({
+            customerId: o.customerId,
+            scenario: o.queue.scenario,
+            dedupeKey: o.queue.dedupeKey,
+            plannedAt: now,
+            ...twoLanguages((l) => ({ text: o.text(l), buttons: openShopButton(l, url) })),
+          });
+          continue;
+        }
+        if (!(await this.customers.canMessage(c.telegramId, tx))) continue;
         const t = botMessages[c.language].bot;
         messages.push({
           chatId: c.telegramId,
@@ -179,6 +208,7 @@ export class ClubNotices {
             : {},
         });
       }
+      await planMarketing(tx, queued);
       await outbox.enqueue(tx, messages);
     });
   }

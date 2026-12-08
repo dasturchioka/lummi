@@ -77,6 +77,11 @@ import { UzumSalesService } from './uzum/uzum-sales.service';
 import { SetsAdminService } from './admin/sets-admin.service';
 import { ReviewsAdminController, ReviewsController } from './reviews/reviews.controller';
 import { ReviewsBot } from './reviews/reviews-bot';
+import {
+  MarketingController,
+  NotificationsAdminController,
+} from './notifications/notifications.controller';
+import { NotificationsService } from './notifications/notifications.service';
 import { ReviewRequestsService } from './reviews/review-requests.service';
 import { ReviewsService } from './reviews/reviews.service';
 import { FavouritesController } from './favourites/favourites.controller';
@@ -207,6 +212,8 @@ export class AppModule {
         ClubController,
         ClubAdminController,
         ReferralsController,
+        MarketingController,
+        NotificationsAdminController,
         ReferralsAdminController,
         ReportsController,
         ProfitabilityController,
@@ -257,6 +264,7 @@ export class AppModule {
         AutoDeliver,
         PointsAccrual,
         ClubNotices,
+        NotificationsService,
         CertificateCodesBot,
         ClubService,
         ClubAdminService,

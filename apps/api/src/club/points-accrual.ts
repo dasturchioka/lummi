@@ -1,5 +1,7 @@
 import { utcToTashkent } from '@lummi/contracts';
 import { Inject, Injectable } from '@nestjs/common';
+import type { Env } from '../env';
+import { ENV } from '../tokens';
 import { WorkerRuntime, type SweepContext } from '../worker/runtime';
 import { readSettings } from '../settings/settings.service';
 import { openPurchaseLots } from './earning';
@@ -14,7 +16,10 @@ import { expireLots, recalculateTiers } from './tiers';
  */
 @Injectable()
 export class PointsAccrual {
-  constructor(@Inject(WorkerRuntime) runtime: WorkerRuntime) {
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    @Inject(WorkerRuntime) runtime: WorkerRuntime,
+  ) {
     runtime.register({ name: 'points-accrual', run: (ctx) => this.run(ctx) });
   }
 
@@ -28,7 +33,13 @@ export class PointsAccrual {
       const { 'club.tierHour': tierHour } = await readSettings(tx, ['club.tierHour']);
       // the first minutes of the hour only: a missed tick waits for tomorrow, the tiers are not urgent
       if (local.hour === tierHour && local.minute < 5)
-        await announceTierMoves(tx, outbox, await recalculateTiers(tx, now), now);
+        await announceTierMoves(
+          tx,
+          outbox,
+          await recalculateTiers(tx, now),
+          now,
+          this.env.MINIAPP_URL,
+        );
     });
   }
 }

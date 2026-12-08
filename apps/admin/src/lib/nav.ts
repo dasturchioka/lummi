@@ -2,6 +2,7 @@ import type { StaffDto } from '@lummi/contracts';
 import {
   BanknoteArrowDown,
   Bot,
+  BellRing,
   Calculator,
   Cake,
   ChartColumn,
@@ -86,6 +87,7 @@ export const NAV: NavGroup[] = [
       { key: 'birthdayCoupons', icon: Cake, href: '/birthday-coupons', roles: OWNER },
       { key: 'clubCodes', icon: Gift, href: '/club-codes', roles: OWNER },
       { key: 'referrals', icon: UserPlus, href: '/referrals', roles: ALL },
+      { key: 'notifications', icon: BellRing, href: '/notifications', roles: OWNER },
     ],
   },
   {

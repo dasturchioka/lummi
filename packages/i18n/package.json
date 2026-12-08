@@ -11,6 +11,7 @@
     "./discounts": "./src/discounts.ts",
     "./club": "./src/club.ts",
     "./favourites": "./src/favourites.ts",
+    "./marketing": "./src/marketing.ts",
     "./reviews": "./src/reviews.ts",
     "./bot": "./src/bot.ts",
     "./admin": "./src/admin.ts",

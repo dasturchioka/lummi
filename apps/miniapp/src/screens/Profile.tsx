@@ -4,6 +4,7 @@ import { favouritesMessages } from '@lummi/i18n/favourites';
 import { useRouter } from '@tanstack/react-router';
 import { useInfoPages } from '../content/queries';
 import { ClubSection } from '../club/ClubSection';
+import { MarketingRow } from '../marketing/MarketingRow';
 import { ReferralSection } from '../referral/ReferralSection';
 import { DiscountsSection } from '../discounts/DiscountsSection';
 import { SavedPointsSection } from '../orders/saved-points';
@@ -143,6 +144,7 @@ export function Profile() {
             trailing={<ChevronIcon size={18} />}
             onClick={() => void router.navigate({ to: '/favourites' })}
           />
+          {customer ? <MarketingRow /> : null}
         </CardList>
       </div>
       {customer ? <ClubSection /> : null}

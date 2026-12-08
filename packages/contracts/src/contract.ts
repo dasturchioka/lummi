@@ -2,6 +2,13 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { myClubSchema } from './club';
 import {
+  myMarketingSchema,
+  notificationErrorSchema,
+  notificationsOverviewSchema,
+  notificationTextBodySchema,
+  setMarketingBodySchema,
+} from './notifications';
+import {
   adminAdjustPointsBodySchema,
   adminClubErrorSchema,
   adminCustomerClubSchema,
@@ -402,6 +409,21 @@ export const contract = c.router({
       path: '/me/club',
       responses: { 200: myClubSchema, 401: birthDateErrorSchema },
       summary: 'Profile «LUMMI Club»: tier, points, certificate and the last moves',
+    },
+    marketing: {
+      method: 'GET',
+      path: '/me/marketing',
+      responses: { 200: myMarketingSchema, 401: notificationErrorSchema },
+      summary:
+        'Profile: whether the customer asked for no marketing messages («Не присылать предложения»)',
+    },
+    setMarketing: {
+      method: 'PUT',
+      path: '/me/marketing',
+      body: setMarketingBodySchema,
+      responses: { 200: myMarketingSchema, 401: notificationErrorSchema },
+      summary:
+        'Profile: switch marketing messages off or back on; order messages are never affected',
     },
     referral: {
       method: 'GET',
@@ -1898,6 +1920,49 @@ const adminReferrals = c.router({
   },
 });
 
+/** The owner's «Уведомления» (ADR 0054): what each scenario sent and its wording. Owner only. */
+const adminNotifications = c.router({
+  notifications: {
+    overview: {
+      method: 'GET',
+      path: '/admin/notifications',
+      responses: {
+        200: notificationsOverviewSchema,
+        401: notificationErrorSchema,
+        403: notificationErrorSchema,
+      },
+      summary:
+        'Owner only: every scenario with its switch, wording and counts (sent, waiting, dropped), the shared limits and how many customers opted out',
+    },
+    setText: {
+      method: 'PUT',
+      path: '/admin/notifications/:scenario/text',
+      pathParams: z.object({ scenario: z.string().min(1).max(40) }),
+      body: notificationTextBodySchema,
+      responses: {
+        200: notificationsOverviewSchema,
+        401: notificationErrorSchema,
+        403: notificationErrorSchema,
+        404: notificationErrorSchema,
+      },
+      summary: "Owner only: replace a scenario's wording in both languages; audited",
+    },
+    resetText: {
+      method: 'DELETE',
+      path: '/admin/notifications/:scenario/text',
+      pathParams: z.object({ scenario: z.string().min(1).max(40) }),
+      body: c.noBody(),
+      responses: {
+        200: notificationsOverviewSchema,
+        401: notificationErrorSchema,
+        403: notificationErrorSchema,
+        404: notificationErrorSchema,
+      },
+      summary: 'Owner only: back to the default wording of a scenario; audited',
+    },
+  },
+});
+
 /** The owner's «Loyalty»: a customer's points and the Uzum card codes (ADR 0050). Owner only. */
 const adminClub = c.router({
   club: {
@@ -2508,6 +2573,7 @@ export const adminContract = c.router({
   ...adminBirthdayCoupons,
   ...adminClub,
   ...adminReferrals,
+  ...adminNotifications,
   ...adminReports,
   ...adminPurchasePlan,
   ...adminHome,

@@ -4,6 +4,7 @@ import { botMessages } from './bot';
 import { clubMessages } from './club';
 import { discountsMessages } from './discounts';
 import { favouritesMessages } from './favourites';
+import { marketingMessages } from './marketing';
 import { miniappMessages } from './miniapp';
 import { ordersMessages } from './orders';
 import { setsMessages } from './sets';
@@ -24,6 +25,7 @@ export const dictionaries = {
     ...discountsMessages.ru,
     ...clubMessages.ru,
     ...favouritesMessages.ru,
+    ...marketingMessages.ru,
     ...reviewsMessages.ru,
     ...adminMessages.ru,
   },
@@ -36,6 +38,7 @@ export const dictionaries = {
     ...discountsMessages.uz,
     ...clubMessages.uz,
     ...favouritesMessages.uz,
+    ...marketingMessages.uz,
     ...reviewsMessages.uz,
     ...adminMessages.uz,
   },
