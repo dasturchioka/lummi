@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { certificateCodes, certificates, eq, settings } from '@lummi/db';
+import { certificateCodes, certificates, customers, eq, settings } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
-import { redeemCertificateCode } from '../src/club/certificate-codes';
+import { CertificateCodesBot, redeemCertificateCode } from '../src/club/certificate-codes';
 import { shopper, slugs as slugsOf } from './harness/orders';
 import type { TestUser } from './harness/sign-init-data';
 import { createTestApp, type TestApp } from './harness/test-app';
@@ -106,5 +106,30 @@ describe('redeeming a certificate code', () => {
     const { id } = await customer();
     await t.db.update(settings).set({ value: false }).where(eq(settings.key, 'club.enabled'));
     expect((await redeem(id, 'LUMMI50')).result).toBe('club_off');
+  });
+});
+
+describe('guessing codes', () => {
+  it('stops being answered after the hourly limit of wrong guesses, and starts again an hour later', async () => {
+    await code();
+    const { id } = await customer();
+    await t.db.update(customers).set({ telegramId: 777 }).where(eq(customers.id, id));
+    const bot = new CertificateCodesBot({ enqueue: async () => 1 } as never, t.edges);
+    const text = (s: string) => bot.onText(t.db, 777, s);
+    for (let i = 0; i < 10; i++) expect(await text(`WRONG${i}`)).toBe(false);
+    // the real code is now not honoured either: the guesses are what is being limited
+    expect(await text('LUMMI50')).toBe(false);
+    t.edges.clock.advance(61 * 60_000);
+    expect(await text('LUMMI50')).toBe(true);
+  });
+
+  it('does not count ordinary chat as a guess', async () => {
+    await code();
+    const { id } = await customer();
+    await t.db.update(customers).set({ telegramId: 778 }).where(eq(customers.id, id));
+    const bot = new CertificateCodesBot({ enqueue: async () => 1 } as never, t.edges);
+    for (let i = 0; i < 15; i++)
+      expect(await bot.onText(t.db, 778, `hello there ${i}!`)).toBe(false);
+    expect(await bot.onText(t.db, 778, 'LUMMI50')).toBe(true);
   });
 });

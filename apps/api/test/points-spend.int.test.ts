@@ -184,6 +184,30 @@ describe('an order paid with points', () => {
     expect((await lotRow(later.id)).remaining).toBe(100_000);
   });
 
+  it('do not come back into a lot its earning order has had taken back by a return', async () => {
+    const { c, customerId } = await ali50();
+    const l = await lot(customerId, { amount: 100_000, expiresInDays: 90 });
+    const created = await place(c);
+    const left = (await lotRow(l.id)).remaining;
+    expect(left).toBeLessThan(100_000);
+    // the order that earned this lot is returned meanwhile: what is left of it is taken back
+    await t.db.update(pointsLots).set({ remaining: 0 }).where(eq(pointsLots.id, l.id));
+    await t.db.insert(pointsEntries).values({
+      customerId,
+      kind: 'clawback',
+      delta: -left,
+      lotId: l.id,
+      reason: 'order_returned',
+      actorType: 'system',
+    });
+    const cancelled = await c.orders.cancel({
+      params: { number: created.number },
+      body: { expectedStatus: 'awaiting_payment' },
+    });
+    expect(cancelled.status).toBe(200);
+    expect((await lotRow(l.id)).remaining).toBe(0);
+  });
+
   it('cannot spend the same points twice: the second cart sees only what is left', async () => {
     const { c, customerId } = await ali50();
     await lot(customerId, { amount: 70_000, expiresInDays: 90 });

@@ -538,6 +538,17 @@ export const settingDefinitions = {
       uz: 'Kuniga bir marta, shu soatning dastlabki daqiqalarida.',
     },
   },
+  'club.codeAttemptsPerHour': {
+    schema: z.number().int().min(1).max(100),
+    default: 10,
+    area: 'shop',
+    unit: 'count',
+    label: { ru: 'Попыток ввода кода в час', uz: 'Soatiga kod kiritish urinishlari' },
+    hint: {
+      ru: 'Сколько неверных кодов сертификата клиент может отправить боту за час.',
+      uz: 'Mijoz soatiga botga nechta notoʻgʻri sertifikat kodi yuborishi mumkin.',
+    },
+  },
   'club.pointsTtlDays': {
     schema: z.number().int().min(7).max(730),
     default: 120,

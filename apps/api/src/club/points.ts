@@ -1,11 +1,13 @@
 import {
   and,
   asc,
+  customers,
   eq,
   gt,
   inArray,
   lte,
   ne,
+  orders,
   pointsEntries,
   pointsLots,
   sql,
@@ -16,6 +18,15 @@ import {
 export interface PointsBalances {
   regular: number;
   welcome: number;
+}
+
+/** The customer's row, locked: the one door every move of their points goes through (`createOrder` too). */
+async function lockCustomer(tx: DbOrTx, customerId: number): Promise<void> {
+  await tx
+    .select({ id: customers.id })
+    .from(customers)
+    .where(eq(customers.id, customerId))
+    .for('update');
 }
 
 /** The lots that may be spent at `now`: arrived (`available_at`), not expired, something left. */
@@ -116,6 +127,11 @@ export async function releasePoints(tx: DbOrTx, orderId: number, now: Date): Pro
       and(eq(pointsEntries.orderId, orderId), inArray(pointsEntries.kind, ['spend', 'release'])),
     )
     .groupBy(pointsEntries.lotId, pointsEntries.customerId);
+  // the customer's row first, then the lots by id: every writer of this customer's points takes
+  // them in the same order, so two of them cannot wait on each other
+  const customerId = moves[0]?.customerId;
+  if (customerId !== undefined) await lockCustomer(tx, customerId);
+  moves.sort((a, b) => (a.lotId ?? 0) - (b.lotId ?? 0));
   for (const move of moves) {
     if (move.lotId === null || move.net <= 0) continue;
     const [lot] = await tx
@@ -124,6 +140,14 @@ export async function releasePoints(tx: DbOrTx, orderId: number, now: Date): Pro
       .where(eq(pointsLots.id, move.lotId))
       .for('update');
     if (!lot || lot.expiresAt <= now) continue;
+    // a lot taken back with its order's return stays closed: the points would come back to an
+    // order the customer no longer has
+    const [taken] = await tx
+      .select({ one: sql<number>`1` })
+      .from(pointsEntries)
+      .where(and(eq(pointsEntries.lotId, lot.id), eq(pointsEntries.kind, 'clawback')))
+      .limit(1);
+    if (taken) continue;
     const give = Math.min(move.net, lot.amount - lot.remaining);
     if (give <= 0) continue;
     await tx
@@ -148,6 +172,11 @@ export async function releasePoints(tx: DbOrTx, orderId: number, now: Date): Pro
  * spent: the balance never goes negative. Safe to repeat: a lot with nothing left is not touched.
  */
 export async function clawbackPoints(tx: DbOrTx, orderId: number): Promise<void> {
+  const [owner] = await tx
+    .select({ customerId: orders.customerId })
+    .from(orders)
+    .where(eq(orders.id, orderId));
+  if (owner) await lockCustomer(tx, owner.customerId);
   const lots = await tx
     .select()
     .from(pointsLots)
@@ -158,6 +187,7 @@ export async function clawbackPoints(tx: DbOrTx, orderId: number): Promise<void>
         gt(pointsLots.remaining, 0),
       ),
     )
+    .orderBy(asc(pointsLots.id))
     .for('update');
   for (const lot of lots) {
     await tx.update(pointsLots).set({ remaining: 0 }).where(eq(pointsLots.id, lot.id));

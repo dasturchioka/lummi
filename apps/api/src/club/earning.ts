@@ -83,6 +83,14 @@ export async function openPurchaseLots(tx: DbOrTx): Promise<number> {
 
   let opened = 0;
   for (const o of due) {
+    // a return may commit between the read above and the insert below: take the order's row, and
+    // let a returned order earn nothing (its clawback would find no lot to take back)
+    const [live] = await tx
+      .select({ status: orders.status })
+      .from(orders)
+      .where(eq(orders.id, o.id))
+      .for('update');
+    if (live?.status !== 'delivered') continue;
     const amount = pointsEarned(o.goods, o.percent!);
     if (amount <= 0) continue;
     const availableAt = new Date(o.deliveredAt.getTime() + s['club.pointsDelayDays'] * 86_400_000);
