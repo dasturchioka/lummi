@@ -34,6 +34,7 @@ export const clubMessages = defineMessages(
         order_released: 'Возврат за отменённый заказ',
         expired: 'Срок действия закончился',
         manual: 'Начислено вручную',
+        referral: 'Подарок за приглашение друга',
       },
       kind: {
         earn: 'Начисление',
@@ -43,6 +44,19 @@ export const clubMessages = defineMessages(
         clawback: 'Удержание',
         adjust: 'Корректировка',
       },
+    },
+    referral: {
+      title: 'Подарите другу',
+      lead: 'Друг получит {amount} на первый заказ от {min}. Вам — {points} на баллы после доставки его заказа.',
+      button: 'Подарить другу {amount}',
+      copied: 'Ссылка скопирована',
+      opened: 'Открыли',
+      ordered: 'Заказали',
+      rewarded: 'Баллы получены',
+      note: 'Баллы на {points} придут через {days} дн. после доставки заказа друга.',
+      friendGift: 'Подарок от друга: {amount} на первый заказ от {min}, до {date} включительно.',
+      shareText: 'Узнай свой аромат LUMMI. {amount} в подарок на первый заказ',
+      card: { title: 'Подарок от друга', amount: '{amount}', sub: 'на первый заказ в LUMMI.' },
     },
   },
   {
@@ -73,6 +87,7 @@ export const clubMessages = defineMessages(
         order_released: 'Bekor qilingan buyurtma uchun qaytarish',
         expired: 'Amal qilish muddati tugadi',
         manual: 'Qoʻlda qoʻshildi',
+        referral: 'Doʻstni taklif qilgani uchun sovgʻa',
       },
       kind: {
         earn: 'Qoʻshildi',
@@ -82,6 +97,20 @@ export const clubMessages = defineMessages(
         clawback: 'Ushlab qolindi',
         adjust: 'Tuzatish',
       },
+    },
+    referral: {
+      title: 'Doʻstingizga sovgʻa',
+      lead: 'Doʻstingiz {min} dan birinchi buyurtmaga {amount} oladi. Siz — uning buyurtmasi yetkazilgach {points} qiymatida ball.',
+      button: 'Doʻstingizga {amount} sovgʻa qiling',
+      copied: 'Havola nusxalandi',
+      opened: 'Ochdi',
+      ordered: 'Buyurtma berdi',
+      rewarded: 'Ball olindi',
+      note: 'Doʻstingiz buyurtmasi yetkazilganidan {days} kun keyin {points} qiymatida ball keladi.',
+      friendGift:
+        'Doʻstdan sovgʻa: {min} dan birinchi buyurtmaga {amount}, {date} kuni oxirigacha.',
+      shareText: 'LUMMI atiringni top. Birinchi buyurtmaga {amount} sovgʻa',
+      card: { title: 'Doʻstdan sovgʻa', amount: '{amount}', sub: 'LUMMI’da birinchi buyurtmaga.' },
     },
   },
 );

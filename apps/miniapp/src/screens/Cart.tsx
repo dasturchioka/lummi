@@ -42,6 +42,7 @@ import { Thumb } from '../ui/Thumb';
 import { EmptyState, ErrorState } from '../ui/States';
 import { choiceKey, choiceOf, DiscountChoice, lapsedOf } from './cart/DiscountChoice';
 import { PromoField, type PromoNotice } from './cart/PromoField';
+import { FriendGiftLine } from '../referral/FriendGiftLine';
 
 /** What is in flight, so only the control that was tapped shows it. */
 export interface CartPending {
@@ -630,6 +631,7 @@ export function CartView({
   onRemovePromo = () => undefined,
   onChoose = () => undefined,
   lapsed = data.quote.staleChoice ? { what: data.lapsedDiscount } : null,
+  note = null,
 }: {
   cart: CartDto;
   busy?: boolean;
@@ -647,6 +649,8 @@ export function CartView({
    * refused (#39).
    */
   lapsed?: Lapsed | null;
+  /** A quiet line under the discount switch (the friend's gift, ADR 0053). */
+  note?: ReactNode;
 }) {
   const rows = useRows(data);
   const s = useSetsText();
@@ -702,6 +706,7 @@ export function CartView({
         pending={pending.choice}
         onChoose={onChoose}
       />
+      {note}
     </Screen>
   );
 }
@@ -789,6 +794,7 @@ export function Cart() {
       }}
       onRemovePromo={() => removePromo.mutate()}
       lapsed={lapsed}
+      note={<FriendGiftLine className="mt-2 px-1" />}
       onChoose={(choice) => {
         clearLapsed();
         const tapped = data.discountOptions.find(

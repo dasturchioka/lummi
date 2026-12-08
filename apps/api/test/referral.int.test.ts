@@ -1,14 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { OrderStatus } from '@lummi/contracts';
-import {
-  eq,
-  orders,
-  pointsLots,
-  referralAttempts,
-  referrals,
-  settings,
-} from '@lummi/db';
+import { eq, orders, pointsLots, referralAttempts, referrals, settings } from '@lummi/db';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
@@ -90,7 +83,10 @@ async function place(c: Client, o: { phone?: string; confirm?: 'quote' | number 
   const { quote, point } = await quoteOf(c);
   return c.orders.create({
     body: {
-      ...orderBody(point.id, o.confirm === undefined || o.confirm === 'quote' ? quote.total : o.confirm),
+      ...orderBody(
+        point.id,
+        o.confirm === undefined || o.confirm === 'quote' ? quote.total : o.confirm,
+      ),
       confirmedDiscount: quote.discount,
       ...(o.phone ? { recipientPhone: o.phone } : {}),
     },
@@ -128,7 +124,9 @@ async function pair() {
   return { inviter, friend, code, inviterId: await idOf(inviter), friendId: await idOf(friend) };
 }
 const lots = async (customerId: number) =>
-  (await t.db.select().from(pointsLots)).filter((l) => l.customerId === customerId && l.kind === 'referral');
+  (await t.db.select().from(pointsLots)).filter(
+    (l) => l.customerId === customerId && l.kind === 'referral',
+  );
 
 describe('the link', () => {
   it('gives each customer one stable code and a t.me link with r_<code>', async () => {
@@ -146,11 +144,16 @@ describe('the link', () => {
     const res = await friend.referrals.open({ body: { code } });
     expect(res.status === 200 && res.body.linked).toBe(true);
     const [row] = await t.db.select().from(referrals);
-    expect(row).toMatchObject({ inviterId, inviteeId: friendId, giftAmount: 25_000, giftMinOrder: 99_000 });
+    expect(row).toMatchObject({
+      inviterId,
+      inviteeId: friendId,
+      giftAmount: 25_000,
+      giftMinOrder: 99_000,
+    });
     expect(row!.giftExpiresAt.getTime()).toBe(t.edges.clock.now().getTime() + 30 * DAY);
   });
 
-  it('refuses one\'s own code and logs it', async () => {
+  it("refuses one's own code and logs it", async () => {
     const { inviter, code, inviterId } = await pair();
     const res = await inviter.referrals.open({ body: { code } });
     expect(res.status === 200 && res.body.linked).toBe(false);
@@ -180,7 +183,11 @@ describe('the link', () => {
 
   it('keeps the first inviter when a second code is opened', async () => {
     const { friend, code } = await pair();
-    const other = await shopper(t, { id: 303, first_name: 'Ravshan', language_code: 'ru' }, '998903330003');
+    const other = await shopper(
+      t,
+      { id: 303, first_name: 'Ravshan', language_code: 'ru' },
+      '998903330003',
+    );
     const { code: code2 } = await codeOf(other);
     await friend.referrals.open({ body: { code } });
     await friend.referrals.open({ body: { code: code2 } });
@@ -215,7 +222,10 @@ describe("the friend's gift on the first order", () => {
     await addSet(friend);
     const res = await place(friend);
     if (res.status !== 201) throw new Error(`order ${res.status}`);
-    const cancel = await friend.orders.cancel({ params: { number: res.body.number }, body: { expectedStatus: 'awaiting_payment' } });
+    const cancel = await friend.orders.cancel({
+      params: { number: res.body.number },
+      body: { expectedStatus: 'awaiting_payment' },
+    });
     expect(cancel.status).toBe(200);
     const [row] = await t.db.select().from(referrals);
     expect(row!.giftUsedByOrderId).toBeNull();
@@ -233,21 +243,22 @@ describe("the friend's gift on the first order", () => {
     expect(quote.discount).toBeNull();
   });
 
-  it.each([
-    ['the inviter\'s own phone', INVITER_PHONE, 'same_phone'],
-  ])('closes the gift for %s as the recipient', async (_n, phone, reason) => {
-    const { friend, code } = await pair();
-    await friend.referrals.open({ body: { code } });
-    await addSet(friend);
-    const res = await place(friend, { phone: `+${phone}` });
-    // the price changed (no gift): the shopper confirms the new one
-    expect(res.status).toBe(409);
-    const [row] = await t.db.select().from(referrals);
-    expect(row!.giftClosedAt).not.toBeNull();
-    expect((await t.db.select().from(referralAttempts))[0]).toMatchObject({ reason });
-    const { quote } = await quoteOf(friend);
-    expect(quote.discount).toBeNull();
-  });
+  it.each([["the inviter's own phone", INVITER_PHONE, 'same_phone']])(
+    'closes the gift for %s as the recipient',
+    async (_n, phone, reason) => {
+      const { friend, code } = await pair();
+      await friend.referrals.open({ body: { code } });
+      await addSet(friend);
+      const res = await place(friend, { phone: `+${phone}` });
+      // the price changed (no gift): the shopper confirms the new one
+      expect(res.status).toBe(409);
+      const [row] = await t.db.select().from(referrals);
+      expect(row!.giftClosedAt).not.toBeNull();
+      expect((await t.db.select().from(referralAttempts))[0]).toMatchObject({ reason });
+      const { quote } = await quoteOf(friend);
+      expect(quote.discount).toBeNull();
+    },
+  );
 
   it('closes the gift when the recipient is one the inviter has already used', async () => {
     const { inviter, friend, code } = await pair();
@@ -332,7 +343,9 @@ describe("the inviter's points", () => {
     );
     expect(refused).toHaveLength(1);
     await tick();
-    expect((await t.db.select().from(referralAttempts)).filter((a) => a.reason === 'monthly_limit')).toHaveLength(1);
+    expect(
+      (await t.db.select().from(referralAttempts)).filter((a) => a.reason === 'monthly_limit'),
+    ).toHaveLength(1);
   });
 });
 
@@ -347,3 +360,30 @@ describe('the admin list', () => {
   });
 });
 
+describe('GET /me/referral for the Profile', () => {
+  it('tells a friend their gift until it is used, with its minimum order and last day', async () => {
+    const { friend, code } = await pair();
+    expect((await codeOf(friend)).friendGift).toBeNull();
+    await friend.referrals.open({ body: { code } });
+    const mine = await codeOf(friend);
+    expect(mine).toMatchObject({
+      enabled: true,
+      giftAmount: 25_000,
+      rewardDelayDays: 7,
+      friendGift: { amount: 25_000, minOrder: 99_000, lastDay: '2027-01-07' },
+    });
+  });
+
+  it('hides the gift once the program is off', async () => {
+    const { friend, code } = await pair();
+    await friend.referrals.open({ body: { code } });
+    await setting('referral.enabled', false);
+    expect((await codeOf(friend)).friendGift).toBeNull();
+  });
+
+  it('counts the friends who opened the link for the inviter', async () => {
+    const { inviter, friend, code } = await pair();
+    await friend.referrals.open({ body: { code } });
+    expect(await codeOf(inviter)).toMatchObject({ invited: 1, pending: 0, rewarded: 0 });
+  });
+});

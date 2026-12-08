@@ -1,4 +1,9 @@
-import type { AdminReferralsDto, MyReferralDto } from '@lummi/contracts';
+import {
+  formatLocalDate,
+  tashkentDay,
+  type AdminReferralsDto,
+  type MyReferralDto,
+} from '@lummi/contracts';
 import { referralStartParam } from '@lummi/contracts/constants';
 import {
   alias,
@@ -18,7 +23,7 @@ import type { Edges } from '../edges';
 import { DEV_BOT_LINK, type Env } from '../env';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES, ENV } from '../tokens';
-import { openReferral, referralSummary } from './referrals';
+import { friendGiftEntitlements, openReferral, referralSummary } from './referrals';
 
 const nameOf = (first: string | null, last: string | null) =>
   [first, last].filter(Boolean).join(' ');
@@ -45,8 +50,12 @@ export class ReferralsService {
         'referral.giftAmount',
         'referral.giftMinOrder',
         'referral.rewardPoints',
+        'referral.rewardDelayDays',
       ]);
       const sum = await referralSummary(tx, customerId);
+      const [gift] = s['referral.enabled']
+        ? await friendGiftEntitlements(tx, customerId, this.edges.clock.now())
+        : [];
       return {
         enabled: s['referral.enabled'],
         code: sum.code,
@@ -54,9 +63,17 @@ export class ReferralsService {
         giftAmount: s['referral.giftAmount'],
         giftMinOrder: s['referral.giftMinOrder'],
         rewardPoints: s['referral.rewardPoints'],
+        rewardDelayDays: s['referral.rewardDelayDays'],
         invited: sum.invited,
         pending: sum.pending,
         rewarded: sum.rewarded,
+        friendGift: gift
+          ? {
+              amount: gift.amount,
+              minOrder: gift.minOrder,
+              lastDay: formatLocalDate(tashkentDay(gift.expiresAt)),
+            }
+          : null,
       };
     });
   }
@@ -119,7 +136,9 @@ export class ReferralsService {
       .limit(limit)
       .offset(offset);
     const ids = [
-      ...new Set(att.flatMap((a) => [a.inviterId, a.inviteeId]).filter((x): x is number => x !== null)),
+      ...new Set(
+        att.flatMap((a) => [a.inviterId, a.inviteeId]).filter((x): x is number => x !== null),
+      ),
     ];
     const people = ids.length
       ? await this.db

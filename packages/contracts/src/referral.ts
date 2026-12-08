@@ -19,10 +19,17 @@ export const myReferralSchema = z.object({
   giftAmount: som,
   giftMinOrder: som,
   rewardPoints: som,
+  /** Days after the friend's order is delivered that the inviter's points arrive. */
+  rewardDelayDays: z.number().int().nonnegative(),
   invited: z.number().int().nonnegative(),
   /** Friends whose gift order is placed and not yet rewarded. */
   pending: z.number().int().nonnegative(),
   rewarded: z.number().int().nonnegative(),
+  /**
+   * The gift this customer holds as a friend while it can still be used (a first order, within its
+   * term): what it is, the order it needs, its last day (Tashkent `YYYY-MM-DD`). Null otherwise.
+   */
+  friendGift: z.object({ amount: som, minOrder: som, lastDay: z.string() }).nullable(),
 });
 export type MyReferralDto = z.infer<typeof myReferralSchema>;
 

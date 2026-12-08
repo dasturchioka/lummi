@@ -4,6 +4,7 @@ import { favouritesMessages } from '@lummi/i18n/favourites';
 import { useRouter } from '@tanstack/react-router';
 import { useInfoPages } from '../content/queries';
 import { ClubSection } from '../club/ClubSection';
+import { ReferralSection } from '../referral/ReferralSection';
 import { DiscountsSection } from '../discounts/DiscountsSection';
 import { SavedPointsSection } from '../orders/saved-points';
 import { usePrefs } from '../lib/prefs';
@@ -145,6 +146,7 @@ export function Profile() {
         </CardList>
       </div>
       {customer ? <ClubSection /> : null}
+      {customer ? <ReferralSection /> : null}
       {customer ? <DiscountsSection /> : null}
       {customer?.phone ? <SavedPointsSection /> : null}
       {pages && pages.length > 0 ? (
