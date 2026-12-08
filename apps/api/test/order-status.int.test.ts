@@ -13,6 +13,8 @@ import {
   orderEvents,
   orderLines,
   orders,
+  pointsEntries,
+  pointsLots,
   outbox,
   receipts,
   regions,
@@ -935,5 +937,60 @@ describe('«Доставлен» by itself, 72 h after «Передан в BTS»
     await tick();
     const delivered = (await eventsOf(number)).filter((e) => e.toStatus === 'delivered');
     expect(delivered.map((e) => e.actorType)).toEqual(['staff']);
+  });
+});
+
+describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
+  const clubOn = (at: Date) =>
+    t.db
+      .insert(settings)
+      .values({ key: 'club.enabled', value: true, updatedAt: at })
+      .onConflictDoUpdate({ target: settings.key, set: { value: true, updatedAt: at } });
+
+  async function deliveredOrder() {
+    const client = await shopper();
+    const number = await placeOrder(client, await firstSlug());
+    await walkTo(number, 'delivered');
+    return number;
+  }
+  const lotsOf = (orderId: number) =>
+    t.db.select().from(pointsLots).where(eq(pointsLots.orderId, orderId));
+
+  it('opens one lot at delivery: the first tier’s percent of the goods, arriving in 7 days', async () => {
+    await clubOn(t.edges.clock.now());
+    const number = await deliveredOrder();
+    await tick();
+    await tick();
+    const o = await orderRow(number);
+    expect(o.clubPercent).toBe(5);
+    const lots = await lotsOf(o.id);
+    expect(lots).toHaveLength(1);
+    expect(lots[0]).toMatchObject({
+      kind: 'purchase',
+      percent: 5,
+      amount: Math.floor(((o.itemsSubtotal - o.discountAmount) * 5) / 100),
+    });
+    expect(lots[0]!.availableAt.getTime() - t.edges.clock.now().getTime()).toBeGreaterThan(
+      6 * 24 * HOUR,
+    );
+    const earns = await t.db.select().from(pointsEntries).where(eq(pointsEntries.orderId, o.id));
+    expect(earns.map((e) => [e.kind, e.delta])).toEqual([['earn', lots[0]!.amount]]);
+  });
+
+  it('does not pay an order placed before the Club was switched on', async () => {
+    const client = await shopper();
+    const number = await placeOrder(client, await firstSlug());
+    await clubOn(t.edges.clock.now());
+    await walkTo(number, 'delivered');
+    await tick();
+    const o = await orderRow(number);
+    expect(o.clubPercent).toBeNull();
+    expect(await lotsOf(o.id)).toHaveLength(0);
+  });
+
+  it('does nothing while the Club is off', async () => {
+    const number = await deliveredOrder();
+    await tick();
+    expect(await lotsOf((await orderRow(number)).id)).toHaveLength(0);
   });
 });

@@ -12,7 +12,7 @@ Avvalgi versiyadagi xato: reja 5 bandli qisqa ro'yxatga qarab tuzilgan edi, haqi
 |---|---|---|---|
 | 5 | Gramm hisobi | **Done** | v1.0.14, prod'da (ADR 0046) |
 | 1 | «Доставлен» avtomatik (72 soat) | **Done (8-dek)**, prod'da hali yo'q | ADR 0049, `AutoDeliver` sweep, sozlama o'chiq. Qoldi: «olmadim» deganda qo'lda qaytarish (ball daftari bilan) |
-| 1 | Bitta chegirma yoki ball qoidasi | **Done** | ADR 0051. Sertifikat va ball `quote()` da: ball lotlardan (avval tugaydigani) sarflanadi, 30 % chegara, xush kelibsiz ballari buyurtma ≥150 000 da, bekor qilsa lotlarga qaytadi (tugagan lot qayta tirilmaydi). Qoldi: berish tomoni (Доставлен → sertifikat, 7 kundan keyin ball), Profil ekrani |
+| 1 | Bitta chegirma yoki ball qoidasi | **Done** | ADR 0051. Sertifikat va ball `quote()` da: ball lotlardan (avval tugaydigani) sarflanadi, 30 % chegara, xush kelibsiz ballari buyurtma ≥150 000 da, bekor qilsa lotlarga qaytadi (tugagan lot qayta tirilmaydi). Ball yig'ish tayyor (migratsiya 0057, `points-accrual` sweep: Доставлен da lot, 7 kundan keyin keladi, foiz buyurtmada muzlatiladi). Qoldi: sertifikat berish, ball amal muddati/daraja sweep'i, xush kelibsiz/sharh ballari, qaytarishda clawback, Profil ekrani |
 | 1 | To'liq hajmli to'plamlar (2–5 atir, 30/50 ml) | Not Started | |
 | 2 | LUMMI Club: ball, 3 daraja, sharh bonusi, sertifikat 50 000, Uzum kodi LUMMI50 | In Progress | Jadvallar, sozlamalar, ADR 0050 tayyor (8-dek). Ball yig'ish/sarflash, sertifikat berish, Profil, admin hali yo'q |
 | 3 | Referral | Not Started | |

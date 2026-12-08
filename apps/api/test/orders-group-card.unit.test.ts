@@ -75,6 +75,7 @@ const order: OrderRow = {
   deliveryFee: 25_000,
   thresholdBase: 'before',
   thresholdBaseAmount: 69_000,
+  clubPercent: null,
   total: 94_000,
   amountDue: 94_000,
   creditId: 1,

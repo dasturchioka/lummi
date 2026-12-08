@@ -1087,6 +1087,11 @@ export const orders = pgTable(
     deliveryFee: integer('delivery_fee').notNull(),
     thresholdBase: thresholdBaseEnum('threshold_base').notNull(),
     thresholdBaseAmount: integer('threshold_base_amount').notNull(),
+    /**
+     * The Club percent this order earns (ADR 0050): the tier held when it was placed, frozen here.
+     * Null for an order placed while the Club was off, which earns nothing.
+     */
+    clubPercent: smallint('club_percent'),
     total: integer('total').notNull(),
     /** What the customer transfers to the shop card; payment matching compares this (ADR 0012). */
     amountDue: integer('amount_due').notNull(),

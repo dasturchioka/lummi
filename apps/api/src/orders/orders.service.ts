@@ -70,6 +70,7 @@ import type { Env } from '../env';
 import { cancellationOf } from '../order-status/history';
 import { OutboxService } from '../outbox/outbox.service';
 import { readShopCard } from '../payment/shop-card.service';
+import { clubPercentFor } from '../club/earning';
 import { spendPoints } from '../club/points';
 import { enteredPromoGift, lockEnteredPromoCode, recordPromoUse } from '../promo/promo-codes';
 import { readSettings } from '../settings/settings.service';
@@ -428,6 +429,7 @@ export class OrdersService {
           deliveryFee: quote.deliveryFee,
           thresholdBase: quote.thresholdBase,
           thresholdBaseAmount: quote.thresholdBaseAmount,
+          clubPercent: await clubPercentFor(tx, c.id),
           total: quote.total,
           amountDue: quote.total,
           idempotencyKey: input.idempotencyKey,
