@@ -58,7 +58,7 @@ export interface CartPending {
 
 const EASE_OUT = 'ease-[cubic-bezier(0.23,1,0.32,1)]';
 
-/** A message whose one value is set apart, from the i18n template («Добавьте ещё {amount} — …»). */
+/** A message whose one value is set apart, from the i18n template («Ещё {amount} до бесплатной доставки»). */
 function withValue(template: string, key: string, value: ReactNode): ReactNode {
   const [before = '', after = ''] = template.split(`{${key}}`);
   return (
@@ -119,10 +119,10 @@ function Nudge({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={pct}
-        className="mt-3 h-0.5 overflow-hidden rounded-[2px] bg-line"
+        className="mt-3.5 h-2 overflow-hidden rounded-full bg-block"
       >
         <div
-          className={`h-full origin-left rounded-[2px] bg-sage transition-transform duration-[400ms] ${EASE_OUT}`}
+          className={`h-full origin-left rounded-full bg-sage-ink transition-transform duration-[400ms] ${EASE_OUT}`}
           style={{ transform: `scaleX(${pct / 100})` }}
         />
       </div>

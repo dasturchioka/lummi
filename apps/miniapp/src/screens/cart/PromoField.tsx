@@ -211,7 +211,7 @@ export function PromoField({
               status.tone === 'ok'
                 ? 'text-sage-ink'
                 : status.tone === 'alert'
-                  ? 'font-medium text-ink'
+                  ? 'font-medium text-alert'
                   : 'text-muted'
             }`}
           >

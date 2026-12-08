@@ -196,7 +196,7 @@ export const miniappMessages = defineMessages(
       emptyTitle: 'В корзине пока пусто',
       emptyText: 'Выберите аромат, который подходит вашему настроению.',
       toCatalog: 'В каталог',
-      nudge: 'Добавьте ещё {amount} — и доставка до пункта BTS будет бесплатной',
+      nudge: 'Ещё {amount} до бесплатной доставки',
       nudgeDone: 'Доставка до пункта BTS — бесплатно',
       /** Beside the free-delivery bar's amount when the server counted it after the discount. */
       afterDiscount: 'с учётом скидки',
@@ -526,7 +526,7 @@ export const miniappMessages = defineMessages(
       emptyTitle: 'Savat hozircha boʻsh',
       emptyText: 'Kayfiyatingizga mos iforni tanlang.',
       toCatalog: 'Katalogga',
-      nudge: 'Yana {amount} qoʻshing — BTS punktigacha yetkazish bepul boʻladi',
+      nudge: 'Bepul yetkazishgacha yana {amount}',
       nudgeDone: 'BTS punktigacha yetkazish — bepul',
       afterDiscount: 'chegirma bilan',
       suggest: 'Istalgan 10 ml ifor mos keladi',
