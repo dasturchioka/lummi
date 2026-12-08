@@ -496,6 +496,29 @@ const describers: Record<string, Describer> = {
     return [];
   },
   'notifications.text_reset': () => [],
+  // holiday campaigns (ADR 0056): the campaign's name; the launch adds how many codes it gave
+  'holiday.created': (c) => {
+    c.take('name', 'startsOn', 'endsOn');
+    return [fill(c.t.audit.detail.holiday, { name: str(c.p.name) ?? '—' })];
+  },
+  'holiday.updated': (c) => {
+    c.take('name');
+    return [fill(c.t.audit.detail.holiday, { name: str(c.p.name) ?? '—' })];
+  },
+  'holiday.deleted': (c) => {
+    c.take('name');
+    return [fill(c.t.audit.detail.holiday, { name: str(c.p.name) ?? '—' })];
+  },
+  'holiday.launched': (c) => {
+    c.take('name', 'audienceSize', 'codes');
+    return [
+      fill(c.t.audit.detail.holidayLaunched, {
+        name: str(c.p.name) ?? '—',
+        codes: String(int(c.p.codes) ?? 0),
+        size: String(int(c.p.audienceSize) ?? 0),
+      }),
+    ];
+  },
   'club.code_created': (c) => {
     const keys = ['code', 'amount', 'validDays', 'activationLimit', 'active'];
     c.take(...keys);

@@ -9,6 +9,14 @@ import {
   setMarketingBodySchema,
 } from './notifications';
 import {
+  holidayAudienceQuerySchema,
+  holidayAudienceSchema,
+  holidayBodySchema,
+  holidayErrorSchema,
+  holidaySchema,
+  holidaysSchema,
+} from './holidays';
+import {
   adminAdjustPointsBodySchema,
   adminClubErrorSchema,
   adminCustomerClubSchema,
@@ -1920,6 +1928,84 @@ const adminReferrals = c.router({
   },
 });
 
+/** The owner's «Праздники» (ADR 0056): holiday campaigns with personal codes. Owner only. */
+const adminHolidays = c.router({
+  holidays: {
+    list: {
+      method: 'GET',
+      path: '/admin/holidays',
+      responses: { 200: holidaysSchema, 401: holidayErrorSchema, 403: holidayErrorSchema },
+      summary: 'Owner only: every holiday campaign with its status and what its codes did',
+    },
+    audience: {
+      method: 'GET',
+      path: '/admin/holidays/audience',
+      query: holidayAudienceQuerySchema,
+      responses: { 200: holidayAudienceSchema, 401: holidayErrorSchema, 403: holidayErrorSchema },
+      summary:
+        'Owner only: how many customers an audience has now and how many the bot may write to',
+    },
+    create: {
+      method: 'POST',
+      path: '/admin/holidays',
+      body: holidayBodySchema,
+      responses: {
+        201: holidaySchema,
+        400: holidayErrorSchema,
+        401: holidayErrorSchema,
+        403: holidayErrorSchema,
+      },
+      summary: 'Owner only: a new campaign, saved as a draft; audited',
+    },
+    update: {
+      method: 'PUT',
+      path: '/admin/holidays/:id',
+      pathParams: z.object({ id: z.coerce.number().int() }),
+      body: holidayBodySchema,
+      responses: {
+        200: holidaySchema,
+        400: holidayErrorSchema,
+        401: holidayErrorSchema,
+        403: holidayErrorSchema,
+        404: holidayErrorSchema,
+        409: holidayErrorSchema,
+      },
+      summary:
+        'Owner only: edit a draft (a launched campaign has its codes and cannot change); audited',
+    },
+    launch: {
+      method: 'POST',
+      path: '/admin/holidays/:id/launch',
+      pathParams: z.object({ id: z.coerce.number().int() }),
+      body: c.noBody(),
+      responses: {
+        200: holidaySchema,
+        401: holidayErrorSchema,
+        403: holidayErrorSchema,
+        404: holidayErrorSchema,
+        409: holidayErrorSchema,
+      },
+      summary:
+        'Owner only: give every customer of the audience a personal code and queue the message; once; audited',
+    },
+    remove: {
+      method: 'DELETE',
+      path: '/admin/holidays/:id',
+      pathParams: z.object({ id: z.coerce.number().int() }),
+      body: c.noBody(),
+      responses: {
+        200: z.object({ ok: z.literal(true) }),
+        401: holidayErrorSchema,
+        403: holidayErrorSchema,
+        404: holidayErrorSchema,
+        409: holidayErrorSchema,
+      },
+      summary:
+        'Owner only: delete a draft; a launched campaign stays as the record of its codes; audited',
+    },
+  },
+});
+
 /** The owner's «Уведомления» (ADR 0054): what each scenario sent and its wording. Owner only. */
 const adminNotifications = c.router({
   notifications: {
@@ -2574,6 +2660,7 @@ export const adminContract = c.router({
   ...adminClub,
   ...adminReferrals,
   ...adminNotifications,
+  ...adminHolidays,
   ...adminReports,
   ...adminPurchasePlan,
   ...adminHome,

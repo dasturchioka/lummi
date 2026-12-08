@@ -795,6 +795,7 @@ export type VolumeRow = typeof volumes.$inferSelect;
 
 export type OutboxRow = typeof outbox.$inferSelect;
 export type BroadcastRow = typeof broadcasts.$inferSelect;
+export type HolidayCampaignRow = typeof holidayCampaigns.$inferSelect;
 export type CustomerRow = typeof customers.$inferSelect;
 export type RegionRow = typeof regions.$inferSelect;
 export type BtsPointRow = typeof btsPoints.$inferSelect;
@@ -1788,10 +1789,25 @@ export const promoCodes = pgTable(
     active: boolean('active').notNull().default(true),
     /** Its automatic campaign link was made (#35); a link the owner deleted is never made again. */
     campaignLinkMade: boolean('campaign_link_made').notNull().default(false),
+    /**
+     * A holiday campaign's personal code (ADR 0056): only this customer can use it, only from
+     * `starts_at` (to `expires_at`), and the owner's promo list does not show it.
+     */
+    customerId: bigint('customer_id', { mode: 'number' }).references(
+      (): AnyPgColumn => customers.id,
+    ),
+    startsAt: timestamp('starts_at', { withTimezone: true }),
+    holidayCampaignId: bigint('holiday_campaign_id', { mode: 'number' }).references(
+      (): AnyPgColumn => holidayCampaigns.id,
+    ),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    // a campaign gives a customer one code, so launching twice cannot give two
+    uniqueIndex('promo_codes_holiday_customer_idx')
+      .on(t.holidayCampaignId, t.customerId)
+      .where(sql`${t.holidayCampaignId} is not null`),
     check('promo_codes_code_check', sql`${t.code} = upper(btrim(${t.code})) and ${t.code} <> ''`),
     check(
       'promo_codes_terms_check',
@@ -2622,6 +2638,7 @@ export const MARKETING_SCENARIOS = [
   'set_to_bottle',
   'abandoned_cart',
   'repeat_order',
+  'holiday_campaign',
 ] as const;
 export type MarketingScenario = (typeof MARKETING_SCENARIOS)[number];
 
@@ -2675,6 +2692,57 @@ export const marketingMessages = pgTable(
     check(
       'marketing_messages_state_check',
       sql`(${t.status} = 'sent') = (${t.sentAt} is not null) and (${t.status} = 'dropped') = (${t.droppedReason} is not null)`,
+    ),
+  ],
+);
+
+// ---- Holiday campaigns (ADR 0056)
+
+export const HOLIDAY_AUDIENCES = ['all', 'bought', 'not_bought'] as const;
+export const HOLIDAY_BENEFITS = ['percent', 'fixed'] as const;
+
+/**
+ * A holiday campaign (TZ Etap 2 §2.6): dates, an audience, a discount, a text in both languages.
+ * Launching it gives every customer of the audience a personal promo code (`promo_codes` rows with
+ * this id) valid only in the dates, and plans one marketing message with the code.
+ */
+export const holidayCampaigns = pgTable(
+  'holiday_campaigns',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    /** First and last day, Asia/Tashkent, both included. */
+    startsOn: date('starts_on', { mode: 'string' }).notNull(),
+    endsOn: date('ends_on', { mode: 'string' }).notNull(),
+    /** Everyone, those who bought in the last `audience_days` days, or those who did not. */
+    audience: text('audience').notNull(),
+    audienceDays: smallint('audience_days'),
+    /** Only customers who bought a fragrance of this type (`homme`, `femme`, `unisex`); null: any. */
+    audienceType: text('audience_type'),
+    benefit: text('benefit').notNull(),
+    /** A percent (1-100) or so'm, by `benefit`. */
+    value: integer('value').notNull(),
+    /** A percent code's cap, so'm. */
+    maxDiscount: integer('max_discount'),
+    /** Compared with the items before discount, so'm. */
+    minOrderTotal: integer('min_order_total'),
+    textRu: text('text_ru').notNull(),
+    textUz: text('text_uz').notNull(),
+    launchedAt: timestamp('launched_at', { withTimezone: true }),
+    launchedBy: bigint('launched_by', { mode: 'number' }).references(() => staff.id),
+    createdBy: bigint('created_by', { mode: 'number' }).references(() => staff.id),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      'holiday_campaigns_terms_check',
+      sql`${t.endsOn} >= ${t.startsOn}
+        and ${t.audience} in ('all', 'bought', 'not_bought')
+        and (${t.audience} = 'all') = (${t.audienceDays} is null)
+        and (${t.audienceType} is null or ${t.audienceType} in ('homme', 'femme', 'unisex'))
+        and ((${t.benefit} = 'percent' and ${t.value} between 1 and 100)
+          or (${t.benefit} = 'fixed' and ${t.value} > 0))`,
     ),
   ],
 );

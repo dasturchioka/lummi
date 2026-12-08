@@ -449,6 +449,13 @@
       "when": 1796769309758,
       "tag": "0063_birthday_tier_gift",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796769924541,
+      "tag": "0064_holiday_campaigns",
+      "breakpoints": true
     }
   ]
 }

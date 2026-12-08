@@ -15,6 +15,7 @@ import {
   eq,
   fragrances,
   inArray,
+  isNull,
   promoCodes,
   promoCodeUses,
   sql,
@@ -172,7 +173,12 @@ export class PromoAdminService {
   ) {}
 
   async list(): Promise<AdminPromoCode[]> {
-    const rows = await this.db.select().from(promoCodes).orderBy(desc(promoCodes.id));
+    // a holiday campaign's personal codes (ADR 0056) are the campaign's page, not this list
+    const rows = await this.db
+      .select()
+      .from(promoCodes)
+      .where(isNull(promoCodes.holidayCampaignId))
+      .orderBy(desc(promoCodes.id));
     return this.withUses(this.db, rows);
   }
 
@@ -184,7 +190,11 @@ export class PromoAdminService {
    * such orders shows 0.
    */
   async stats(): Promise<PromoCodeStats[]> {
-    const rows = await this.db.select().from(promoCodes).orderBy(desc(promoCodes.id));
+    const rows = await this.db
+      .select()
+      .from(promoCodes)
+      .where(isNull(promoCodes.holidayCampaignId))
+      .orderBy(desc(promoCodes.id));
     if (rows.length === 0) return [];
     const today = tashkentDay(this.edges.clock.now());
     const to = formatLocalDate(today);
