@@ -8,6 +8,7 @@ import {
   pointsEntries,
   pointsLots,
   settings,
+  sql,
 } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
@@ -150,5 +151,17 @@ describe('GET /me/club', () => {
     t.edges.clock.advance(31 * DAY);
     const again = (await t.signIn({ id: 401, first_name: 'Ali', language_code: 'ru' })).client;
     expect((await club(again)).certificate).toBeNull();
+  });
+});
+
+describe('GET /me/club: a lot ending with microseconds', () => {
+  it('counts the soonest lot in what ends soon (the database keeps more than a Date does)', async () => {
+    await on('club.enabled', true);
+    t.edges.clock.set(new Date('2026-12-08T10:00:00Z'));
+    const { c, id } = await me();
+    await t.db.execute(sql`
+      insert into points_lots (customer_id, kind, amount, remaining, available_at, expires_at)
+      values (${id}, 'manual', 12000, 12000, '2026-12-01 00:00:00+00', '2026-12-13 10:00:00.123456+00')`);
+    expect((await club(c)).balance.endingSoon).toMatchObject({ amount: 12_000 });
   });
 });

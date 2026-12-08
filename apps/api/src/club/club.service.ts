@@ -124,7 +124,9 @@ export class ClubService {
             eq(pointsLots.customerId, customerId),
             gt(pointsLots.remaining, 0),
             sql`${pointsLots.availableAt} <= ${now}`,
-            sql`${pointsLots.expiresAt} > ${now} and ${pointsLots.expiresAt} <= ${soonest.at}`,
+            // the database keeps microseconds, a Date only milliseconds: compare at milliseconds, or the
+            // soonest lot itself falls out of its own total
+            sql`${pointsLots.expiresAt} > ${now} and date_trunc('milliseconds', ${pointsLots.expiresAt}) <= ${soonest.at}`,
           ),
         );
       // a lot ends at the moment it was given, not at midnight: its last day is the day of the last
