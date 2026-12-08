@@ -16,8 +16,7 @@ import { normalizeUzbek } from '@lummi/i18n';
 import type { ZodIssue } from 'zod';
 import { saleEndInstant } from '../admin/catalog-admin.service';
 import { slugify } from '../catalog/slug';
-import type {
-  LABELS} from './workbook';
+import type { LABELS } from './workbook';
 import {
   DICTIONARY_COLUMNS,
   FRAGRANCE_COLUMNS,
@@ -146,11 +145,7 @@ function issueCode(i: ZodIssue): { code: string; params?: Record<string, string 
   return { code: 'invalid' };
 }
 
-export function planImport(
-  raw: RawWorkbook,
-  snap: Snapshot,
-  opts: PlanOptions,
-): Plan {
+export function planImport(raw: RawWorkbook, snap: Snapshot, opts: PlanOptions): Plan {
   const errors: ImportIssue[] = [];
   const warnings: ImportIssue[] = [];
   const seen = new Set<string>();
@@ -400,7 +395,12 @@ export function planImport(
     // every volume the fragrance ends up with: what it has, overridden by the file
     const finals = new Map<number, VolumeDraft>();
     for (const [ml, v] of existing?.volumes ?? []) {
-      finals.set(ml, { ml: v.ml, price: v.price, salePrice: v.salePrice, saleEndsOn: v.saleEndsOn });
+      finals.set(ml, {
+        ml: v.ml,
+        price: v.price,
+        salePrice: v.salePrice,
+        saleEndsOn: v.saleEndsOn,
+      });
     }
     let volumeChange = false;
     for (const [ml, { row: vrow, vol }] of mine) {
@@ -569,7 +569,8 @@ function parseFragrance(
   let tier: keyof typeof LABELS.tier | null = null;
   if (c.tier.trim() !== '') {
     tier = parseLabel('tier', c.tier);
-    if (!tier) bad('tier', 'bad_option', { value: c.tier.trim(), options: labelsOf('tier').join(', ') });
+    if (!tier)
+      bad('tier', 'bad_option', { value: c.tier.trim(), options: labelsOf('tier').join(', ') });
   }
   const similar: string[] = [];
   for (const raw of splitList(c.similar, /[,;]/)) {

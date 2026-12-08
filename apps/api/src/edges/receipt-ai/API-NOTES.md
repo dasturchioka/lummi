@@ -29,6 +29,7 @@ Sources: [Decisions guide](https://developers.openai.com/api/docs/guides/decisio
 - Fixtures in `test/fixtures/receipt-ai/` are hand-built from the shapes above and marked `_synthetic`.
 
 ## Privacy and image size
+
 - The receipt image leaves Uzbekistan for TypeSafe and OpenAI. ADR 0013 and CLAUDE.md allow this: the AI gets only the image, candidate credits (amount and time), the shop card's last-4 and the holder name, never a phone or address. The stored original and the DB stay on the Tashkent VPS (ADR 0020).
 - TypeSafe rejects images whose sides are outside 280-1568 px (total 78 400-2 458 624 px). The receipt-upload ticket (#28) downscales into that range.
 - Only `confirmed` on the result counts; see the `ReceiptJudge` interface.

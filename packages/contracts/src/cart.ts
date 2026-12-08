@@ -151,6 +151,7 @@ export const cartSchema = z.object({
       z.object({ type: z.literal('birthday_coupon') }),
       z.object({ type: z.literal('upgrade_right'), source: upgradeRightSourceSchema }),
       z.object({ type: z.literal('certificate') }),
+      z.object({ type: z.literal('points') }),
     ])
     .nullable(),
   /**
@@ -206,6 +207,8 @@ export const discountChoiceSchema = z.discriminatedUnion('type', [
     id: z.number().int().positive(),
   }),
   z.object({ type: z.literal('promo_code') }),
+  /** Pay with Club points (ADR 0051): no id, the balance is the customer's whole. */
+  z.object({ type: z.literal('points') }),
   z.object({ type: z.literal('none') }),
 ]);
 export type DiscountChoiceDto = z.infer<typeof discountChoiceSchema>;

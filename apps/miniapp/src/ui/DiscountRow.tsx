@@ -33,6 +33,7 @@ function source(d: Discount, t: T): ReactNode {
   }
   if (d.type === 'birthday_coupon') return t.cart.sourceBirthday;
   if (d.type === 'certificate') return t.cart.sourceCertificate;
+  if (d.type === 'points') return t.cart.sourcePoints;
   return d.source === 'set' ? t.cart.sourceSet : t.cart.sourceSingle;
 }
 

@@ -105,7 +105,7 @@ const SOURCES: readonly EntitlementSource[] = [
 export type EntitlementDiscount = Extract<Discount, { type: Entitlement['type'] }>;
 
 export function isEntitlementDiscount(d: Discount | null): d is EntitlementDiscount {
-  return d !== null && d.type !== 'promo_code';
+  return d !== null && d.type !== 'promo_code' && d.type !== 'points';
 }
 
 /** The entitlement a quote's discount came from (the same type and id); null for a code or none. */
@@ -261,7 +261,12 @@ export function discountOptionsOf(
  * the conditional update is the guard all the same, and the order is created again from a new quote.
  */
 export class EntitlementLostError extends Error {
-  constructor(readonly discount: EntitlementDiscount) {
-    super(`${discount.type} ${discount.id} was no longer free to hold`);
+  constructor(readonly discount: Discount) {
+    super(
+      `${discount.type} ${'id' in discount ? discount.id : ''} was no longer free to hold`.replace(
+        '  ',
+        ' ',
+      ),
+    );
   }
 }

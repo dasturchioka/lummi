@@ -802,12 +802,15 @@ export const settingDefinitions = {
       birthdayCoupon: thresholdBaseSchema,
       // TZ Etap 2 §2.7: the threshold counts before the certificate (50 ml 299 000 − 50 000 ships free)
       certificate: thresholdBaseSchema.default('before'),
+      // TZ Etap 2 §2.7: with points the threshold counts after they are spent
+      points: thresholdBaseSchema.default('after'),
     }),
     default: {
       upgradeRight: { set: 'before', single_10ml: 'before' },
       promoCode: 'after',
       birthdayCoupon: 'after',
       certificate: 'before',
+      points: 'after',
     } as const,
     area: 'pricing',
     label: {
@@ -825,6 +828,7 @@ export const settingDefinitions = {
       promoCode: { ru: 'Промокод', uz: 'Promokod' },
       birthdayCoupon: { ru: 'Купон ко дню рождения', uz: 'Tugʻilgan kun kuponi' },
       certificate: { ru: 'Сертификат', uz: 'Sertifikat' },
+      points: { ru: 'Баллы', uz: 'Ballar' },
     },
     optionLabels: {
       before: { ru: 'До скидки', uz: 'Chegirmadan oldin' },

@@ -30,7 +30,10 @@ export type OilPriceList =
  * a JSON list (or not a file) skips the whole fill with one log line; a bad row is dropped with one
  * line naming it and why, and the good rows go on.
  */
-export function loadOilPriceList(file: string | undefined, log: (line: string) => void): OilPriceList {
+export function loadOilPriceList(
+  file: string | undefined,
+  log: (line: string) => void,
+): OilPriceList {
   if (!file) {
     log('oil prices: OIL_PRICES_FILE is not set, skipped');
     return { ok: false, skipped: 'unset' };
@@ -163,7 +166,10 @@ export async function seedOilPrices(
       filled++;
     }
     const names = new Map(rows.map((f) => [f.id, f.name]));
-    return { unmatchedCatalog: m.unmatchedCatalog.map((id) => names.get(id)!), unmatchedList: m.unmatchedList };
+    return {
+      unmatchedCatalog: m.unmatchedCatalog.map((id) => names.get(id)!),
+      unmatchedList: m.unmatchedList,
+    };
   });
   log(
     `oil prices: ${filled} fragrances filled; no price for ${outcome.unmatchedCatalog.length}, ` +

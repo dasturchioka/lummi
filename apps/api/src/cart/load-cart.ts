@@ -30,12 +30,14 @@ import {
 } from '@lummi/db';
 import { bottlesOf, readLiquidStock } from '../catalog/catalog.service';
 import { readDeliveryCity } from '../delivery/delivery.service';
+import { pointsBalances } from '../club/points';
 import { loadEntitlements } from '../entitlements/entitlements';
 import { readPricingSettings } from '../pricing/pricing-settings';
 import {
   quote,
   volumePrice,
   type Entitlement,
+  type PointsInput,
   type PromoCode,
   type QuoteLineInput,
   type RefusedPromoCode,
@@ -402,7 +404,12 @@ export async function loadQuote(
             : null,
         })
       : null;
-  const settings = await readSettings(tx, ['delivery.defaultTariff']);
+  const settings = await readSettings(tx, [
+    'delivery.defaultTariff',
+    'club.enabled',
+    'club.pointsMaxPayPercent',
+    'club.welcome.minOrder',
+  ]);
   const quoteLines: QuoteLineInput[] = [
     ...volumeLines.map((l): QuoteLineInput => ({
       key: String(l.lineId),
@@ -428,6 +435,7 @@ export async function loadQuote(
   const q = quote({
     lines: quoteLines,
     entitlements,
+    points: await pointsInput(tx, customerId, now, settings),
     promoCode: terms && withPromoGift(terms, promoGift),
     choice: cartState?.discountChoice ?? null,
     deliveryTariff:
@@ -443,6 +451,31 @@ export async function loadQuote(
     promoCodeId: judged?.promoCodeId ?? null,
     entitlements,
     promoGift,
+  };
+}
+
+/**
+ * The customer's points as `quote()` takes them (ADR 0051): nothing while the Club is off or the
+ * balance is empty, so a shop that has not launched the Club quotes exactly as before.
+ */
+async function pointsInput(
+  tx: DbOrTx,
+  customerId: number,
+  now: Date,
+  s: {
+    'club.enabled': boolean;
+    'club.pointsMaxPayPercent': number;
+    'club.welcome.minOrder': number;
+  },
+): Promise<PointsInput | null> {
+  if (!s['club.enabled']) return null;
+  const b = await pointsBalances(tx, customerId, now);
+  if (b.regular + b.welcome <= 0) return null;
+  return {
+    regular: b.regular,
+    welcome: b.welcome,
+    welcomeMinOrder: s['club.welcome.minOrder'],
+    ceilingPercent: s['club.pointsMaxPayPercent'],
   };
 }
 

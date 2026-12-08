@@ -1,6 +1,7 @@
 import type { DbOrTx, OrderLineRow, OrderRow, UpgradeRightRow } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
+import { releasePoints } from '../club/points';
 import { releaseEntitlements } from '../entitlements/entitlements';
 import { voidPromoUse } from '../promo/promo-codes';
 import { EDGES } from '../tokens';
@@ -27,6 +28,8 @@ export class DiscountSourceHooks {
     const now = this.edges.clock.now();
     await voidPromoUse(tx, order.id, now);
     await releaseEntitlements(tx, order.id, now);
+    // Club points the order paid with go back into the lots they came from (ADR 0050)
+    await releasePoints(tx, order.id, now);
   }
 
   /** «Доставлен»: the order's sets (and single 10 ml bottles, once switched on) open their upgrade rights. */

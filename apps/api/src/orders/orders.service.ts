@@ -70,6 +70,7 @@ import type { Env } from '../env';
 import { cancellationOf } from '../order-status/history';
 import { OutboxService } from '../outbox/outbox.service';
 import { readShopCard } from '../payment/shop-card.service';
+import { spendPoints } from '../club/points';
 import { enteredPromoGift, lockEnteredPromoCode, recordPromoUse } from '../promo/promo-codes';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES, ENV } from '../tokens';
@@ -102,7 +103,8 @@ export function sameDiscount(a: Discount | null, b: Discount | null): boolean {
       a.code === b.code &&
       samePromoGift(a.promoGift ?? null, b.promoGift ?? null)
     );
-  return 'id' in b && a.id === b.id;
+  if (a.type === 'points') return b.type === 'points';
+  return 'id' in a && 'id' in b && a.id === b.id;
 }
 
 /** The Promo gift the code names changed between checkout's read and its lock (ADR 0039): run it again. */
@@ -277,7 +279,9 @@ export class OrdersService {
         'orders.reserveTtlSeconds',
         'orders.giftMessageMaxLength',
         'orders.recipientPhoneCountryCodes',
+        'club.welcome.minOrder',
       ]);
+      const welcomeMinOrder = settings['club.welcome.minOrder'];
       const recipientPhone = normalizeRecipientPhone(
         input.recipientPhone,
         settings['orders.recipientPhoneCountryCodes'],
@@ -388,7 +392,7 @@ export class OrdersService {
       const reserveUntil = new Date(now.getTime() + settings['orders.reserveTtlSeconds'] * 1000);
       const positionOf = new Map(bought.map((l, i) => [String(l.lineId), i]));
       const discount: Discount | null =
-        quote.discount?.type === 'upgrade_right'
+        quote.discount?.type === 'upgrade_right' || quote.discount?.type === 'certificate'
           ? {
               ...quote.discount,
               lineKey: String(positionOfKey(positionOf, quote.discount.lineKey)),
@@ -441,6 +445,18 @@ export class OrdersService {
         }))
       )
         throw new EntitlementLostError(heldEntitlement);
+      if (
+        quote.discount?.type === 'points' &&
+        !(await spendPoints(tx, {
+          customerId: c.id,
+          orderId: order.id,
+          amount: quote.discount.amount,
+          // welcome points work only on an order of at least their minimum (TZ §2.4)
+          allowWelcome: quote.itemsSubtotal >= welcomeMinOrder,
+          now,
+        }))
+      )
+        throw new EntitlementLostError(quote.discount);
       if (heldPromoCodeId !== null)
         await recordPromoUse(tx, {
           promoCodeId: heldPromoCodeId,

@@ -807,6 +807,7 @@ export type ActorType = (typeof actorTypeEnum.enumValues)[number];
 export type StoredDiscountChoice =
   | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
   | { type: 'promo_code' }
+  | { type: 'points' }
   | { type: 'none' };
 
 export const carts = pgTable('carts', {

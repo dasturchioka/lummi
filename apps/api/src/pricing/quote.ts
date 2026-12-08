@@ -87,6 +87,7 @@ export interface RefusedPromoCode {
 export type DiscountChoice =
   | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
   | { type: 'promo_code' }
+  | { type: 'points' }
   | { type: 'none' };
 
 export interface PricingSettings {
@@ -98,9 +99,23 @@ export interface PricingSettings {
   setDiscountScope: SettingValue<'entitlements.setDiscountScope'>;
 }
 
+/**
+ * What the customer may pay with in points (ADR 0050, 0051): their usable balance, split because
+ * welcome points work only on an order from `welcomeMinOrder`, and the share of the goods the
+ * order may be paid with (TZ §2.4: 30 %). Null while the Club is off or the customer has none.
+ */
+export interface PointsInput {
+  regular: number;
+  welcome: number;
+  welcomeMinOrder: number;
+  ceilingPercent: number;
+}
+
 export interface QuoteInput {
   lines: QuoteLineInput[];
   entitlements: Entitlement[];
+  /** The customer's points, an option beside the entitlements (one discount or points, TZ §2.7). */
+  points?: PointsInput | null;
   /** The entered code: priced when it passed the DB checks, else echoed with why it was refused. */
   promoCode: PromoCode | RefusedPromoCode | null;
   choice: DiscountChoice | null;
@@ -163,7 +178,10 @@ export function quote(input: QuoteInput): Quote {
     : 'refused' in entered
       ? { option: null, invalid: { reason: entered.refused } }
       : promoOutcome(entered, billable, itemsSubtotal, settings);
-  const options = promo?.option ? [...fromEntitlements, promo.option] : fromEntitlements;
+  const fromPoints = pointsOption(input.points ?? null, itemsSubtotal, settings);
+  // points are an option like an entitlement: the lowest total wins (ADR 0051), or the customer's switch
+  const candidates = fromPoints ? [...fromEntitlements, fromPoints] : fromEntitlements;
+  const options = promo?.option ? [...candidates, promo.option] : candidates;
 
   // ADR 0002: the customer's switch while it still applies («Не применять» always does); else an
   // entered valid code; else the entitlement giving the lowest total.
@@ -173,7 +191,7 @@ export function quote(input: QuoteInput): Quote {
     choice && !declined ? (options.find((o) => matchesChoice(o, choice)) ?? null) : null;
   const applied = declined
     ? null
-    : (chosen ?? promo?.option ?? automaticChoice(fromEntitlements, itemsSubtotal, delivery));
+    : (chosen ?? promo?.option ?? automaticChoice(candidates, itemsSubtotal, delivery));
   const totals = totalsWith(itemsSubtotal, applied, delivery);
   const bare = totalsWith(itemsSubtotal, null, delivery);
 
@@ -216,7 +234,8 @@ function matchesChoice(
 ): boolean {
   const d = o.discount;
   if (choice.type === 'promo_code') return d.type === 'promo_code';
-  return d.type === choice.type && d.id === choice.id;
+  if (choice.type === 'points') return d.type === 'points';
+  return d.type === choice.type && 'id' in d && d.id === choice.id;
 }
 
 function priceLine(line: QuoteLineInput, now: Date): PricedLine {
@@ -269,6 +288,28 @@ export function rightCovers(
 ): boolean {
   if (e.source === 'set' && settings.setDiscountScope === 'any_fragrance') return true;
   return e.fragranceIds.includes(fragranceId);
+}
+
+/**
+ * Points (ADR 0051; TZ §2.4): up to the ceiling's share of the goods and never more than the usable
+ * balance; welcome points count only on an order of at least their minimum. The free-delivery
+ * threshold counts after them. Nothing when there are none to spend.
+ */
+function pointsOption(
+  p: PointsInput | null,
+  itemsSubtotal: number,
+  settings: PricingSettings,
+): DiscountOption | null {
+  if (!p) return null;
+  const usable = p.regular + (itemsSubtotal >= p.welcomeMinOrder ? p.welcome : 0);
+  const amount = Math.min(usable, percentOf(itemsSubtotal, p.ceilingPercent));
+  if (amount <= 0) return null;
+  return {
+    discount: { type: 'points', amount },
+    base: settings.thresholdBase.points,
+    expiresAt: null,
+    growth: { eligibleSubtotal: itemsSubtotal, percent: p.ceilingPercent, cap: usable },
+  };
 }
 
 function entitlementOption(
@@ -453,7 +494,7 @@ function automaticChoice(
 function tieBreak(a: DiscountOption, b: DiscountOption): number {
   const key = (o: DiscountOption) => ({
     expiry: o.expiresAt?.getTime() ?? Number.MAX_SAFE_INTEGER,
-    id: o.discount.type === 'promo_code' ? 0 : o.discount.id,
+    id: 'id' in o.discount ? o.discount.id : 0,
   });
   const ka = key(a);
   const kb = key(b);
@@ -529,6 +570,13 @@ function assertWholeInputs(input: QuoteInput): void {
     }
   }
   assertSom('delivery tariff', input.deliveryTariff);
+  const pts = input.points;
+  if (pts) {
+    assertSom('points regular balance', pts.regular);
+    assertSom('points welcome balance', pts.welcome);
+    assertSom('points welcome minimum', pts.welcomeMinOrder);
+    assertPercent('points ceiling percent', pts.ceilingPercent);
+  }
   assertSom('free-delivery threshold', input.settings.freeDeliveryThreshold);
   for (const e of input.entitlements) {
     if (e.type === 'certificate') {

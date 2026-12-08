@@ -457,8 +457,13 @@ export class CartService {
       else if (choice.type === 'promo_code') {
         if (!offered.some((d) => d?.type === 'promo_code')) return 'unavailable';
         stored = null;
+      } else if (choice.type === 'points') {
+        if (!offered.some((d) => d?.type === 'points')) return 'unavailable';
+        stored = { type: 'points' };
       } else {
-        const held = offered.some((d) => d?.type === choice.type && d.id === choice.id);
+        const held = offered.some(
+          (d) => d?.type === choice.type && 'id' in d && d.id === choice.id,
+        );
         if (!held) return 'unavailable';
         stored = { type: choice.type, id: choice.id };
       }

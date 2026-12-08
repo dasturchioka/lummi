@@ -16,7 +16,8 @@ export function fragranceCosts(
   densityMgPerMl?: number | null,
 ): FragranceCosts {
   const volumes = vols.map((v): VolumeCost => {
-    const cost = oilPrice === null || !isBottleMl(v.ml) ? null : bottleCost(oilPrice, v.ml, s, densityMgPerMl);
+    const cost =
+      oilPrice === null || !isBottleMl(v.ml) ? null : bottleCost(oilPrice, v.ml, s, densityMgPerMl);
     const markdownPrice = activeMarkdown(volumePrice(v), now);
     const profit = (price: number | null) =>
       cost === null || price === null ? null : price - cost.total;

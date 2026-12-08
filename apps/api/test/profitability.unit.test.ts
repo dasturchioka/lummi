@@ -25,6 +25,7 @@ const PRICING: PricingSettings = {
     promoCode: 'after',
     birthdayCoupon: 'after',
     certificate: 'before',
+    points: 'after',
   },
   discountsApplyToMarkedDown: { upgradeRight: false, birthdayCoupon: false, certificate: false },
   fullSizeVolumesMl: [30, 50],

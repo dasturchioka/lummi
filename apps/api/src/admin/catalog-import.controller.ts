@@ -12,10 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
-import {
-  CatalogImportService,
-  type ImportLimits,
-} from '../catalog-import/catalog-import.service';
+import { CatalogImportService, type ImportLimits } from '../catalog-import/catalog-import.service';
 import { SettingsService } from '../settings/settings.service';
 import { CurrentStaff, OwnerGuard, StaffGuard } from '../staff/staff.guard';
 

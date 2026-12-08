@@ -217,6 +217,7 @@ export const miniappMessages = defineMessages(
       sourceSingle: 'За полный объём',
       sourceBirthday: 'Купон ко дню рождения',
       sourceCertificate: 'Сертификат',
+      sourcePoints: 'Баллы LUMMI Club',
       sourcePromo: 'Промокод {code}',
       /** A gift code's free item (ADR 0039): its line at 0, and the totals row. */
       promoGift: 'Подарок по промокоду',
@@ -545,6 +546,7 @@ export const miniappMessages = defineMessages(
       sourceSingle: 'Toʻliq hajm uchun',
       sourceBirthday: 'Tugʻilgan kun kuponi',
       sourceCertificate: 'Sertifikat',
+      sourcePoints: 'LUMMI Club ballari',
       sourcePromo: 'Promokod {code}',
       promoGift: 'Promokod sovgʻasi',
       giftSample: 'Sovgʻa namuna',

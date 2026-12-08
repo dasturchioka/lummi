@@ -2009,3 +2009,77 @@ describe('quote(): the Club certificate (TZ Etap 2 §2.3, §2.7; ADR 0051)', () 
     );
   });
 });
+
+describe('quote(): paying with Club points (TZ Etap 2 §2.4, §2.7; ADR 0051)', () => {
+  const g50 = volume('g50', GUIDANCE, 50, 299_000);
+  const points = (regular: number, welcome = 0) => ({
+    regular,
+    welcome,
+    welcomeMinOrder: 150_000,
+    ceilingPercent: 30,
+  });
+
+  runTable([
+    {
+      name: 'a small balance is spent whole, and the threshold counts after it',
+      given: { lines: [g50], points: points(20_000) },
+      expected: {
+        discount: { type: 'points', amount: 20_000 },
+        thresholdBase: 'after',
+        thresholdBaseAmount: 279_000,
+        deliveryFee: 0,
+        total: 279_000,
+      },
+    },
+    {
+      name: 'a big balance is capped at 30 % of the goods',
+      given: { lines: [g50], points: points(500_000) },
+      expected: {
+        discount: { type: 'points', amount: 89_700 },
+        // counted after the points the goods are 209 300, under the threshold: delivery is paid
+        deliveryFee: TARIFF,
+        total: 299_000 - 89_700 + TARIFF,
+      },
+    },
+    {
+      name: 'welcome points are spent only on an order from their minimum',
+      given: { lines: [volume('g10', GUIDANCE, 10, 99_000)], points: points(0, 5_000) },
+      expected: { discount: null },
+    },
+    {
+      name: 'welcome points count on an order of 150 000 or more',
+      given: { lines: [volume('g30', GUIDANCE, 30, 189_000)], points: points(0, 5_000) },
+      expected: { discount: { type: 'points', amount: 5_000 } },
+    },
+    {
+      name: 'no balance, no option',
+      given: { lines: [g50], points: points(0, 0) },
+      expected: { discount: null },
+    },
+    {
+      // one discount or points: the certificate (50 000) beats 20 000 of points, never both
+      name: 'with a certificate and points the lower total wins, never both',
+      given: { lines: [g50], entitlements: [certificate(7)], points: points(20_000) },
+      expected: { discount: { type: 'certificate', id: 7 }, total: 249_000 },
+    },
+    {
+      name: 'the customer may switch to the points',
+      given: {
+        lines: [g50],
+        entitlements: [certificate(7)],
+        points: points(20_000),
+        choice: { type: 'points' },
+      },
+      expected: { discount: { type: 'points', amount: 20_000 } },
+    },
+    {
+      name: 'an entered promo code still wins over points',
+      given: {
+        lines: [g50],
+        points: points(20_000),
+        promoCode: percentPromo('TEN', 10),
+      },
+      expected: { discount: { type: 'promo_code' } },
+    },
+  ]);
+});
