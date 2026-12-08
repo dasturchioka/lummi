@@ -13,15 +13,15 @@ Avvalgi versiyadagi xato: reja 5 bandli qisqa ro'yxatga qarab tuzilgan edi, haqi
 | 5 | Gramm hisobi | **Done** | v1.0.14, prod'da (ADR 0046) |
 | 1 | «Доставлен» avtomatik (72 soat) | **Done (8-dek)**, prod'da hali yo'q | ADR 0049, `AutoDeliver` sweep, sozlama o'chiq. Qoldi: «olmadim» deganda qo'lda qaytarish (ball daftari bilan) |
 | 1 | Bitta chegirma yoki ball qoidasi | **Done** | ADR 0051. Sertifikat va ball `quote()` da: ball lotlardan (avval tugaydigani) sarflanadi, 30 % chegara, xush kelibsiz ballari buyurtma ≥150 000 da, bekor qilsa lotlarga qaytadi (tugagan lot qayta tirilmaydi). Ball yig'ish tayyor (migratsiya 0057, `points-accrual` sweep: Доставлен da lot, 7 kundan keyin keladi, foiz buyurtmada muzlatiladi). Muddat tugashi (`expire`) va 03:00 daraja sweep'i tayyor (ko'tarilish darhol, tushish 14 kun ogohlantirish + oyiga bir). Sertifikat berish tayyor (Discovery set «Доставлен» → 50 000 / 30 kun, foizli huquq o'rniga; Uzum kodi botda; manba buyurtma qaytarilsa yopiladi). Xush kelibsiz (ro'yxatdan o'tganda) va sharh ballari (e'lon qilinganda, bir marta) tayyor. Qaytarishda clawback, daraja xabarlari (bot), Profil ekrani (GET /me/club + Mini App) va admin'da daraja jadvalini tahrirlash tayyor. Admin «Loyalty» (balans, qo'lda ball, Uzum kodlari) va bot xabarlari tayyor: sertifikat berildi (yetkazilgan xabar ichida), sertifikat eslatmalari (7 va 1 kun), «ball keldi», «ball kuyadi» (`ClubNotices`, 10:00 Toshkent). Qoldi: referral, savat maslahatlari, staging'da ko'z bilan sinov |
-| 1 | To'liq hajmli to'plamlar (2–5 atir, 30/50 ml) | Not Started | |
-| 2 | LUMMI Club: ball, 3 daraja, sharh bonusi, sertifikat 50 000, Uzum kodi LUMMI50 | In Progress | Jadvallar, sozlamalar, ADR 0050 tayyor (8-dek). Ball yig'ish/sarflash, sertifikat berish, Profil, admin hali yo'q |
-| 3 | Referral | Not Started | |
+| 1 | To'liq hajmli to'plamlar (2–5 atir, 30/50 ml) | **Done (9-dek)**, prod'da v1.0.18 | 2–10 atirli, 5/10/30 ml setlar va konstruktor (ADR 0047, 0048, 0052) |
+| 2 | LUMMI Club: ball, 3 daraja, sharh bonusi, sertifikat 50 000, Uzum kodi LUMMI50 | **Kod tayyor**, prod'da v1.0.18 | Ball, daraja, sertifikat, Profil, admin «Loyalty», bot xabarlari tayyor. Qoldi: staging'da ko'z bilan QA, prod'da yoqish |
+| 3 | Referral | **Backend done** | ADR 0053, migratsiya 0061. `r_<code>` havola, do'stga 25 000 (99 000 dan, birinchi buyurtma), taklif qilganga 25 000 ball «Доставлен» + 7 kun, oyiga 10 ta, himoya (o'z telefoni/oluvchisi/punkti). Dastur `referral.enabled` bilan o'chiq yetkaziladi. Qoldi: Profil «Подарить другу» ekrani, admin «Рефералы» sahifasi, ulashish kartasi |
 | 3 | Bayram kampaniyalari, tug'ilgan kun (darajaga qarab sovg'a) | Partial | Tug'ilgan kun va xabarlar bor (hozir 20 %), kampaniya yo'q |
 | 4 | Aqlli xabarnomalar, savat maslahatlari | Partial | Yuborish (outbox, bot), sharh/zaxira/to'plam eslatmalari bor. Yangi 7 ssenariy yo'q |
 | 6 | Egasi uchun moliya + marketing | Not Started | Bosh sahifada faqat sof sotuv; kampaniya havolalari va promokod hisoboti bor, xarajat yo'q |
 | 7 | AI tanlov, test, ishga tushirish | Not Started | Chek uchun OpenAI mijozi bor (qayta ishlatiladi) |
 
-Taxminiy tayyorlik: ~10–15 % (7 blokdan 1 tasi to'liq, 2 tasi qisman).
+Taxminiy tayyorlik (2026-12-09): ~55–60 % (7 blokdan 4 tasi kodda tayyor, 2 tasi qisman, 2 tasi boshlanmagan: referral/6/7).
 
 ## 2. Kun-kunlik reja (4–14 dekabr)
 

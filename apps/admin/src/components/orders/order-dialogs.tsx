@@ -1013,6 +1013,9 @@ function discountEffect(
   const day = formatCalendarDate(discount.lastDay, language);
   if (discount.type === 'birthday_coupon')
     return fill(discount.lost === null ? r.couponBack : r.couponLost, { day });
+  if (discount.type === 'friend_gift') {
+    return discount.lost === null ? r.giftBack : r.giftLost;
+  }
   if (discount.type === 'certificate') {
     if (discount.lost === 'closed') return r.certClosed;
     return fill(discount.lost === null ? r.certBack : r.certLost, { day });

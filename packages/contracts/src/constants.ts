@@ -198,6 +198,31 @@ const CAMPAIGN_CODE_CHARS = '[A-Za-z0-9_-]{3,40}';
 export const CAMPAIGN_CODE_PATTERN = new RegExp(`^${CAMPAIGN_CODE_CHARS}$`);
 export const CAMPAIGN_START_PARAM = new RegExp(`^l_(${CAMPAIGN_CODE_CHARS})$`);
 
+/**
+ * A friend's referral link (ADR 0053): `startapp=r_<code>`, a personal code of 8 letters/digits
+ * (no 0 O 1 I L). Told apart from a campaign's `l_` by its prefix.
+ */
+export const REFERRAL_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
+export const REFERRAL_START_PARAM = /^r_([A-HJ-NP-Z2-9]{8})$/i;
+export const referralStartParam = (code: string): string => `r_${code}`;
+
+/** The referral code of a launch parameter, or null when it is any other kind of target. */
+export const referralCodeOf = (param: string | null | undefined): string | null =>
+  (param && REFERRAL_START_PARAM.exec(param)?.[1]?.toUpperCase()) || null;
+
+/** Why a referral link or order was refused (ADR 0053); the admin's list words each. */
+export const REFERRAL_ATTEMPT_REASONS = [
+  'unknown_code',
+  'self',
+  'has_orders',
+  'already_invited',
+  'same_phone',
+  'same_recipient',
+  'same_point',
+  'monthly_limit',
+  'disabled',
+] as const;
+
 /** The `startapp` value of a campaign link. */
 export const campaignStartParam = (code: string): string => `l_${code}`;
 

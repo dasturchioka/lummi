@@ -684,6 +684,83 @@ export const settingDefinitions = {
       uz: 'Berilgandan (mini-ilova) yoki kod kiritilganidan (Uzum) boshlab hisoblanadi.',
     },
   },
+  /** Referral «Подари другу 25 000» (ADR 0053, TZ Etap 2 §2.5). Off until the owner switches it on. */
+  'referral.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'shop',
+    label: { ru: 'Реферальная программа включена', uz: 'Referal dasturi yoqilgan' },
+    hint: {
+      ru: 'Пока выключена, ссылки друзей ничего не дают.',
+      uz: 'Oʻchiq boʻlsa, doʻstlar havolalari hech narsa bermaydi.',
+    },
+  },
+  'referral.giftAmount': {
+    schema: z.number().int().min(1).max(10000000),
+    default: 25000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Подарок другу, сум', uz: 'Doʻstga sovgʻa, soʻm' },
+    hint: {
+      ru: 'Скидка на первый заказ друга. Сумма фиксируется при переходе по ссылке.',
+      uz: 'Doʻstning birinchi buyurtmasiga chegirma. Summa havoladan oʻtganda qotiriladi.',
+    },
+  },
+  'referral.giftMinOrder': {
+    schema: z.number().int().min(0).max(10000000),
+    default: 99000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Заказ друга от, сум', uz: 'Doʻst buyurtmasi, soʻmdan' },
+    hint: {
+      ru: 'Подарок работает на заказ от этой суммы товаров.',
+      uz: 'Sovgʻa tovarlar shu summadan boshlangan buyurtmada ishlaydi.',
+    },
+  },
+  'referral.giftValidDays': {
+    schema: z.number().int().min(1).max(365),
+    default: 30,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Подарок действует, дней', uz: 'Sovgʻa amal qiladi, kun' },
+    hint: {
+      ru: 'Считается с перехода друга по ссылке.',
+      uz: 'Doʻst havoladan oʻtgan kundan hisoblanadi.',
+    },
+  },
+  'referral.rewardPoints': {
+    schema: z.number().int().min(0).max(10000000),
+    default: 25000,
+    area: 'shop',
+    unit: 'sum',
+    label: { ru: 'Баллы пригласившему', uz: 'Taklif qilganga ball' },
+    hint: {
+      ru: 'Начисляются после доставки заказа друга, с подарком.',
+      uz: 'Doʻstning sovgʻali buyurtmasi yetkazilgach beriladi.',
+    },
+  },
+  'referral.rewardDelayDays': {
+    schema: z.number().int().min(0).max(60),
+    default: 7,
+    area: 'shop',
+    unit: 'days',
+    label: { ru: 'Баллы пригласившему через, дней', uz: 'Taklif qilganga ball, necha kundan keyin' },
+    hint: {
+      ru: 'Дней после «Доставлен» заказа друга (время на возврат).',
+      uz: 'Doʻst buyurtmasi «Доставлен» boʻlgandan keyingi kunlar (qaytarish uchun vaqt).',
+    },
+  },
+  'referral.monthlyLimit': {
+    schema: z.number().int().min(1).max(1000),
+    default: 10,
+    area: 'shop',
+    unit: 'count',
+    label: { ru: 'Бонусов за приглашения в месяц', uz: 'Oyiga taklif bonuslari' },
+    hint: {
+      ru: 'Больше этого за календарный месяц пригласивший не получит; попытка видна в списке.',
+      uz: 'Kalendar oyida bundan koʻp olmaydi; urinish roʻyxatda koʻrinadi.',
+    },
+  },
   /** The longest greeting card text of a gift order («Это подарок», spec Changes 2026-11-07). */
   'orders.giftMessageMaxLength': {
     schema: z.number().int().min(10).max(1000),
@@ -906,6 +983,8 @@ export const settingDefinitions = {
       certificate: thresholdBaseSchema.default('before'),
       // TZ Etap 2 §2.7: with points the threshold counts after they are spent
       points: thresholdBaseSchema.default('after'),
+      // TZ Etap 2 §2.7: a friend's gift counts the threshold after the gift
+      friendGift: thresholdBaseSchema.default('after'),
     }),
     default: {
       upgradeRight: { set: 'before', single_10ml: 'before' },
@@ -913,6 +992,7 @@ export const settingDefinitions = {
       birthdayCoupon: 'after',
       certificate: 'before',
       points: 'after',
+      friendGift: 'after',
     } as const,
     area: 'pricing',
     label: {
@@ -931,6 +1011,7 @@ export const settingDefinitions = {
       birthdayCoupon: { ru: 'Купон ко дню рождения', uz: 'Tugʻilgan kun kuponi' },
       certificate: { ru: 'Сертификат', uz: 'Sertifikat' },
       points: { ru: 'Баллы', uz: 'Ballar' },
+      friendGift: { ru: 'Подарок от друга', uz: 'Doʻstdan sovgʻa' },
     },
     optionLabels: {
       before: { ru: 'До скидки', uz: 'Chegirmadan oldin' },
@@ -959,8 +1040,9 @@ export const settingDefinitions = {
       upgradeRight: z.boolean(),
       birthdayCoupon: z.boolean(),
       certificate: z.boolean().default(false),
+      friendGift: z.boolean().default(false),
     }),
-    default: { upgradeRight: false, birthdayCoupon: false, certificate: false },
+    default: { upgradeRight: false, birthdayCoupon: false, certificate: false, friendGift: false },
     area: 'pricing',
     label: {
       ru: 'Скидка на товары с уценкой',
@@ -974,6 +1056,7 @@ export const settingDefinitions = {
       upgradeRight: { ru: 'Право на апгрейд', uz: 'Yangilash huquqi' },
       birthdayCoupon: { ru: 'Купон ко дню рождения', uz: 'Tugʻilgan kun kuponi' },
       certificate: { ru: 'Сертификат', uz: 'Sertifikat' },
+      friendGift: { ru: 'Подарок от друга', uz: 'Doʻstdan sovgʻa' },
     },
   },
   /** The volumes an upgrade right can discount: Full size (TZ §3.4 «Полный объём»); never 10 ml. */

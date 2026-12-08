@@ -418,7 +418,7 @@ export const adminOrderSchema = z.object({
         .discriminatedUnion('type', [
           z.object({ type: z.literal('promo_code'), code: z.string() }),
           z.object({
-            type: z.enum(['birthday_coupon', 'upgrade_right', 'certificate']),
+            type: z.enum(['birthday_coupon', 'upgrade_right', 'certificate', 'friend_gift']),
             lost: z.enum(['expired', 'closed']).nullable(),
             lastDay: tashkentDaySchema,
           }),

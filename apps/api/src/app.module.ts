@@ -50,6 +50,8 @@ import { OrderStatusService } from './order-status/order-status.service';
 import { ClubAdminController } from './club/club-admin.controller';
 import { ClubAdminService } from './club/club-admin.service';
 import { ClubController } from './club/club.controller';
+import { ReferralsAdminController, ReferralsController } from './club/referrals.controller';
+import { ReferralsService } from './club/referrals.service';
 import { ClubService } from './club/club.service';
 import { CertificateCodesBot } from './club/certificate-codes';
 import { ClubNotices } from './club/club-notices';
@@ -204,6 +206,8 @@ export class AppModule {
         DiscountsController,
         ClubController,
         ClubAdminController,
+        ReferralsController,
+        ReferralsAdminController,
         ReportsController,
         ProfitabilityController,
         PurchasePlanController,
@@ -256,6 +260,7 @@ export class AppModule {
         CertificateCodesBot,
         ClubService,
         ClubAdminService,
+        ReferralsService,
         UpgradeRightReminders,
         CatalogAdminService,
         CatalogImportService,

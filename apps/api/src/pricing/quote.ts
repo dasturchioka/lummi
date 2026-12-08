@@ -50,7 +50,9 @@ export type Entitlement =
     }
   | { type: 'birthday_coupon'; id: number; percent: number; maxAmount: number; expiresAt: Date }
   /** A Club certificate (ADR 0050): a fixed amount off one full-size bottle, never a percent. */
-  | { type: 'certificate'; id: number; amount: number; expiresAt: Date };
+  | { type: 'certificate'; id: number; amount: number; expiresAt: Date }
+  /** A friend's gift (ADR 0053): a fixed amount off the goods of a first order from `minOrder`. */
+  | { type: 'friend_gift'; id: number; amount: number; minOrder: number; expiresAt: Date };
 
 /**
  * A gift code's free item (ADR 0039) as the caller found it: its regular price (the value reports
@@ -85,7 +87,7 @@ export interface RefusedPromoCode {
  * or `none` («Не применять», #39), which applies no discount so the entitlements keep for later.
  */
 export type DiscountChoice =
-  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
+  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate' | 'friend_gift'; id: number }
   | { type: 'promo_code' }
   | { type: 'points' }
   | { type: 'none' };
@@ -169,7 +171,7 @@ export function quote(input: QuoteInput): Quote {
   const itemsSubtotal = sum(billable.map((l) => l.lineTotal));
 
   const fromEntitlements = input.entitlements.flatMap((e) => {
-    const option = entitlementOption(e, billable, settings);
+    const option = entitlementOption(e, billable, itemsSubtotal, settings);
     return option ? [option] : [];
   });
   const entered = input.promoCode;
@@ -315,10 +317,12 @@ function pointsOption(
 function entitlementOption(
   e: Entitlement,
   billable: PricedLine[],
+  itemsSubtotal: number,
   settings: PricingSettings,
 ): DiscountOption | null {
   if (e.type === 'upgrade_right') return upgradeRightOption(e, billable, settings);
   if (e.type === 'certificate') return certificateOption(e, billable, settings);
+  if (e.type === 'friend_gift') return friendGiftOption(e, billable, itemsSubtotal, settings);
   return birthdayOption(e, billable, settings);
 }
 
@@ -346,6 +350,29 @@ function certificateOption(
   return {
     discount: { type: 'certificate', id: e.id, amount, lineKey: target.key },
     base: settings.thresholdBase.certificate,
+    expiresAt: e.expiresAt,
+    growth: null,
+  };
+}
+
+/**
+ * A friend's gift (ADR 0053; TZ §2.5, §2.7): a fixed amount off the eligible goods, offered only on
+ * an order whose items (before any discount, without delivery) reach the gift's minimum, so 85 000
+ * does not pass and 99 000 less 25 000 is 74 000. The free-delivery threshold counts after it.
+ */
+function friendGiftOption(
+  e: Extract<Entitlement, { type: 'friend_gift' }>,
+  billable: PricedLine[],
+  itemsSubtotal: number,
+  settings: PricingSettings,
+): DiscountOption | null {
+  if (itemsSubtotal < e.minOrder) return null;
+  const eligible = eligibleSubtotal(billable, settings.discountsApplyToMarkedDown.friendGift);
+  const amount = Math.min(e.amount, eligible);
+  if (amount === 0) return null;
+  return {
+    discount: { type: 'friend_gift', id: e.id, amount },
+    base: settings.thresholdBase.friendGift,
     expiresAt: e.expiresAt,
     growth: null,
   };
@@ -581,6 +608,11 @@ function assertWholeInputs(input: QuoteInput): void {
   for (const e of input.entitlements) {
     if (e.type === 'certificate') {
       assertSom(`certificate ${e.id} amount`, e.amount);
+      continue;
+    }
+    if (e.type === 'friend_gift') {
+      assertSom(`friend gift ${e.id} amount`, e.amount);
+      assertSom(`friend gift ${e.id} minimum`, e.minOrder);
       continue;
     }
     assertPercent(`${e.type} ${e.id} percent`, e.percent);

@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { WorkerRuntime, type SweepContext } from '../worker/runtime';
 import { readSettings } from '../settings/settings.service';
 import { openPurchaseLots } from './earning';
+import { rewardInviters } from './referrals';
 import { announceTierMoves } from './tier-messages';
 import { expireLots, recalculateTiers } from './tiers';
 
@@ -20,6 +21,8 @@ export class PointsAccrual {
   async run({ now, withTx, outbox }: SweepContext): Promise<void> {
     await withTx(async (tx) => {
       await openPurchaseLots(tx);
+      // the inviters of friends whose gift order has been delivered long enough (ADR 0053)
+      await rewardInviters(tx, now);
       await expireLots(tx, now);
       const local = utcToTashkent(now);
       const { 'club.tierHour': tierHour } = await readSettings(tx, ['club.tierHour']);

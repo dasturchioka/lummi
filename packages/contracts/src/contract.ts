@@ -8,6 +8,14 @@ import {
   certificateCodeBodySchema,
   certificateCodeSchema,
 } from './admin-club';
+import {
+  adminReferralsQuerySchema,
+  adminReferralsSchema,
+  myReferralSchema,
+  openReferralBodySchema,
+  openReferralResultSchema,
+  referralErrorSchema,
+} from './referral';
 import { birthDateErrorSchema, myDiscountsSchema, setBirthDateBodySchema } from './birthday';
 import {
   adminReviewsErrorSchema,
@@ -395,6 +403,13 @@ export const contract = c.router({
       responses: { 200: myClubSchema, 401: birthDateErrorSchema },
       summary: 'Profile «LUMMI Club»: tier, points, certificate and the last moves',
     },
+    referral: {
+      method: 'GET',
+      path: '/me/referral',
+      responses: { 200: myReferralSchema, 401: referralErrorSchema },
+      summary:
+        'Profile «Подари другу»: the personal link, what the friend and the inviter get, and the counts',
+    },
     discounts: {
       method: 'GET',
       path: '/me/discounts',
@@ -670,6 +685,16 @@ export const contract = c.router({
       },
       summary:
         'Log that the signed-in customer opened `l_<code>`, prefill its promo code in the cart, and return the target to route to; 404 for an unknown code (the app lands on Home); a 404 spends one `promo.attemptLimit` attempt of the customer, and past them every open is 429',
+    },
+  },
+  referrals: {
+    open: {
+      method: 'POST',
+      path: '/referrals/open',
+      body: openReferralBodySchema,
+      responses: { 200: openReferralResultSchema, 401: referralErrorSchema },
+      summary:
+        'The signed-in customer opened `r_<code>`: links them to the inviter and freezes the gift when they are a friend without orders; any other case answers `linked: false` and the shop opens as usual (a known code\'s refusal is logged with its reason)',
     },
   },
   checkout: {
@@ -1841,6 +1866,24 @@ const adminReviews = c.router({
   },
 });
 
+/** Referral invitations and refused attempts (ADR 0053): staff read. */
+const adminReferrals = c.router({
+  referrals: {
+    list: {
+      method: 'GET',
+      path: '/admin/referrals',
+      query: adminReferralsQuerySchema,
+      responses: {
+        200: adminReferralsSchema,
+        401: referralErrorSchema,
+        403: referralErrorSchema,
+      },
+      summary:
+        'Staff: the invitations (inviter, friend, gift, status, the inviter\'s reward) and the refused attempts with their reason, newest first',
+    },
+  },
+});
+
 /** The owner's «Loyalty»: a customer's points and the Uzum card codes (ADR 0050). Owner only. */
 const adminClub = c.router({
   club: {
@@ -2450,6 +2493,7 @@ export const adminContract = c.router({
   ...adminReviews,
   ...adminBirthdayCoupons,
   ...adminClub,
+  ...adminReferrals,
   ...adminReports,
   ...adminPurchasePlan,
   ...adminHome,

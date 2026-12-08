@@ -428,6 +428,13 @@
       "when": 1796750772587,
       "tag": "0060_constructor_any_ml",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796761282980,
+      "tag": "0061_referral",
+      "breakpoints": true
     }
   ]
 }

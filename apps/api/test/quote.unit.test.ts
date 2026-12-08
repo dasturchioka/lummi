@@ -469,6 +469,7 @@ describe('quote(): upgrade right (ADR 0003, 0007, 0009)', () => {
             upgradeRight: true,
             birthdayCoupon: false,
             certificate: false,
+            friendGift: false,
           },
         },
       },
@@ -834,6 +835,7 @@ describe('quote(): birthday coupon (ADR 0007, 0008, 0009)', () => {
             upgradeRight: false,
             birthdayCoupon: true,
             certificate: false,
+            friendGift: false,
           },
         },
       },
@@ -2080,6 +2082,83 @@ describe('quote(): paying with Club points (TZ Etap 2 §2.4, §2.7; ADR 0051)', 
         promoCode: percentPromo('TEN', 10),
       },
       expected: { discount: { type: 'promo_code' } },
+    },
+  ]);
+});
+
+/** A friend's gift (ADR 0053): 25 000 so'm off the goods of a first order from 99 000. */
+function friendGift(id: number, amount = 25_000, minOrder = 99_000): Entitlement {
+  return { type: 'friend_gift', id, amount, minOrder, expiresAt: IN_20_DAYS };
+}
+
+describe("quote(): a friend's gift (TZ Etap 2 §2.5, §2.7; ADR 0053)", () => {
+  runTable([
+    {
+      // the 5 × 5 ml set at 99 000 less the gift is 74 000 (TZ §2.5)
+      name: 'an order of exactly 99 000 takes 25 000 off: 74 000 of goods',
+      given: { lines: [set('set5', 99_000)], entitlements: [friendGift(4)] },
+      expected: {
+        itemsSubtotal: 99_000,
+        discount: { type: 'friend_gift', id: 4, amount: 25_000 },
+        thresholdBase: 'after',
+        thresholdBaseAmount: 74_000,
+        deliveryFee: TARIFF,
+        total: 74_000 + TARIFF,
+      },
+    },
+    {
+      // TZ acceptance: an 85 000 order does not pass
+      name: 'an order of 85 000 is below the minimum: no gift',
+      given: { lines: [set('set', 85_000)], entitlements: [friendGift(4)] },
+      expected: { discount: null, total: 85_000 + TARIFF },
+    },
+    {
+      name: 'the minimum counts the goods before any discount, delivery excluded',
+      given: { lines: [set('set', 98_999)], entitlements: [friendGift(4)] },
+      expected: { discount: null },
+    },
+    {
+      name: 'it never takes off more than the goods cost',
+      given: {
+        lines: [set('set', 30_000)],
+        entitlements: [friendGift(4, 25_000, 0)],
+      },
+      expected: { discount: { type: 'friend_gift', amount: 25_000 }, total: 5_000 + TARIFF },
+    },
+    {
+      name: 'the free-delivery threshold counts after the gift: 299 000 − 25 000 = 274 000 still ships free',
+      given: { lines: [volume('g50', GUIDANCE, 50, 299_000)], entitlements: [friendGift(4)] },
+      expected: { discount: { amount: 25_000 }, deliveryFee: 0, total: 274_000 },
+    },
+    {
+      name: 'a marked-down line is not discounted unless the flag allows it (ADR 0008)',
+      given: {
+        lines: [
+          volume('g50', GUIDANCE, 50, 299_000, { markdown: { price: 249_000, endsAt: null } }),
+        ],
+        entitlements: [friendGift(4)],
+      },
+      expected: { discount: null },
+    },
+    {
+      // one discount only: the certificate's 50 000 beats the friend's 25 000, the gift is an alternative
+      name: 'beside a certificate the lower total wins and the other is an alternative',
+      given: {
+        lines: [volume('g50', GUIDANCE, 50, 299_000)],
+        entitlements: [friendGift(4), certificate(7)],
+      },
+      expected: {
+        discount: { type: 'certificate', id: 7, amount: 50_000 },
+        total: 249_000,
+        alternatives: [
+          {
+            discount: { type: 'friend_gift', id: 4, amount: 25_000 },
+            deliveryFee: 0,
+            total: 274_000,
+            cheaperBy: 0,
+          },
+        ],
+      },
     },
   ]);
 });

@@ -109,6 +109,8 @@ export const customers = pgTable(
     clubTier: text('club_tier'),
     clubTierSince: timestamp('club_tier_since', { withTimezone: true }),
     clubTierDowngradeNoticeAt: timestamp('club_tier_downgrade_notice_at', { withTimezone: true }),
+    /** The personal referral code in `startapp=r_<code>` (ADR 0053), made when first asked for. */
+    referralCode: text('referral_code').unique(),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -805,7 +807,7 @@ export type ActorType = (typeof actorTypeEnum.enumValues)[number];
  * module's `DiscountChoice` has this same shape.
  */
 export type StoredDiscountChoice =
-  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate'; id: number }
+  | { type: 'upgrade_right' | 'birthday_coupon' | 'certificate' | 'friend_gift'; id: number }
   | { type: 'promo_code' }
   | { type: 'points' }
   | { type: 'none' };
@@ -2392,6 +2394,10 @@ export const pointsLots = pgTable(
     uniqueIndex('points_lots_welcome_idx')
       .on(t.customerId)
       .where(sql`${t.kind} = 'welcome'`),
+    // a friend's order rewards its inviter once (ADR 0053)
+    uniqueIndex('points_lots_referral_order_idx')
+      .on(t.orderId)
+      .where(sql`${t.kind} = 'referral'`),
     check(
       'points_lots_terms_check',
       sql`${t.amount} > 0 and ${t.remaining} between 0 and ${t.amount} and ${t.expiresAt} > ${t.availableAt} and (${t.percent} is null or ${t.percent} between 1 and 100)`,
@@ -2512,3 +2518,80 @@ export const certificates = pgTable(
 
 export type CertificateRow = typeof certificates.$inferSelect;
 export type CertificateCodeRow = typeof certificateCodes.$inferSelect;
+
+// ---- Referral «Подари другу 25 000» (ADR 0053)
+
+export const REFERRAL_ATTEMPT_REASONS = [
+  'unknown_code',
+  'self',
+  'has_orders',
+  'already_invited',
+  'same_phone',
+  'same_recipient',
+  'same_point',
+  'monthly_limit',
+  'disabled',
+] as const;
+export type ReferralAttemptReason = (typeof REFERRAL_ATTEMPT_REASONS)[number];
+export const referralAttemptReasonEnum = pgEnum('referral_attempt_reason', REFERRAL_ATTEMPT_REASONS);
+
+/**
+ * One friend brought by a personal link (ADR 0053): `invitee_id` is unique, so a friend has one
+ * inviter ever. The gift's terms are frozen at the click. Its state is derived like a certificate's
+ * (ADR 0005): active while no order holds it, it is not closed and not expired; a cancel or return
+ * of the holding order clears the link within validity. The inviter's reward lot is set once, by
+ * the sweep, after the order that used the gift has been delivered for the delay.
+ */
+export const referrals = pgTable(
+  'referrals',
+  {
+    id: id(),
+    inviterId: bigint('inviter_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    inviteeId: bigint('invitee_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id)
+      .unique(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull(),
+    giftAmount: integer('gift_amount').notNull(),
+    giftMinOrder: integer('gift_min_order').notNull(),
+    giftExpiresAt: timestamp('gift_expires_at', { withTimezone: true }).notNull(),
+    giftUsedByOrderId: bigint('gift_used_by_order_id', { mode: 'number' }).references(
+      () => orders.id,
+    ),
+    giftClosedAt: timestamp('gift_closed_at', { withTimezone: true }),
+    rewardLotId: bigint('reward_lot_id', { mode: 'number' }).references(() => pointsLots.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('referrals_inviter_idx').on(t.inviterId),
+    uniqueIndex('referrals_used_by_order_idx')
+      .on(t.giftUsedByOrderId)
+      .where(sql`${t.giftUsedByOrderId} is not null`),
+    check(
+      'referrals_terms_check',
+      sql`${t.giftAmount} > 0 and ${t.giftMinOrder} >= 0 and ${t.giftExpiresAt} > ${t.openedAt} and ${t.inviterId} <> ${t.inviteeId}`,
+    ),
+  ],
+);
+
+/** A link open or an order the program refused, with the reason, for the admin's list (ADR 0053). */
+export const referralAttempts = pgTable(
+  'referral_attempts',
+  {
+    id: id(),
+    inviterId: bigint('inviter_id', { mode: 'number' }).references(() => customers.id),
+    inviteeId: bigint('invitee_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    code: text('code').notNull(),
+    reason: referralAttemptReasonEnum('reason').notNull(),
+    orderId: bigint('order_id', { mode: 'number' }).references(() => orders.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('referral_attempts_created_idx').on(t.createdAt)],
+);
+
+export type ReferralRow = typeof referrals.$inferSelect;
+export type ReferralAttemptRow = typeof referralAttempts.$inferSelect;

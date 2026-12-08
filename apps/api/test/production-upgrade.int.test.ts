@@ -13,7 +13,7 @@ import { describe, expect, it, inject } from 'vitest';
  * migration after each release; until then it guards the deploy of the next one (CLAUDE.md:
  * migrations stay backward compatible for one release).
  */
-const PRODUCTION = '0058_points_lot_notices'; // v1.0.17
+const PRODUCTION = '0060_constructor_any_ml'; // v1.0.18
 
 const drizzleDir = fileURLToPath(new URL('../../../packages/db/drizzle', import.meta.url));
 const COLUMNS = `slug, code, name, original_brand, type, season, time_of_day, longevity_ru,

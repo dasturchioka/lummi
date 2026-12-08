@@ -156,6 +156,7 @@ export const cartSchema = z.object({
       z.object({ type: z.literal('birthday_coupon') }),
       z.object({ type: z.literal('upgrade_right'), source: upgradeRightSourceSchema }),
       z.object({ type: z.literal('certificate') }),
+      z.object({ type: z.literal('friend_gift') }),
       z.object({ type: z.literal('points') }),
     ])
     .nullable(),
@@ -189,6 +190,12 @@ export const cartSchema = z.object({
         lastDay: z.string(),
         cheaperBy: som,
       }),
+      z.object({
+        type: z.literal('friend_gift'),
+        id: z.number().int(),
+        lastDay: z.string(),
+        cheaperBy: som,
+      }),
     ])
     .nullable(),
 });
@@ -208,7 +215,7 @@ export const setCartLineBodySchema = z.object({ qty: z.number().int().min(1).max
  */
 export const discountChoiceSchema = z.discriminatedUnion('type', [
   z.object({
-    type: z.enum(['upgrade_right', 'birthday_coupon', 'certificate']),
+    type: z.enum(['upgrade_right', 'birthday_coupon', 'certificate', 'friend_gift']),
     id: z.number().int().positive(),
   }),
   z.object({ type: z.literal('promo_code') }),
