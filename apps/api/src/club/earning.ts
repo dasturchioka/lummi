@@ -74,6 +74,8 @@ export async function openPurchaseLots(tx: DbOrTx): Promise<number> {
         eq(orders.status, 'delivered'),
         isNotNull(orders.clubPercent),
         gte(orderEvents.createdAt, launch.at),
+        // an order earning under 1 so'm is never selected, or enough of them would fill the batch for good
+        sql`(${orders.itemsSubtotal} - ${orders.discountAmount}) * ${orders.clubPercent} / 100 >= 1`,
         sql`not exists (select 1 from points_lots l where l.order_id = ${orders.id} and l.kind = 'purchase')`,
       ),
     )

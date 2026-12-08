@@ -1047,6 +1047,25 @@ describe('Club points of a delivered order (ADR 0050; TZ Etap 2 §2.4)', () => {
     expect(await lotsOf(o.id)).toHaveLength(1);
   });
 
+  it('opens no lot for an order that earns under 1 so’m, and does not get stuck on it', async () => {
+    await clubOn(t.edges.clock.now());
+    const number = await deliveredOrder();
+    const o = await orderRow(number);
+    await t.db
+      .update(orders)
+      .set({
+        itemsSubtotal: 10,
+        discountAmount: 0,
+        thresholdBaseAmount: 10,
+        deliveryFee: 25_000,
+        total: 25_010,
+        amountDue: 25_010,
+      })
+      .where(eq(orders.id, o.id));
+    await tick();
+    expect(await lotsOf(o.id)).toHaveLength(0);
+  });
+
   it('does nothing while the Club is off', async () => {
     const number = await deliveredOrder();
     await tick();
