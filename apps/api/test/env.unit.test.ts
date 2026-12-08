@@ -105,6 +105,12 @@ describe('parseEnv', () => {
     );
   });
 
+  it('keeps the bot from overwriting its Telegram profile unless asked (BOT_SET_PROFILE)', () => {
+    expect(parseEnv(valid).BOT_SET_PROFILE).toBe(false);
+    expect(parseEnv({ ...valid, BOT_SET_PROFILE: 'true' }).BOT_SET_PROFILE).toBe(true);
+    expect(() => parseEnv({ ...valid, BOT_SET_PROFILE: 'yes' })).toThrow(/BOT_SET_PROFILE/);
+  });
+
   it('refuses the dev-only admin sign-in in production, allows it elsewhere', () => {
     expect(() =>
       parseEnv({

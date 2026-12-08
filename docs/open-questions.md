@@ -112,6 +112,11 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 
 - **Broadcast button label (#14).** The link button under a broadcast reads a fixed «Открыть» / «Ochish». Does the owner want to write the label per broadcast (RU and UZ)? Default until answered: fixed.
 
+## The bot's profile (2026-12-06)
+
+- Our proposed description, about line and `/start` command text (RU + UZ, `packages/i18n/src/bot.ts` → `bot.profile`) go to the customer for approval; the bot sets them at every start only with `BOT_SET_PROFILE=true`, which stays off until he approves (it would overwrite what he set in BotFather). If he wants other words, they change in that one place.
+- The bot's name and photo are not set by code (the customer owns the bot). Ask him to set the photo to `materials/logo-pack/LUMMI_avatar_stone-1024.png` (the «L.» monogram on Stone) in BotFather, or hand over the token at launch.
+
 ## Info pages (ticket #21)
 - The info pages are seeded as drafts from the TZ appendix and wait for the customer's approval (the owner ticks «Текст готов» in the admin). The public offer is a placeholder until the customer's lawyer sends the text.
 - Returns window «[3] дней» is written as «3 дней»: confirm the number, and have the customer's lawyer check the whole returns text (the 3-day window and the rule for opened perfume). The FAQ's first question was reworded to avoid the banned word «оригинал»; confirm the wording. Longevity in the FAQ reads «до 24 часов» (customer, 2026-11-07), not the draft's «[8–12] часов».
@@ -207,7 +212,6 @@ Recorded in `docs/spec.md` → Changes 2026-11-07 (design approved; catalog guid
 - **Densities:** all 82 start as the TZ's estimates; the owner measures 100 ml of the best sellers (10 to 15 first) and types them on the card.
 - **Net weight with a tare** (container minus tare, in a count): built on the owner's instruction (2026-12-06) although the customer said the same day it was not needed. It is an optional field: `tareGrams` on the concentrate count, valid only with `grams` (then the gross), never above it; the count is gross less tare, exact to the milligram, and the history records `grossMg` and `tareMg`. A count without it behaves as before. (The spirit's receipt in litres or kg is built.)
 - **Cost uses each fragrance's own density** (done 2026-12-06, as the TZ writes). New costs move by up to 1.3 % against the default-density figures; order costs already frozen keep theirs.
-
 
 ## Sets of 30 ml vials (owner's request 2026-12-06, ADR 0048)
 - **His & Hers and any other 2 × 30 ml set:** the owner adds it in the panel or through Claude (vial ml 30, 2 to 10 fragrances, price, description, photo). Asked of the customer: which fragrances go in each pair, the price, the photo.

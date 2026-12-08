@@ -50,6 +50,15 @@ export const envSchema = z
     FILES_DIR: z.string().min(1).default('./media'),
     /** polling: local dev (one poller per token); webhook: staging and production; off: tests, API-only runs. */
     BOT_MODE: z.enum(botModes).default('off'),
+    /**
+     * Whether the bot sets its description, about line and commands menu in Telegram at every start
+     * (`BotService.setProfile`). Off by default: it overwrites what was set by hand in BotFather, and
+     * the texts are our proposal until the customer approves them (open-questions, «The bot's profile»).
+     */
+    BOT_SET_PROFILE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     /** Public https URL Telegram posts updates to (webhook mode), and the secret it echoes in a header. */
     WEBHOOK_URL: z.string().url().optional(),
     WEBHOOK_SECRET: z
