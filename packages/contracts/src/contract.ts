@@ -1,6 +1,13 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { myClubSchema } from './club';
+import {
+  adminAdjustPointsBodySchema,
+  adminClubErrorSchema,
+  adminCustomerClubSchema,
+  certificateCodeBodySchema,
+  certificateCodeSchema,
+} from './admin-club';
 import { birthDateErrorSchema, myDiscountsSchema, setBirthDateBodySchema } from './birthday';
 import {
   adminReviewsErrorSchema,
@@ -1826,6 +1833,80 @@ const adminReviews = c.router({
   },
 });
 
+/** The owner's «Loyalty»: a customer's points and the Uzum card codes (ADR 0050). Owner only. */
+const adminClub = c.router({
+  club: {
+    customer: {
+      method: 'GET',
+      path: '/admin/customers/:id/club',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      responses: {
+        200: adminCustomerClubSchema,
+        401: adminClubErrorSchema,
+        403: adminClubErrorSchema,
+        404: adminClubErrorSchema,
+      },
+      summary:
+        'Owner only: one customer’s tier, balance, lots and history, as the ledger holds them',
+    },
+    adjust: {
+      method: 'POST',
+      path: '/admin/customers/:id/points',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: adminAdjustPointsBodySchema,
+      responses: {
+        200: adminCustomerClubSchema,
+        401: adminClubErrorSchema,
+        403: adminClubErrorSchema,
+        404: adminClubErrorSchema,
+        409: adminClubErrorSchema,
+        422: adminClubErrorSchema,
+      },
+      summary:
+        'Owner only: add points (a manual lot) or take them (from the lots ending first, never below zero) with a reason; audited',
+    },
+    codes: {
+      method: 'GET',
+      path: '/admin/club/codes',
+      responses: {
+        200: z.object({ items: z.array(certificateCodeSchema) }),
+        401: adminClubErrorSchema,
+        403: adminClubErrorSchema,
+      },
+      summary: 'Owner only: the Uzum card codes with their activations',
+    },
+    createCode: {
+      method: 'POST',
+      path: '/admin/club/codes',
+      body: certificateCodeBodySchema,
+      responses: {
+        201: certificateCodeSchema,
+        401: adminClubErrorSchema,
+        403: adminClubErrorSchema,
+        409: adminClubErrorSchema,
+        422: adminClubErrorSchema,
+      },
+      summary: 'Owner only: a new code for a new batch of cards (TZ §2.3); audited',
+    },
+    updateCode: {
+      method: 'PUT',
+      path: '/admin/club/codes/:id',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: certificateCodeBodySchema,
+      responses: {
+        200: certificateCodeSchema,
+        401: adminClubErrorSchema,
+        403: adminClubErrorSchema,
+        404: adminClubErrorSchema,
+        409: adminClubErrorSchema,
+        422: adminClubErrorSchema,
+      },
+      summary:
+        'Owner only: change a code’s amount, days, limit or switch it off; certificates already given keep their terms; audited',
+    },
+  },
+});
+
 /** Birthday coupons report (#55): owner only, read-only. */
 const adminBirthdayCoupons = c.router({
   birthdayCoupons: {
@@ -2360,6 +2441,7 @@ export const adminContract = c.router({
   ...adminCampaigns,
   ...adminReviews,
   ...adminBirthdayCoupons,
+  ...adminClub,
   ...adminReports,
   ...adminPurchasePlan,
   ...adminHome,
