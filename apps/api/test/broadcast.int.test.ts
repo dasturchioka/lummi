@@ -20,7 +20,6 @@ import { BROADCAST_ATTEMPTS, BroadcastService } from '../src/broadcast/broadcast
 import { SettingsService } from '../src/settings/settings.service';
 import { createTestApp, type StaffSession, type TestApp } from './harness/test-app';
 
-
 let t: TestApp;
 let svc: BroadcastService;
 let owner: StaffSession;
@@ -228,7 +227,9 @@ describe('sending', () => {
     // Send order isn't fixed, and a recipient reuses the file_id only if an earlier send already
     // stored it: each photo is either the uploaded image's exact bytes or a file_id, and at least
     // one carried the bytes.
-    const photos = [ru, uz].map((c) => to(c.telegramId).photo as { bytes?: Uint8Array; fileId?: string });
+    const photos = [ru, uz].map(
+      (c) => to(c.telegramId).photo as { bytes?: Uint8Array; fileId?: string },
+    );
     for (const p of photos) {
       if (p.bytes) expect(Buffer.from(p.bytes).equals(png)).toBe(true);
       else expect(typeof p.fileId).toBe('string');

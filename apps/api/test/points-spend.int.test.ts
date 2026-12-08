@@ -32,6 +32,10 @@ beforeEach(async () => {
     .insert(settings)
     .values({ key: 'club.enabled', value: true, updatedAt: new Date('2026-12-01T00:00:00Z') })
     .onConflictDoUpdate({ target: settings.key, set: { value: true } });
+  // the welcome gift is tested on its own (club-bonus); here the balance is what each test sets
+  await t.db
+    .insert(settings)
+    .values({ key: 'club.welcome.points', value: 0, updatedAt: new Date('2026-12-01T00:00:00Z') });
 });
 
 const ali: TestUser = { id: 96, first_name: 'Ali', language_code: 'ru' };

@@ -90,11 +90,17 @@ async function place(opts: { discovery?: number; builder?: { slugs: string[]; qt
   return { client, number: res.body.number };
 }
 
-const clubOn = () =>
-  t.db
+const clubOn = async () => {
+  await t.db
     .insert(settings)
     .values({ key: 'club.enabled', value: true, updatedAt: t.edges.clock.now() })
     .onConflictDoUpdate({ target: settings.key, set: { value: true } });
+  // the welcome gift is tested on its own (club-bonus); a balance would change these quotes
+  await t.db
+    .insert(settings)
+    .values({ key: 'club.welcome.points', value: 0, updatedAt: t.edges.clock.now() })
+    .onConflictDoUpdate({ target: settings.key, set: { value: 0 } });
+};
 const certOf = async () => (await t.db.select().from(certificates))[0];
 
 describe('the Discovery set certificate (TZ Etap 2 §2.3; ADR 0050)', () => {

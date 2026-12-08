@@ -61,20 +61,35 @@ describe('matching the oil price list to the catalog by brand and name', () => {
   const m = matchOilPrices(CATALOG, LIST);
   const price = (code: string) => m.matched.get(code)?.oilPrice;
 
-  it('matches across accents and the list\'s brand spellings', () => {
-    expect([price('030'), price('037'), price('006'), price('042'), price('062'), price('053'), price('060')]).toEqual([
-      1001, 1002, 1003, 1004, 1005, 1006, 1007,
-    ]);
+  it("matches across accents and the list's brand spellings", () => {
+    expect([
+      price('030'),
+      price('037'),
+      price('006'),
+      price('042'),
+      price('062'),
+      price('053'),
+      price('060'),
+    ]).toEqual([1001, 1002, 1003, 1004, 1005, 1006, 1007]);
   });
 
   it('takes the whole names the list writes differently', () => {
-    expect([price('005'), price('012'), price('013'), price('014'), price('026'), price('040')]).toEqual([
-      1008, 1009, 1010, 1011, 1012, 1013,
-    ]);
+    expect([
+      price('005'),
+      price('012'),
+      price('013'),
+      price('014'),
+      price('026'),
+      price('040'),
+    ]).toEqual([1008, 1009, 1010, 1011, 1012, 1013]);
   });
 
   it('carries tier, supplier and invoice with the price', () => {
-    expect(m.matched.get('030')).toMatchObject({ tier: 'premium', supplier: 'Test Oils', invoice: 'INV-1' });
+    expect(m.matched.get('030')).toMatchObject({
+      tier: 'premium',
+      supplier: 'Test Oils',
+      invoice: 'INV-1',
+    });
   });
 
   it('reports what is left on either side', () => {
@@ -129,7 +144,10 @@ describe('reading the oil price file: a bad file or row never stops the deploy',
     ['not a list', JSON.stringify({ name: 'YSL Libre', oilPrice: 1000 })],
   ])('skips the whole fill with one line on %s', async (_n, content) => {
     const c = collect();
-    expect(loadOilPriceList(await file(content), c.log)).toEqual({ ok: false, skipped: 'unreadable' });
+    expect(loadOilPriceList(await file(content), c.log)).toEqual({
+      ok: false,
+      skipped: 'unreadable',
+    });
     expect(c.lines).toHaveLength(1);
   });
 
@@ -161,7 +179,14 @@ describe('reading the oil price file: a bad file or row never stops the deploy',
       rejected: 8,
     });
     expect(c.lines).toHaveLength(8);
-    for (const [i, name] of ['Zero Price', 'Fraction Price', 'Too Dear', 'Text Price', 'Gold Tier', 'Long Supplier'].entries()) {
+    for (const [i, name] of [
+      'Zero Price',
+      'Fraction Price',
+      'Too Dear',
+      'Text Price',
+      'Gold Tier',
+      'Long Supplier',
+    ].entries()) {
       expect(c.lines[i]).toContain(name);
     }
     expect(c.lines[1]).toContain('oilPrice');
@@ -173,8 +198,17 @@ describe('reading the oil price file: a bad file or row never stops the deploy',
 
   it('the seed step returns the skip without touching the database', async () => {
     const c = collect();
-    const noDb = new Proxy({}, { get: () => { throw new Error('database touched'); } }) as Db;
-    await expect(seedOilPrices(noDb, await dir(), c.log)).resolves.toEqual({ skipped: 'unreadable' });
+    const noDb = new Proxy(
+      {},
+      {
+        get: () => {
+          throw new Error('database touched');
+        },
+      },
+    ) as Db;
+    await expect(seedOilPrices(noDb, await dir(), c.log)).resolves.toEqual({
+      skipped: 'unreadable',
+    });
     expect(c.lines).toHaveLength(1);
   });
 });
