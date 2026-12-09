@@ -2,7 +2,7 @@ import { adminContract } from '@lummi/contracts';
 import { Controller, Inject, UseGuards } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import type { StaffRow } from '@lummi/db';
-import { CurrentStaff, OwnerGuard, StaffGuard } from '../staff/staff.guard';
+import { CurrentStaff, isOwner, OwnerGuard, StaffGuard } from '../staff/staff.guard';
 import { CustomersAdminService } from './customers-admin.service';
 
 /**
@@ -23,9 +23,9 @@ export class CustomersAdminController {
   }
 
   @TsRestHandler(adminContract.customers.get)
-  get() {
+  get(@CurrentStaff() actor: StaffRow) {
     return tsRestHandler(adminContract.customers.get, async ({ params }) => {
-      const customer = await this.customers.get(params.id);
+      const customer = await this.customers.get(params.id, isOwner(actor));
       return customer
         ? { status: 200 as const, body: customer }
         : { status: 404 as const, body: { code: 'not_found' as const } };

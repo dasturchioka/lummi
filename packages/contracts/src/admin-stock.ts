@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { birthDateSchema } from './birthday';
+import { customerCardSchema } from './customer-card';
 import { ORDER_STATUSES } from './order-status';
 import { fragranceStockSchema } from './warehouse';
 
@@ -158,6 +159,8 @@ export const adminCustomerOrderSchema = z.object({
 export const adminCustomerDetailSchema = adminCustomerSchema.extend({
   /** All statuses, newest first. */
   orders: z.array(adminCustomerOrderSchema),
+  /** Club, referral and (owner only) finance (TZ Etap 2 §2.12 В, ADR 0062); absent in an old answer. */
+  card: customerCardSchema.optional(),
 });
 export type AdminCustomerDetail = z.infer<typeof adminCustomerDetailSchema>;
 

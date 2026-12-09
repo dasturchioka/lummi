@@ -1,5 +1,6 @@
 import type {
   AdminCustomer,
+  CustomerCard,
   AdminCustomerDetail,
   AdminCustomersPage,
   CustomersQuery,
@@ -9,7 +10,10 @@ import { AuditService } from '../audit/audit.service';
 import { isPlausibleBirthDate } from '../birthday/birthday.service';
 import type { Edges } from '../edges';
 import { Inject, Injectable } from '@nestjs/common';
+import { ClubService } from '../club/club.service';
+import { customerFinance, paidOrdersOf, referralOf } from '../finance/customer-card';
 import { fulfilledTotal } from '../orders/fulfilled';
+import { readSettings } from '../settings/settings.service';
 import { DB, EDGES } from '../tokens';
 import { containsIgnoringApostrophes } from '../util/apostrophe-match';
 
@@ -28,6 +32,7 @@ export class CustomersAdminService {
     @Inject(DB) private readonly db: Db,
     @Inject(EDGES) private readonly edges: Edges,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(ClubService) private readonly club: ClubService,
   ) {}
 
   /** Per customer: all orders and the Fulfilled total, in one grouped pass over `orders`. */
@@ -90,7 +95,35 @@ export class CustomersAdminService {
     };
   }
 
-  async get(id: number): Promise<AdminCustomerDetail | null> {
+  /**
+   * The club, referral and finance block of the card (TZ Etap 2 §2.12 В, ADR 0062). A manager gets
+   * what serving the customer needs (level, points, certificate, who invited whom); what they
+   * bought and what the shop earned on them is the owner's, so for a manager it is left out here,
+   * not hidden by the screen. `owner` comes from the verified session, never from the client.
+   */
+  private async card(id: number, owner: boolean): Promise<CustomerCard | undefined> {
+    const club = await this.club.me(id);
+    if (!club) return undefined;
+    const now = this.edges.clock.now();
+    let finance: CustomerCard['finance'] = null;
+    if (owner) {
+      const s = await readSettings(this.db, ['club.tierWindowDays']);
+      finance = customerFinance(await paidOrdersOf(this.db, id), now, s['club.tierWindowDays']);
+    }
+    return {
+      club: {
+        enabled: club.enabled,
+        tier: club.tier,
+        balance: club.balance,
+        certificate: club.certificate,
+        history: club.history,
+      },
+      referral: await referralOf(this.db, id),
+      finance,
+    };
+  }
+
+  async get(id: number, owner = false): Promise<AdminCustomerDetail | null> {
     const [customer] = await this.db.select().from(customers).where(eq(customers.id, id));
     if (!customer) return null;
     const list = await this.db
@@ -111,6 +144,7 @@ export class CustomersAdminService {
     return {
       ...this.dto(customer, list.length, stat?.spent ?? 0),
       orders: list.map((o) => ({ ...o, createdAt: o.createdAt.toISOString() })),
+      card: await this.card(id, owner),
     };
   }
 
@@ -148,7 +182,7 @@ export class CustomersAdminService {
       return 'ok' as const;
     });
     if (done !== 'ok') return done;
-    const detail = await this.get(id);
+    const detail = await this.get(id, true);
     return detail ?? 'not_found';
   }
 

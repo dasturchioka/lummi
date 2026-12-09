@@ -41,6 +41,7 @@ export * from './marketing-campaigns';
 export * from './notifications';
 export * from './referral';
 export * from './admin-club';
+export * from './customer-card';
 export * from './upgrade-rights';
 export * from './favourites';
 export * from './reviews';

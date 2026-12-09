@@ -4,6 +4,7 @@ import { formatMoney, formatPhone, type Language } from '@lummi/i18n';
 import { ordersMessages } from '@lummi/i18n/orders';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
+import { CustomerCardBlocks } from '@/components/customers/customer-card';
 import { CustomerClub } from '@/components/customers/customer-club';
 import { CustomerBirthDate } from '@/components/customer-birth-date';
 import { BlockedBadge, TelegramLink } from '@/components/customers-view';
@@ -90,6 +91,9 @@ export function CustomerView({
       </Card>
 
       {club && <CustomerClub customerId={customer.id} initial={club} language={language} t={t} />}
+      {customer.card && (
+        <CustomerCardBlocks card={customer.card} isOwner={isOwner} language={language} t={t} />
+      )}
 
       <h2 className="mb-3 font-display text-[13px] leading-[1.35] tracking-[0.2em] uppercase">
         {c.ordersTitle}
