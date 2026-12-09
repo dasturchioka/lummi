@@ -11,6 +11,7 @@ import {
   orders,
   outbox,
   pointsLots,
+  promoCodes,
   referralAttempts,
   referrals,
   savedPoints,
@@ -403,5 +404,124 @@ describe('C: cart hints and points', () => {
       { ml: 30, points: 7_450 },
       { ml: 50, points: 10_950 },
     ]);
+  });
+});
+
+describe('H: holiday campaign', () => {
+  const body = {
+    name: '8 Марта',
+    startsOn: '2027-03-08',
+    endsOn: '2027-03-10',
+    audience: 'all' as const,
+    audienceDays: null,
+    audienceType: null,
+    benefit: 'percent' as const,
+    value: 15,
+    maxDiscount: null,
+    minOrderTotal: null,
+    textRu: 'С праздником! Ваш код {code}.',
+    textUz: 'Bayram bilan! Kodingiz {code}.',
+  };
+  async function launched() {
+    const mine = await person();
+    const other = await person();
+    await t.db.update(customers).set({ writeAccess: 'granted' }).where(eq(customers.id, mine.id));
+    await t.db.update(customers).set({ writeAccess: 'granted' }).where(eq(customers.id, other.id));
+    const owner = await t.ownerSession();
+    const created = await owner.client.admin.holidays.create({ body });
+    if (created.status !== 201) throw new Error('create');
+    const out = await owner.client.admin.holidays.launch({ params: { id: created.body.id } });
+    expect(out.status).toBe(200);
+    const code = (await t.db.select().from(promoCodes)).find((c) => c.customerId === mine.id)!.code;
+    return { mine, other, code, owner, id: created.body.id };
+  }
+  async function tryCode(user: TestUser, code: string, slug: string) {
+    const { client } = await t.signIn(user);
+    const before = await client.cart.get();
+    if (before.status === 200 && before.body.lines.length === 0)
+      await client.cart.addLine({ body: { slug, ml: 50, qty: 1 } });
+    const res = await client.cart.applyPromoCode({ body: { code } });
+    const cart = await client.cart.get();
+    return { res, cart };
+  }
+
+  it('H1 validity edges (Tashkent): 23:59:59 on 7 March no, 00:00 on 8 March yes (15% of 219 000 = 32 850), 23:59:59 on 10 March yes, 00:00 on 11 March no', async () => {
+    t.edges.clock.set(new Date('2027-03-01T07:00:00Z'));
+    const { mine, other, code } = await launched();
+    const [slug] = await slugs(t, 1);
+    const at = async (iso: string) => {
+      t.edges.clock.set(new Date(iso));
+      const r = await tryCode(mine.user, code, slug!);
+      if (r.cart.status !== 200) throw new Error('cart');
+      return r.cart.body.quote.discount;
+    };
+    expect(await at('2027-03-07T18:59:59Z')).toBeNull();
+    expect(await at('2027-03-07T19:00:00Z')).toMatchObject({ type: 'promo_code', amount: 32_850 });
+    expect(await at('2027-03-10T18:59:59Z')).toMatchObject({ type: 'promo_code', amount: 32_850 });
+    expect(await at('2027-03-10T19:00:00Z')).toBeNull();
+    // another customer never gets it, inside the dates
+    t.edges.clock.set(new Date('2027-03-09T07:00:00Z'));
+    const o = await tryCode(other.user, code, slug!);
+    if (o.cart.status !== 200) throw new Error('cart');
+    expect(o.cart.body.quote.discount).toBeNull();
+  });
+
+  it('H2 launched at 22:00 Tashkent on the first day: nothing sent at night, one message at 10:00, none twice', async () => {
+    t.edges.clock.set(new Date('2027-03-08T17:00:00Z')); // 22:00 on 8 March
+    const { mine } = await launched();
+    await tick();
+    expect((await t.db.select().from(outbox)).filter((r) => /Ваш код/.test(r.text))).toHaveLength(
+      0,
+    );
+    t.edges.clock.set(new Date('2027-03-09T05:00:00Z')); // 10:00 on 9 March
+    await tick();
+    await tick();
+    const msgs = (await t.db.select().from(outbox)).filter((r) => /Ваш код/.test(r.text));
+    expect(msgs.filter((m) => m.chatId === mine.user.id)).toHaveLength(1);
+  });
+
+  it('H3 a code used by an order cannot be used twice; a repeat launch gives nothing more', async () => {
+    t.edges.clock.set(new Date('2027-03-08T07:00:00Z'));
+    const { mine, code, owner, id } = await launched();
+    const [slug] = await slugs(t, 1);
+    const r = await tryCode(mine.user, code, slug!);
+    expect(r.res.status).toBe(200);
+    const { client } = await t.signIn(mine.user);
+    const ordered = await place(client);
+    expect(ordered.status).toBe(201);
+    // 219 000 - 32 850 = 186 150, under 250 000: delivery 25 000
+    if (ordered.status === 201) expect(ordered.body.total).toBe(186_150 + 25_000);
+    await client.cart.addLine({ body: { slug: slug!, ml: 50, qty: 1 } });
+    await client.cart.applyPromoCode({ body: { code } });
+    const cart = await client.cart.get();
+    if (cart.status !== 200) throw new Error('cart');
+    expect(cart.body.quote.discount).toBeNull();
+    const second = await owner.client.admin.holidays.launch({ params: { id } });
+    expect(second.status).not.toBe(200);
+  });
+});
+
+describe('O: opt-out from the Profile', () => {
+  it('O1 PUT /me/marketing stops queued offers: dropped as opted_out, nothing sent', async () => {
+    const p = await person();
+    await t.db.update(customers).set({ writeAccess: 'granted' }).where(eq(customers.id, p.id));
+    const off = await p.c.me.setMarketing({ body: { optOut: true } as never });
+    expect(off.status).toBe(200);
+    await t.db.transaction((tx) =>
+      planMarketing(tx, [
+        {
+          customerId: p.id,
+          scenario: 'repeat_order',
+          dedupeKey: 'x',
+          plannedAt: t.edges.clock.now(),
+          ...twoLanguages((l) => ({ text: `repeat ${l}`, buttons: [] })),
+        },
+      ]),
+    );
+    advance(3 * HOUR);
+    await tick();
+    expect((await t.db.select().from(outbox)).some((r) => /repeat/.test(r.text))).toBe(false);
+    const rows = await t.db.select().from(marketingMessages);
+    expect(rows[0]).toMatchObject({ status: 'dropped', droppedReason: 'opted_out' });
   });
 });
