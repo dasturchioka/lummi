@@ -83,3 +83,43 @@ export type MoneyReport = z.infer<typeof moneyReportSchema>;
 export const financeErrorSchema = z.object({
   code: z.enum(['unauthorized', 'forbidden', 'invalid_range']),
 });
+
+export const rankingQuerySchema = z.object({ from: day, to: day });
+export type RankingQuery = z.infer<typeof rankingQuerySchema>;
+
+export const RANKING_VERDICTS = ['green', 'yellow', 'red', 'none'] as const;
+export type RankingVerdict = (typeof RANKING_VERDICTS)[number];
+
+/** One campaign of «Что работает лучше» (TZ Etap 2 §2.13 п. 4). Money is so'm; null: no base to divide by. */
+export const rankingRowSchema = z.object({
+  campaignId: z.number().int(),
+  name: z.string(),
+  channel: z.string(),
+  spent: som,
+  clicks: z.number().int(),
+  newCustomers: z.number().int(),
+  conversion: z.number().nullable(),
+  cac: som.nullable(),
+  revenue30: som,
+  revenue90: som,
+  profit30: som,
+  profit90: som,
+  /** Profit of the new customers in 90 days ÷ spent. */
+  payback: z.number().nullable(),
+  verdict: z.enum(RANKING_VERDICTS),
+});
+export type RankingRow = z.infer<typeof rankingRowSchema>;
+
+export const rankingReportSchema = z.object({
+  range,
+  rows: z.array(rankingRowSchema),
+  /** Every marketing expense of the range, general marketing included. */
+  totalSpent: som,
+  generalSpent: som,
+  /** New customers of the range whatever their source (a customer with no source too). */
+  newCustomers: z.number().int(),
+  /** The overall price of a customer: all spent ÷ all new customers. */
+  overallCac: som.nullable(),
+  thresholds: z.object({ green: z.number(), yellow: z.number() }),
+});
+export type RankingReport = z.infer<typeof rankingReportSchema>;

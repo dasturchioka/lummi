@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { certificates, eq, orders, pointsLots, promoCodes, refunds, uzumSales } from '@lummi/db';
+import {
+  certificates,
+  customers,
+  eq,
+  orders,
+  pointsLots,
+  promoCodes,
+  refunds,
+  uzumSales,
+} from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { ReceiptsService } from '../src/receipts/receipts.service';
@@ -276,5 +285,127 @@ describe('who may read it', () => {
     const m = await t.managerSession();
     const res = await m.client.admin.finance.money({ query: { period: 'today' } });
     expect(res.status).toBe(403);
+  });
+});
+
+describe('marketing ranking (ADR 0060)', () => {
+  async function campaign(name: string) {
+    const owner = await t.ownerSession();
+    const res = await owner.client.admin.marketing.createCampaign({
+      body: {
+        name,
+        channel: 'blogger',
+        startsOn: null,
+        endsOn: null,
+        plannedBudget: 0,
+        comment: null,
+        promoCodeId: null,
+        linkIds: [],
+        archived: false,
+      },
+    });
+    if (res.status !== 201) throw new Error('campaign');
+    return { id: res.body.id, owner };
+  }
+  async function expense(
+    owner: Awaited<ReturnType<typeof t.ownerSession>>,
+    amount: number,
+    campaignId: number | null,
+  ) {
+    const r = await owner.client.admin.marketing.createExpense({
+      body: { spentOn: '2026-12-10', amount, campaignId, type: 'ads', comment: null },
+    });
+    if (r.status !== 201) throw new Error('expense');
+  }
+  /** Ties the customer and the order to the campaign and gives the order a frozen profit. */
+  async function tie(customerId: number, orderId: number, campaignId: number, profit: number) {
+    await t.db
+      .update(customers)
+      .set({ firstCampaignId: campaignId })
+      .where(eq(customers.id, customerId));
+    await t.db
+      .update(orders)
+      .set({
+        marketingCampaignId: campaignId,
+        costs: { profit: { profit, revenue: 100_000 } } as never,
+      })
+      .where(eq(orders.id, orderId));
+  }
+  const ranking = async (from = '2026-12-01') => {
+    const owner = await t.ownerSession();
+    const r = await owner.client.admin.finance.marketingRanking({
+      query: { from, to: '2026-12-31' },
+    });
+    if (r.status !== 200) throw new Error(`ranking ${r.status}`);
+    return r.body;
+  };
+
+  it('ranks by payback, with price per customer and the verdict colours', async () => {
+    const good = await campaign('Хороший');
+    const bad = await campaign('Плохой');
+    await expense(good.owner, 100_000, good.id);
+    await expense(bad.owner, 100_000, bad.id);
+    await expense(good.owner, 50_000, null); // general marketing
+    const a = await buyer();
+    const b = await buyer();
+    const oa = await paidOrder(a);
+    const ob = await paidOrder(b);
+    await tie(a.id, oa.id, good.id, 200_000);
+    await tie(b.id, ob.id, bad.id, 40_000);
+    const r = await ranking();
+    expect(r.rows.map((x) => x.name)).toEqual(['Хороший', 'Плохой']);
+    expect(r.rows[0]).toMatchObject({
+      spent: 100_000,
+      newCustomers: 1,
+      cac: 100_000,
+      profit90: 200_000,
+      payback: 2,
+      verdict: 'green',
+    });
+    expect(r.rows[1]).toMatchObject({ payback: 0.4, verdict: 'red' });
+    expect(r.generalSpent).toBe(50_000);
+    expect(r.totalSpent).toBe(250_000);
+    expect(r.newCustomers).toBe(2);
+    expect(r.overallCac).toBe(125_000);
+  });
+
+  it('counts only the 30 and 90 days after the first order', async () => {
+    const c = await campaign('Кампания');
+    await expense(c.owner, 100_000, c.id);
+    const a = await buyer();
+    const first = await paidOrder(a);
+    await tie(a.id, first.id, c.id, 10_000);
+    const later = await paidOrder(a);
+    await t.db
+      .update(orders)
+      .set({ costs: { profit: { profit: 70_000, revenue: 100_000 } } as never })
+      .where(eq(orders.id, later.id));
+    // the first order was placed 40 days earlier (45 days before the range's end)
+    await t.db
+      .update(orders)
+      .set({ createdAt: new Date(NOON.getTime() - 40 * DAY) })
+      .where(eq(orders.id, first.id));
+    const r = await ranking('2026-10-01');
+    // the later order is 40 days after the first: in the 90 days, not in the 30
+    expect(r.rows[0]).toMatchObject({ profit30: 10_000, profit90: 80_000 });
+  });
+
+  it('leaves a campaign with nothing in the range out, and says none for no spend', async () => {
+    const c = await campaign('Пустая');
+    const r = await ranking();
+    expect(r.rows).toEqual([]);
+    const a = await buyer();
+    const o = await paidOrder(a);
+    await tie(a.id, o.id, c.id, 5_000);
+    const r2 = await ranking();
+    expect(r2.rows[0]).toMatchObject({ spent: 0, cac: null, payback: null, verdict: 'none' });
+  });
+
+  it('refuses a range that is not real', async () => {
+    const owner = await t.ownerSession();
+    const r = await owner.client.admin.finance.marketingRanking({
+      query: { from: '2026-12-31', to: '2026-12-01' },
+    });
+    expect(r.status).toBe(400);
   });
 });

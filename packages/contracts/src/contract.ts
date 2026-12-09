@@ -28,7 +28,13 @@ import {
   marketingErrorSchema,
   marketingFailureSchema,
 } from './marketing-campaigns';
-import { financeErrorSchema, moneyQuerySchema, moneyReportSchema } from './finance';
+import {
+  financeErrorSchema,
+  moneyQuerySchema,
+  moneyReportSchema,
+  rankingQuerySchema,
+  rankingReportSchema,
+} from './finance';
 import {
   adminAdjustPointsBodySchema,
   adminClubErrorSchema,
@@ -1956,6 +1962,19 @@ const adminFinance = c.router({
       },
       summary:
         'Owner only: turnover, profit, orders, bonuses given and what is owed, for a period and the one before it',
+    },
+    marketingRanking: {
+      method: 'GET',
+      path: '/admin/finance/marketing-ranking',
+      query: rankingQuerySchema,
+      responses: {
+        200: rankingReportSchema,
+        400: financeErrorSchema,
+        401: financeErrorSchema,
+        403: financeErrorSchema,
+      },
+      summary:
+        'Owner only: campaigns ranked by payback: spent, new customers, price, 30/90-day profit',
     },
   },
 });

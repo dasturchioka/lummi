@@ -10,7 +10,8 @@ import {
 import { fill, formatCalendarDate, formatMoney, type Language } from '@lummi/i18n';
 import { marketingSpendMessages } from '@lummi/i18n/marketing-spend';
 import type { Expense } from '@lummi/contracts';
-import { useState } from 'react';
+import type { RankingReport } from '@lummi/contracts';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -111,6 +112,7 @@ export function MarketingSpendView(props: {
           </Button>
         }
       />
+      <RankingBlock language={language} />
       {editing && (
         <CampaignForm
           {...props}
@@ -495,5 +497,110 @@ function GiftSection({
         </div>
       </Card>
     </>
+  );
+}
+
+const VERDICT_CLASS = {
+  green: 'bg-sage/30',
+  yellow: 'bg-stone/60',
+  red: 'bg-alert-wash',
+  none: 'bg-muted',
+} as const;
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+
+/** «Что работает лучше» (TZ Etap 2 §2.13 п. 4, ADR 0060): campaigns by payback over a range. */
+function RankingBlock({ language }: { language: Language }) {
+  const r = marketingSpendMessages[language].marketingSpend.ranking;
+  const [from, setFrom] = useState(() => iso(new Date(Date.now() - 29 * 86_400_000)));
+  const [to, setTo] = useState(() => iso(new Date()));
+  const [report, setReport] = useState<RankingReport | null>(null);
+  const [failed, setFailed] = useState(false);
+  const money = (n: number) => formatMoney(n, language);
+  const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
+
+  useEffect(() => {
+    let live = true;
+    void browserApi.finance.marketingRanking({ query: { from, to } }).then((res) => {
+      if (!live) return;
+      setFailed(res.status !== 200);
+      if (res.status === 200) setReport(res.body);
+    });
+    return () => {
+      live = false;
+    };
+  }, [from, to]);
+
+  return (
+    <section className="mt-6" data-testid="ranking">
+      <h2 className="mb-1 text-lg font-medium">{r.title}</h2>
+      {report && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          {fill(r.hint, {
+            green: String(report.thresholds.green).replace('.', ','),
+            yellow: String(report.thresholds.yellow).replace('.', ','),
+          })}
+        </p>
+      )}
+      <div className="mb-3 grid max-w-md gap-4 sm:grid-cols-2">
+        <Field id="rk-from" label={r.from}>
+          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Field>
+        <Field id="rk-to" label={r.to}>
+          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Field>
+      </div>
+      {failed && <Notice title={r.loadFailed} icon="alert" />}
+      {report && report.rows.length === 0 && !failed && (
+        <p className="text-muted-foreground">{r.empty}</p>
+      )}
+      {report && report.rows.length > 0 && (
+        <div className="grid gap-2">
+          {report.rows.map((x) => (
+            <Card key={x.campaignId} className="grid gap-2 p-4" data-testid="ranking-row">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{x.name}</span>
+                <span
+                  className={`rounded-button px-2 py-0.5 text-xs ${VERDICT_CLASS[x.verdict]}`}
+                  data-testid="ranking-verdict"
+                >
+                  {r.verdict[x.verdict]}
+                  {x.payback !== null &&
+                    ` · ${String(Math.round(x.payback * 10) / 10).replace('.', ',')}×`}
+                </span>
+              </div>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
+                {(
+                  [
+                    [r.spent, money(x.spent)],
+                    [r.clicks, String(x.clicks)],
+                    [r.newCustomers, String(x.newCustomers)],
+                    [r.conversion, pct(x.conversion)],
+                    [r.cac, x.cac === null ? '—' : money(x.cac)],
+                    [r.profit30, money(x.profit30)],
+                    [r.profit90, money(x.profit90)],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-muted-foreground">{k}</dt>
+                    <dd className="font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          ))}
+        </div>
+      )}
+      {report && (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="ranking-overall">
+          {fill(r.overall, {
+            total: money(report.totalSpent),
+            general: money(report.generalSpent),
+            customers: String(report.newCustomers),
+            cac: report.overallCac === null ? '—' : money(report.overallCac),
+          })}
+        </p>
+      )}
+    </section>
   );
 }
