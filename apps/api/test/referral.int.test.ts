@@ -376,6 +376,26 @@ describe("the inviter's points", () => {
     ]);
   });
 
+  it('still arrive when the inviter later sends the friend a gift (only earlier orders are checked)', async () => {
+    const { inviter, friend, code, inviterId } = await pair();
+    await friend.referrals.open({ body: { code } });
+    await addSet(friend);
+    await t.db.update(referrals).set({
+      openedAt: new Date(t.edges.clock.now().getTime() - 2 * DAY),
+      giftExpiresAt: new Date(t.edges.clock.now().getTime() - 60_000),
+    });
+    const res = await place(friend);
+    if (res.status !== 201) throw new Error(`order ${res.status}`);
+    await deliver(res.body.number);
+    // later the inviter orders something for the friend's phone
+    await addSet(inviter);
+    const gift = await place(inviter, { phone: `+${FRIEND_PHONE}` });
+    expect(gift.status).toBe(201);
+    advance(8 * DAY);
+    await tick();
+    expect(await lots(inviterId)).toHaveLength(1);
+  });
+
   it('are not given for a first order under the minimum', async () => {
     const { friend, code, inviterId } = await pair();
     await friend.referrals.open({ body: { code } });
