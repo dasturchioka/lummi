@@ -37,7 +37,9 @@ const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 8;
 
 export const makeReferralCode = (): string =>
-  Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('');
+  Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join(
+    '',
+  );
 
 /** The customer's personal code, made the first time it is asked for. */
 export async function ensureReferralCode(tx: DbOrTx, customerId: number): Promise<string> {
@@ -261,6 +263,36 @@ export async function heldFriendGift(
 const digits = (phone: string) => phone.replace(/\D/g, '');
 
 /**
+ * The protection checks (TZ §2.5): the recipient phone is the inviter's or one the inviter saved or
+ * used, or the BTS point is one the inviter saved. Shared by the check before the order is priced
+ * and by the reward, which runs it again on the friend's first order (the friend may have ordered
+ * after the gift expired, when no check ran).
+ */
+async function fraudReason(
+  tx: DbOrTx,
+  inviterId: number,
+  order: { recipientPhone: string; pointId: number | null },
+): Promise<ReferralAttemptReason | null> {
+  const phone = digits(order.recipientPhone);
+  const [inviter] = await tx
+    .select({ phone: customers.phone })
+    .from(customers)
+    .where(eq(customers.id, inviterId));
+  const saved = await tx
+    .select({ phone: savedPoints.recipientPhone, pointId: savedPoints.btsPointId })
+    .from(savedPoints)
+    .where(eq(savedPoints.customerId, inviterId));
+  const used = await tx
+    .select({ phone: orders.recipientPhone })
+    .from(orders)
+    .where(eq(orders.customerId, inviterId));
+  if (inviter?.phone && digits(inviter.phone) === phone) return 'same_phone';
+  if ([...saved, ...used].some((x) => digits(x.phone) === phone)) return 'same_recipient';
+  if (order.pointId !== null && saved.some((x) => x.pointId === order.pointId)) return 'same_point';
+  return null;
+}
+
+/**
  * Before the order is quoted (TZ §2.5): a friend whose recipient phone is the inviter's, one the
  * inviter saved or used, or whose BTS point is one the inviter saved, is the inviter in disguise.
  * The gift is closed and the attempt logged with its reason; the quote that follows, taken under
@@ -275,24 +307,11 @@ export async function screenFriendGift(
 ): Promise<ReferralAttemptReason | null> {
   const [r] = await tx.select().from(referrals).where(activeNow(friendId, now));
   if (!r) return null;
-  const phone = digits(order.recipientPhone);
+  const reason = await fraudReason(tx, r.inviterId, order);
   const [inviter] = await tx
-    .select({ phone: customers.phone, code: customers.referralCode })
+    .select({ code: customers.referralCode })
     .from(customers)
     .where(eq(customers.id, r.inviterId));
-  const saved = await tx
-    .select({ phone: savedPoints.recipientPhone, pointId: savedPoints.btsPointId })
-    .from(savedPoints)
-    .where(eq(savedPoints.customerId, r.inviterId));
-  const used = await tx
-    .select({ phone: orders.recipientPhone })
-    .from(orders)
-    .where(eq(orders.customerId, r.inviterId));
-  let reason: ReferralAttemptReason | null = null;
-  if (inviter?.phone && digits(inviter.phone) === phone) reason = 'same_phone';
-  else if ([...saved, ...used].some((x) => digits(x.phone) === phone)) reason = 'same_recipient';
-  else if (order.pointId !== null && saved.some((x) => x.pointId === order.pointId))
-    reason = 'same_point';
   if (!reason) return null;
   await tx.update(referrals).set({ giftClosedAt: now }).where(eq(referrals.id, r.id));
   await recordAttempt(tx, {
@@ -323,7 +342,7 @@ export function tashkentMonthStart(now: Date): Date {
 }
 
 /**
- * The inviter's points (TZ §2.5): once the order that used the friend's gift has been «Доставлен»
+ * The inviter's points (TZ §2.5, the customer's rule of 2026-12-09): once the friend's first order (from the gift's minimum, whatever discount it used, no other promo code, past the checks) has been «Доставлен»
  * for `referral.rewardDelayDays` and still is (a return or cancel before that gives nothing, there
  * is nothing to take back), one lot of `referral.rewardPoints`, usable at once and living
  * `club.pointsTtlDays`. At most `referral.monthlyLimit` a calendar month (Tashkent): the next is
@@ -341,21 +360,29 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
   ]);
   if (!s['club.enabled'] || !s['referral.enabled'] || s['referral.rewardPoints'] <= 0) return 0;
   const dueBefore = new Date(now.getTime() - s['referral.rewardDelayDays'] * DAY_MS);
+  // the friend's first order that is not cancelled, whatever discount it used (customer, 2026-12-09)
+  const firstOrder = sql`(select o2.id from orders o2 where o2.customer_id = ${referrals.inviteeId} and o2.status <> 'cancelled' order by o2.id limit 1)`;
   const due = await tx
     .select({
       id: referrals.id,
       inviterId: referrals.inviterId,
       inviteeId: referrals.inviteeId,
-      orderId: referrals.giftUsedByOrderId,
+      orderId: orders.id,
+      otherPromo: sql<boolean>`${orders.discount}->>'type' = 'promo_code'`,
+      recipientPhone: orders.recipientPhone,
+      pointId: orders.btsPointId,
     })
     .from(referrals)
-    .innerJoin(orders, eq(orders.id, referrals.giftUsedByOrderId))
+    .innerJoin(orders, sql`${orders.id} = ${firstOrder}`)
     .where(
       and(
         isNull(referrals.rewardLotId),
+        // closed by the check at checkout: the inviter in disguise
+        isNull(referrals.giftClosedAt),
         eq(orders.status, 'delivered'),
+        gte(orders.itemsSubtotal, referrals.giftMinOrder),
         sql`(select max(e.created_at) from order_events e where e.order_id = ${orders.id} and e.to_status = 'delivered') <= ${dueBefore}`,
-        sql`not exists (select 1 from referral_attempts a where a.order_id = ${orders.id} and a.reason = 'monthly_limit')`,
+        sql`not exists (select 1 from referral_attempts a where a.order_id = ${orders.id} and a.reason in ('monthly_limit', 'other_promo', 'same_phone', 'same_recipient', 'same_point'))`,
       ),
     )
     .orderBy(referrals.id)
@@ -367,9 +394,30 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
     const [live] = await tx
       .select({ status: orders.status })
       .from(orders)
-      .where(eq(orders.id, r.orderId!))
+      .where(eq(orders.id, r.orderId))
       .for('update');
     if (live?.status !== 'delivered') continue;
+    const [inv] = await tx
+      .select({ code: customers.referralCode })
+      .from(customers)
+      .where(eq(customers.id, r.inviterId));
+    // another campaign's promo code (blogger, holiday) wins the order: no bonus, shown with its reason
+    const refused: ReferralAttemptReason | null = r.otherPromo
+      ? 'other_promo'
+      : await fraudReason(tx, r.inviterId, {
+          recipientPhone: r.recipientPhone,
+          pointId: r.pointId,
+        });
+    if (refused) {
+      await recordAttempt(tx, {
+        inviterId: r.inviterId,
+        inviteeId: r.inviteeId,
+        code: inv?.code ?? '',
+        reason: refused,
+        orderId: r.orderId,
+      });
+      continue;
+    }
     const [month] = await tx
       .select({ n: sql<number>`count(*)::int` })
       .from(pointsLots)
@@ -428,7 +476,7 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
 export interface ReferralSummary {
   code: string;
   invited: number;
-  /** Friends whose order used the gift and is not yet rewarded. */
+  /** Friends who have ordered and are not yet rewarded. */
   pending: number;
   rewarded: number;
 }
@@ -439,7 +487,7 @@ export async function referralSummary(tx: DbOrTx, customerId: number): Promise<R
     .select({
       invited: sql<number>`count(*)::int`,
       rewarded: sql<number>`count(*) filter (where ${referrals.rewardLotId} is not null)::int`,
-      pending: sql<number>`count(*) filter (where ${referrals.giftUsedByOrderId} is not null and ${referrals.rewardLotId} is null)::int`,
+      pending: sql<number>`count(*) filter (where ${referrals.rewardLotId} is null and ${referrals.giftClosedAt} is null and exists (select 1 from orders o where o.customer_id = ${referrals.inviteeId} and o.status <> 'cancelled'))::int`,
     })
     .from(referrals)
     .where(eq(referrals.inviterId, customerId));

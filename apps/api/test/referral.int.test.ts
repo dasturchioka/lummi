@@ -1,7 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { OrderStatus } from '@lummi/contracts';
-import { eq, orders, pointsLots, referralAttempts, referrals, settings } from '@lummi/db';
+import {
+  eq,
+  orders,
+  pointsLots,
+  promoCodes,
+  referralAttempts,
+  referrals,
+  settings,
+} from '@lummi/db';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
@@ -10,7 +18,7 @@ import { OrderStatusService, type TransitionActor } from '../src/order-status/or
 import { ReceiptsService } from '../src/receipts/receipts.service';
 import { WorkerRuntime } from '../src/worker/runtime';
 import { giftSampleOff } from './harness/gift-sample';
-import { orderBody, samarkandPoint, shopper } from './harness/orders';
+import { orderBody, samarkandPoint, shopper, slugs } from './harness/orders';
 import { payWithCredit } from './harness/payments';
 import type { TestUser } from './harness/sign-init-data';
 import { createTestApp, type TestApp } from './harness/test-app';
@@ -318,6 +326,65 @@ describe("the inviter's points", () => {
     });
     expect(out.kind).toBe('done');
     advance(10 * DAY);
+    await tick();
+    expect(await lots(inviterId)).toHaveLength(0);
+  });
+
+  // the customer, 2026-12-09: the inviter is rewarded for bringing the friend, whatever discount
+  // the friend chose; the one exception is another campaign's promo code
+  it('arrive although the friend never used the gift (it had expired before the order)', async () => {
+    const { friend, code, inviterId } = await pair();
+    await friend.referrals.open({ body: { code } });
+    await addSet(friend);
+    await t.db.update(referrals).set({
+      openedAt: new Date(t.edges.clock.now().getTime() - 2 * DAY),
+      giftExpiresAt: new Date(t.edges.clock.now().getTime() - 60_000),
+    });
+    const res = await place(friend);
+    if (res.status !== 201) throw new Error(`order ${res.status}`);
+    expect(res.body).toMatchObject({ discount: null });
+    await deliver(res.body.number);
+    advance(8 * DAY);
+    await tick();
+    expect(await lots(inviterId)).toHaveLength(1);
+  });
+
+  it('are not given when the friend entered another campaign’s promo code; the admin list says why', async () => {
+    const { friend, code, inviterId } = await pair();
+    await friend.referrals.open({ body: { code } });
+    await t.db.insert(promoCodes).values({
+      code: 'BLOGER10',
+      kind: 'percent',
+      percent: 10,
+      totalLimit: 100,
+      perCustomerLimit: 1,
+    });
+    await addSet(friend);
+    const applied = await friend.cart.applyPromoCode({ body: { code: 'BLOGER10' } });
+    expect(applied.status).toBe(200);
+    const res = await place(friend);
+    if (res.status !== 201) throw new Error(`order ${res.status}`);
+    expect(res.body).toMatchObject({ discount: { type: 'promo_code' } });
+    await deliver(res.body.number);
+    advance(8 * DAY);
+    await tick();
+    await tick();
+    expect(await lots(inviterId)).toHaveLength(0);
+    const attempts = await t.db.select().from(referralAttempts);
+    expect(attempts).toMatchObject([
+      { reason: 'other_promo', inviterId, orderId: expect.any(Number) },
+    ]);
+  });
+
+  it('are not given for a first order under the minimum', async () => {
+    const { friend, code, inviterId } = await pair();
+    await friend.referrals.open({ body: { code } });
+    const [slug] = await slugs(t, 1);
+    await friend.cart.addLine({ body: { slug: slug!, ml: 10, qty: 1 } }); // 69 000
+    const first = await place(friend);
+    if (first.status !== 201) throw new Error(`order ${first.status}`);
+    await deliver(first.body.number);
+    advance(8 * DAY);
     await tick();
     expect(await lots(inviterId)).toHaveLength(0);
   });

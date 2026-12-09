@@ -1,5 +1,7 @@
 # Referral «Подари другу»: the friend's gift and the inviter's points
 
+**Amended 2026-12-09 (the customer's answer in the project chat, message 170).** The inviter is rewarded for bringing the friend, not for the discount the friend chose. The 25 000 points are given for the friend's **first order that is not cancelled** when: the friend came by the link, the order's goods reach the gift's minimum (99 000), it has been «Доставлен» for 7 days and was not returned, and the protection checks pass (they now also run at reward time, because a friend who orders after the gift expired was never checked at checkout). Whether the friend used the gift, the welcome points or nothing is irrelevant. One exception: if the friend entered **another promo code** (blogger, holiday), that campaign has the order (TZ §2.13) and the inviter gets nothing; the admin's refused list shows the attempt with the reason «Использован другой промокод» (`other_promo`, migration 0065). The earlier text below, «the order that used the gift», is superseded by this.
+
 The customer's Etap 2 TZ v1.3 (§2.5, §2.7). A customer shares a personal link; a friend who has never ordered gets 25 000 so'm off a first order from 99 000; the inviter gets 25 000 points once that order has been delivered for 7 days. It adds a fourth entitlement source (ADR 0005, 0050, 0051) and a points lot kind; money is still computed only in `pricing/quote.ts` (ADR 0001).
 
 ## The link
