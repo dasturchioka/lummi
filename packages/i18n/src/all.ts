@@ -6,6 +6,7 @@ import { discountsMessages } from './discounts';
 import { favouritesMessages } from './favourites';
 import { financeMessages } from './finance';
 import { holidaysMessages } from './holidays';
+import { marketingSpendMessages } from './marketing-spend';
 import { marketingMessages } from './marketing';
 import { miniappMessages } from './miniapp';
 import { ordersMessages } from './orders';
@@ -30,6 +31,7 @@ export const dictionaries = {
     ...marketingMessages.ru,
     ...financeMessages.ru,
     ...holidaysMessages.ru,
+    ...marketingSpendMessages.ru,
     ...reviewsMessages.ru,
     ...adminMessages.ru,
   },
@@ -45,6 +47,7 @@ export const dictionaries = {
     ...marketingMessages.uz,
     ...financeMessages.uz,
     ...holidaysMessages.uz,
+    ...marketingSpendMessages.uz,
     ...reviewsMessages.uz,
     ...adminMessages.uz,
   },

@@ -81,6 +81,7 @@ const order: OrderRow = {
   creditId: 1,
   idempotencyKey: '00000000-0000-0000-0000-000000000000',
   campaignLinkId: null,
+  marketingCampaignId: null,
   trackingNumber: null,
   reserveReminderSentAt: null,
   reviewRequestedAt: null,

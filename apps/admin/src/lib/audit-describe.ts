@@ -497,6 +497,11 @@ const describers: Record<string, Describer> = {
   },
   'notifications.text_reset': () => [],
   // holiday campaigns (ADR 0056): the campaign's name; the launch adds how many codes it gave
+  'marketing.campaign_created': (c) => [str(c.p.name) ?? '—'],
+  'marketing.campaign_updated': (c) => [str(c.p.name) ?? '—'],
+  'marketing.expense_created': (c) => [`${int(c.p.amount) ?? '—'}`],
+  'marketing.expense_deleted': (c) => [`${int(c.p.amount) ?? '—'}`],
+  'marketing.gift_given': (c) => [`${int(c.p.amount) ?? '—'}`],
   'holiday.created': (c) => {
     c.take('name', 'startsOn', 'endsOn');
     return [fill(c.t.audit.detail.holiday, { name: str(c.p.name) ?? '—' })];

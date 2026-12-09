@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { CampaignLinkInput, PromoCodeInput } from '@lummi/contracts';
+import type { CampaignBody, CampaignLinkInput, PromoCodeInput } from '@lummi/contracts';
 import { signContact } from '@lummi/contracts/sign-contact';
 import {
   auditLog,
@@ -10,8 +10,10 @@ import {
   customers,
   eq,
   fragrances,
+  marketingExpenses,
   orders,
   promoCodes,
+  stockMoves,
 } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
@@ -526,5 +528,151 @@ describe('attribution', () => {
     expect(order.campaignLinkId).toBe(link.id);
     expect(order.discountAmount).toBe(0);
     expect((await customerRow(ali.id)).acquisitionLinkId).toBe(link.id);
+  });
+});
+
+/** Marketing campaigns, expenses and the gift to a blogger (TZ Etap 2 §2.13, ADR 0059). */
+describe('marketing campaigns', () => {
+  const body = (over: Partial<CampaignBody> = {}): CampaignBody => ({
+    name: 'Блогер Иван',
+    channel: 'blogger',
+    startsOn: '2026-11-01',
+    endsOn: '2026-11-30',
+    plannedBudget: 500_000,
+    comment: null,
+    promoCodeId: null,
+    linkIds: [],
+    archived: false,
+    ...over,
+  });
+  async function campaign(over: Partial<CampaignBody> = {}) {
+    const res = await owner.client.admin.marketing.createCampaign({ body: body(over) });
+    if (res.status !== 201) throw new Error(`campaign ${res.status} ${JSON.stringify(res.body)}`);
+    return res.body;
+  }
+  const customer = (telegramId: number) =>
+    t.db
+      .select()
+      .from(customers)
+      .where(eq(customers.telegramId, telegramId))
+      .then((r) => r[0]!);
+
+  it('an order through the link of a campaign is its order, and its customer is tied to it for good', async () => {
+    const l = await createLink({ code: 'ivan-link', source: 'blogger', sourceLabel: 'Иван' });
+    const c = await campaign({ linkIds: [l.id] });
+    const s = await shopper();
+    await s.open('ivan-link');
+    const order = await placeOrder(s);
+    expect(order.marketingCampaignId).toBe(c.id);
+    expect((await customer(ali.id)).firstCampaignId).toBe(c.id);
+    // a later order through another campaign does not move the customer
+    const l2 = await createLink({ code: 'other-link', source: 'blogger', sourceLabel: 'Иван' });
+    const c2 = await campaign({ name: 'Другой', linkIds: [l2.id] });
+    await s.open('other-link');
+    const second = await placeOrder(s);
+    expect(second.marketingCampaignId).toBe(c2.id);
+    expect((await customer(ali.id)).firstCampaignId).toBe(c.id);
+  });
+
+  it('the own promo code of a campaign wins over the link', async () => {
+    const l = await createLink({ code: 'ivan-link', source: 'blogger', sourceLabel: 'Иван' });
+    const a = await campaign({ linkIds: [l.id] });
+    const code = await createPromo({ code: 'MASHA10' });
+    const b = await campaign({ name: 'Маша', promoCodeId: code.id });
+    const s = await shopper();
+    await s.open('ivan-link');
+    await s.relogin();
+    expect((await s.client.cart.applyPromoCode({ body: { code: 'MASHA10' } })).status).toBe(200);
+    const order = await placeOrder(s);
+    expect(order.marketingCampaignId).toBe(b.id);
+    expect(order.marketingCampaignId).not.toBe(a.id);
+  });
+
+  it('an order with no source has no campaign', async () => {
+    await campaign();
+    const order = await placeOrder(await shopper());
+    expect(order.marketingCampaignId).toBeNull();
+    expect((await customer(ali.id)).firstCampaignId).toBeNull();
+  });
+
+  it('refuses a link or a promo code another campaign has, and bad dates', async () => {
+    const l = await createLink({ code: 'ivan-link', source: 'blogger', sourceLabel: 'Иван' });
+    const code = await createPromo({ code: 'MASHA10' });
+    await campaign({ linkIds: [l.id], promoCodeId: code.id });
+    const link = await owner.client.admin.marketing.createCampaign({
+      body: body({ linkIds: [l.id] }),
+    });
+    expect(link.status === 409 && link.body.code).toBe('link_taken');
+    const promoTaken = await owner.client.admin.marketing.createCampaign({
+      body: body({ promoCodeId: code.id }),
+    });
+    expect(promoTaken.status === 409 && promoTaken.body.code).toBe('promo_taken');
+    const dates = await owner.client.admin.marketing.createCampaign({
+      body: body({ startsOn: '2026-12-01', endsOn: '2026-11-01' }),
+    });
+    expect(dates.status).toBe(409);
+  });
+
+  it('expenses add up per campaign and in general marketing; only the owner reaches them', async () => {
+    const c = await campaign();
+    for (const [amount, campaignId] of [
+      [200_000, c.id],
+      [100_000, null],
+    ] as const) {
+      const r = await owner.client.admin.marketing.createExpense({
+        body: { spentOn: '2026-11-05', amount, campaignId, type: 'ads', comment: null },
+      });
+      expect(r.status).toBe(201);
+    }
+    const all = await owner.client.admin.marketing.expenses({ query: {} });
+    expect(all.status === 200 && all.body.total).toBe(300_000);
+    const none = await owner.client.admin.marketing.expenses({ query: { campaign: 'none' } });
+    expect(none.status === 200 && none.body.total).toBe(100_000);
+    const list = await owner.client.admin.marketing.campaigns();
+    expect(list.status === 200 && list.body.items[0]).toMatchObject({ id: c.id, spent: 200_000 });
+    expect(await audits('marketing.expense_created')).toHaveLength(2);
+  });
+
+  it('a gift to a blogger takes the bottles out of the stock and books their cost', async () => {
+    const c = await campaign();
+    const [f] = await t.db.select().from(fragrances).orderBy(fragrances.id).limit(1);
+    await t.db.update(fragrances).set({ oilPrice: 40_000 }).where(eq(fragrances.id, f!.id));
+    const res = await owner.client.admin.marketing.gift({
+      body: {
+        spentOn: '2026-11-05',
+        campaignId: c.id,
+        items: [{ fragranceId: f!.id, ml: 30, qty: 2 }],
+        comment: null,
+      },
+    });
+    expect(res.status).toBe(201);
+    if (res.status !== 201) return;
+    expect(res.body.type).toBe('blogger_gift');
+    expect(res.body.amount).toBeGreaterThan(0);
+    expect(res.body.gift).toEqual([{ name: f!.name, ml: 30, qty: 2 }]);
+    const moves = await t.db.select().from(stockMoves).where(eq(stockMoves.reason, 'blogger_gift'));
+    expect(moves).toHaveLength(1);
+    expect(moves[0]!.bottles).toEqual({ '30': -2 });
+    // deleting a gift line is refused: the bottles already left
+    const del = await owner.client.admin.marketing.deleteExpense({ params: { id: res.body.id } });
+    expect(del.status).toBe(409);
+    expect(await t.db.select().from(marketingExpenses)).toHaveLength(1);
+  });
+
+  it('a gift of a fragrance with no oil price is refused: there is no cost to book', async () => {
+    const [f] = await t.db.select().from(fragrances).orderBy(fragrances.id).limit(1);
+    await t.db.update(fragrances).set({ oilPrice: null }).where(eq(fragrances.id, f!.id));
+    const res = await owner.client.admin.marketing.gift({
+      body: {
+        spentOn: '2026-11-05',
+        campaignId: null,
+        items: [{ fragranceId: f!.id, ml: 10, qty: 1 }],
+        comment: null,
+      },
+    });
+    expect(res.status === 409 && res.body.code).toBe('no_cost');
+    expect(
+      await t.db.select().from(stockMoves).where(eq(stockMoves.reason, 'blogger_gift')),
+    ).toHaveLength(0);
   });
 });

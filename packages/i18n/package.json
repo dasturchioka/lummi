@@ -13,6 +13,7 @@
     "./favourites": "./src/favourites.ts",
     "./finance": "./src/finance.ts",
     "./holidays": "./src/holidays.ts",
+    "./marketing-spend": "./src/marketing-spend.ts",
     "./marketing": "./src/marketing.ts",
     "./reviews": "./src/reviews.ts",
     "./bot": "./src/bot.ts",
