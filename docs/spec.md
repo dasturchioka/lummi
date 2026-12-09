@@ -475,3 +475,5 @@ About, FAQ, Returns, Delivery & payment drafts in RU + UZ are in the TZ appendix
 - **2026-12-09: Holiday campaigns (TZ Etap 2 §2.6, ADR 0056).** The owner's «Праздники»: dates, audience (all / bought or did not buy in N days / Homme-Femme-Unisex), a percent or fixed discount, text RU/UZ. Launch gives each reachable customer a personal promo code (only theirs, only in the dates) and queues one message through the marketing queue (limit, quiet hours, opt-out apply). A launched campaign cannot change.
 
 - **2026-12-09: Referral reward rule (customer, chat message 170; ADR 0053 amended).** The inviter gets 25 000 points for the friend's first order (from 99 000, delivered +7 days, not returned, checks passed) whatever discount the friend used. If the friend entered another promo code, no bonus and the admin list shows «Использован другой промокод».
+
+- **2026-12-09: Owner «Деньги» block on Home (TZ Etap 2 §2.12 А, ADR 0057).** Turnover, profit, orders, bonuses given and the debt to customers, for today / 7 days / month / a custom period, each against the period before. Owner only. Counted on the payment day; delivery is not in the turnover.

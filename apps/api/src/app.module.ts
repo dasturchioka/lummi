@@ -82,6 +82,8 @@ import {
   NotificationsAdminController,
 } from './notifications/notifications.controller';
 import { NotificationsService } from './notifications/notifications.service';
+import { FinanceController } from './finance/finance.controller';
+import { FinanceService } from './finance/finance.service';
 import { HolidaysController } from './holidays/holidays.controller';
 import { HolidaysService } from './holidays/holidays.service';
 import { ReviewRequestsService } from './reviews/review-requests.service';
@@ -216,6 +218,7 @@ export class AppModule {
         ReferralsController,
         MarketingController,
         NotificationsAdminController,
+        FinanceController,
         HolidaysController,
         ReferralsAdminController,
         ReportsController,
@@ -268,6 +271,7 @@ export class AppModule {
         PointsAccrual,
         ClubNotices,
         NotificationsService,
+        FinanceService,
         HolidaysService,
         CertificateCodesBot,
         ClubService,
