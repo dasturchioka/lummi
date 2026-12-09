@@ -66,7 +66,7 @@ const DATA: FinanceReport = {
     used: { count: 1, amount: 50_000 },
     burnt: { count: 0, amount: 0 },
     active: { count: 2, amount: 100_000 },
-    setToBottle: { holders: 3, boughtBottle: 1, share: 0.125 },
+    setToBottle: { holders: 3, boughtBottle: 1, share: 0.45 },
     orders: { count: 1, revenue: 249_000, profit: 90_000, margin: 0.36, uncosted: 0 },
   },
   referrals: {
@@ -146,8 +146,8 @@ describe('FinanceReportView', () => {
     expect(screen.getByRole('heading', { name: 'Сертификаты' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Рефералы' })).toBeTruthy();
     expect(screen.getByText('Малика (@malika)')).toBeTruthy();
-    // an eighth of the set holders bought a bottle: 12,5 %
-    expect(screen.getByText(/12,5/)).toBeTruthy();
+    // 45 % of the set holders bought a bottle
+    expect(screen.getByText(/^45 %$/)).toBeTruthy();
   });
 
   it('says so when the range has no payment, and warns about a refused range', () => {
