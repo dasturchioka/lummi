@@ -4,6 +4,7 @@ import {
   campaignLinks,
   customers,
   eq,
+  holidayCampaigns,
   marketingCampaigns,
   ne,
   orders,
@@ -15,7 +16,8 @@ import {
  * The marketing campaign that has an order (TZ Etap 2 §2.13 п. 3, ADR 0059): the campaign whose
  * own promo code the order took (the code wins over the link), else the campaign the attributed
  * link (`attributedLinkId`, ADR 0022) belongs to. A promo code that is no campaign's does not
- * count as a source, and the link then decides. Null: «Без источника».
+ * count as a source, and the link then decides. A holiday campaign's personal code is its
+ * campaign's, as a campaign's own code is (ADR 0064). Null: «Без источника».
  */
 export async function campaignOfOrder(
   tx: DbOrTx,
@@ -29,6 +31,13 @@ export async function campaignOfOrder(
       .innerJoin(marketingCampaigns, eq(marketingCampaigns.promoCodeId, promoCodes.id))
       .where(eq(promoCodes.code, discount.code));
     if (byCode) return byCode.id;
+    // a holiday campaign's personal code (ADR 0056) is its campaign's (ADR 0064)
+    const [byHoliday] = await tx
+      .select({ id: holidayCampaigns.campaignId })
+      .from(promoCodes)
+      .innerJoin(holidayCampaigns, eq(holidayCampaigns.id, promoCodes.holidayCampaignId))
+      .where(eq(promoCodes.code, discount.code));
+    if (byHoliday?.id) return byHoliday.id;
   }
   if (linkId === null) return null;
   const [link] = await tx

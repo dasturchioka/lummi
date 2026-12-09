@@ -63,6 +63,10 @@ export class SpendService {
         c: marketingCampaigns,
         promoCode: promoCodes.code,
         spent: sql<number>`coalesce((select sum(amount) from marketing_expenses e where e.campaign_id = ${marketingCampaigns.id}), 0)::int`,
+        origin: sql<'broadcast' | 'holiday' | null>`case
+          when exists (select 1 from broadcasts b where b.campaign_id = ${marketingCampaigns.id}) then 'broadcast'
+          when exists (select 1 from holiday_campaigns h where h.campaign_id = ${marketingCampaigns.id}) then 'holiday'
+          end`,
       })
       .from(marketingCampaigns)
       .leftJoin(promoCodes, eq(promoCodes.id, marketingCampaigns.promoCodeId))
@@ -83,7 +87,7 @@ export class SpendService {
             ),
           )
       : [];
-    return rows.map(({ c, promoCode, spent }) => ({
+    return rows.map(({ c, promoCode, spent, origin }) => ({
       id: c.id,
       name: c.name,
       channel: c.channel,
@@ -95,6 +99,7 @@ export class SpendService {
       promoCode,
       links: links.filter((l) => l.campaignId === c.id).map(({ id, code }) => ({ id, code })),
       archived: c.archivedAt !== null,
+      origin,
       spent,
     }));
   }

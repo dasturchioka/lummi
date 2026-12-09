@@ -60,6 +60,10 @@ export const marketingSpendMessages = defineMessages(
       spentOf: 'Потрачено {spent} из {budget}',
       noBudget: 'Потрачено {spent}',
       archived: 'В архиве',
+      origin: {
+        broadcast: 'Из рассылки',
+        holiday: 'Из праздника',
+      },
       channel: {
         instagram_ads: 'Реклама в Instagram',
         blogger: 'Блогер',
@@ -175,6 +179,10 @@ export const marketingSpendMessages = defineMessages(
       spentOf: 'Sarflandi {spent}, byudjet {budget}',
       noBudget: 'Sarflandi {spent}',
       archived: 'Arxivda',
+      origin: {
+        broadcast: 'Ommaviy xabardan',
+        holiday: 'Bayramdan',
+      },
       channel: {
         instagram_ads: 'Instagram reklamasi',
         blogger: 'Bloger',
