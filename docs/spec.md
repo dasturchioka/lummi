@@ -477,3 +477,4 @@ About, FAQ, Returns, Delivery & payment drafts in RU + UZ are in the TZ appendix
 - **2026-12-09: Referral reward rule (customer, chat message 170; ADR 0053 amended).** The inviter gets 25 000 points for the friend's first order (from 99 000, delivered +7 days, not returned, checks passed) whatever discount the friend used. If the friend entered another promo code, no bonus and the admin list shows «Использован другой промокод».
 
 - **2026-12-09: Owner «Деньги» block on Home (TZ Etap 2 §2.12 А, ADR 0057).** Turnover, profit, orders, bonuses given and the debt to customers, for today / 7 days / month / a custom period, each against the period before. Owner only. Counted on the payment day; delivery is not in the turnover.
+- **2026-12-09: Owner daily summary in the bot (TZ Etap 2 §2.12 Г, ADR 0058).** From `finance.summary.hour` (21:00 Tashkent) once a day, Mondays also the week, to `bot.alertRecipients`. Off until the owner turns it on.

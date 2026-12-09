@@ -84,6 +84,7 @@ import {
 import { NotificationsService } from './notifications/notifications.service';
 import { FinanceController } from './finance/finance.controller';
 import { FinanceService } from './finance/finance.service';
+import { OwnerSummary } from './finance/owner-summary';
 import { HolidaysController } from './holidays/holidays.controller';
 import { HolidaysService } from './holidays/holidays.service';
 import { ReviewRequestsService } from './reviews/review-requests.service';
@@ -272,6 +273,7 @@ export class AppModule {
         ClubNotices,
         NotificationsService,
         FinanceService,
+        OwnerSummary,
         HolidaysService,
         CertificateCodesBot,
         ClubService,

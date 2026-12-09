@@ -773,6 +773,31 @@ export const settingDefinitions = {
       uz: 'Kalendar oyida bundan koʻp olmaydi; urinish roʻyxatda koʻrinadi.',
     },
   },
+  /**
+   * The owner's daily summary in the bot (TZ Etap 2 §2.12 Г, ADR 0058): turnover, profit, orders,
+   * bonuses given and the debt to customers, with Mondays' week. It goes to `bot.alertRecipients`.
+   */
+  'finance.summary.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'messaging',
+    label: { ru: 'Ежедневная сводка владельцу', uz: 'Egasiga kunlik xulosa' },
+    hint: {
+      ru: 'Каждый день в выбранный час (по Ташкенту): оборот, прибыль, заказы, отдано бонусами, долг по баллам и сертификатам, сравнение со вчера. По понедельникам ещё и за неделю. Приходит тем, кто указан в «Кому присылать предупреждения».',
+      uz: 'Har kuni tanlangan soatda (Toshkent vaqti): aylanma, foyda, buyurtmalar, bonus sifatida berilgan, ball va sertifikat qarzi, kechaga nisbatan. Dushanba kunlari haftalik ham. «Ogohlantirishlar kimga yuborilsin» roʻyxatidagilarga keladi.',
+    },
+  },
+  'finance.summary.hour': {
+    schema: z.number().int().min(0).max(23),
+    default: 21,
+    area: 'messaging',
+    unit: 'hours',
+    label: { ru: 'Час ежедневной сводки', uz: 'Kunlik xulosa soati' },
+    hint: {
+      ru: 'Час по Ташкенту (0–23), с которого сводка за день уходит владельцу.',
+      uz: 'Toshkent vaqti bilan soat (0–23): kunlik xulosa egasiga shu soatdan boshlab ketadi.',
+    },
+  },
   /** The longest greeting card text of a gift order («Это подарок», spec Changes 2026-11-07). */
   'orders.giftMessageMaxLength': {
     schema: z.number().int().min(10).max(1000),

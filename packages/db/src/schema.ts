@@ -2610,6 +2610,22 @@ export const referrals = pgTable(
   ],
 );
 
+/**
+ * The owner's summaries already sent (ADR 0058): one row per kind and Tashkent day, written in the
+ * transaction that queues the message, so a repeated tick or a second worker sends nothing twice.
+ */
+export const ownerSummaries = pgTable(
+  'owner_summaries',
+  {
+    id: id(),
+    kind: text('kind', { enum: ['daily', 'weekly'] }).notNull(),
+    /** The Tashkent day the summary closes, `YYYY-MM-DD`. */
+    day: date('day', { mode: 'string' }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('owner_summaries_kind_day_idx').on(t.kind, t.day)],
+);
+
 /** A link open or an order the program refused, with the reason, for the admin's list (ADR 0053). */
 export const referralAttempts = pgTable(
   'referral_attempts',
