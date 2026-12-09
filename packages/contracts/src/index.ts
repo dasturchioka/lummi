@@ -35,6 +35,7 @@ export * from './birthday';
 export * from './club';
 export * from './finance';
 export * from './holidays';
+export * from './marketing-campaigns';
 export * from './notifications';
 export * from './referral';
 export * from './admin-club';

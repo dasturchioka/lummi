@@ -16,6 +16,18 @@ import {
   holidaySchema,
   holidaysSchema,
 } from './holidays';
+import {
+  campaignBodySchema,
+  campaignSchema,
+  campaignsSchema,
+  expenseBodySchema,
+  expenseSchema,
+  expensesQuerySchema,
+  expensesSchema,
+  giftBodySchema,
+  marketingErrorSchema,
+  marketingFailureSchema,
+} from './marketing-campaigns';
 import { financeErrorSchema, moneyQuerySchema, moneyReportSchema } from './finance';
 import {
   adminAdjustPointsBodySchema,
@@ -1950,6 +1962,79 @@ const adminFinance = c.router({
 
 /** The owner's «Праздники» (ADR 0056): holiday campaigns with personal codes. Owner only. */
 const adminHolidays = c.router({
+  marketing: {
+    campaigns: {
+      method: 'GET',
+      path: '/admin/marketing/campaigns',
+      responses: { 200: campaignsSchema, 401: marketingErrorSchema, 403: marketingErrorSchema },
+    },
+    createCampaign: {
+      method: 'POST',
+      path: '/admin/marketing/campaigns',
+      body: campaignBodySchema,
+      responses: {
+        201: campaignSchema,
+        401: marketingErrorSchema,
+        403: marketingErrorSchema,
+        409: marketingFailureSchema,
+      },
+    },
+    updateCampaign: {
+      method: 'PUT',
+      path: '/admin/marketing/campaigns/:id',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: campaignBodySchema,
+      responses: {
+        200: campaignSchema,
+        401: marketingErrorSchema,
+        403: marketingErrorSchema,
+        404: marketingFailureSchema,
+        409: marketingFailureSchema,
+      },
+    },
+    expenses: {
+      method: 'GET',
+      path: '/admin/marketing/expenses',
+      query: expensesQuerySchema,
+      responses: { 200: expensesSchema, 401: marketingErrorSchema, 403: marketingErrorSchema },
+    },
+    createExpense: {
+      method: 'POST',
+      path: '/admin/marketing/expenses',
+      body: expenseBodySchema,
+      responses: {
+        201: expenseSchema,
+        401: marketingErrorSchema,
+        403: marketingErrorSchema,
+        409: marketingFailureSchema,
+      },
+    },
+    deleteExpense: {
+      method: 'DELETE',
+      path: '/admin/marketing/expenses/:id',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: c.noBody(),
+      responses: {
+        204: z.undefined(),
+        401: marketingErrorSchema,
+        403: marketingErrorSchema,
+        404: marketingFailureSchema,
+        409: marketingFailureSchema,
+      },
+    },
+    gift: {
+      method: 'POST',
+      path: '/admin/marketing/gift',
+      body: giftBodySchema,
+      responses: {
+        201: expenseSchema,
+        401: marketingErrorSchema,
+        403: marketingErrorSchema,
+        404: marketingFailureSchema,
+        409: marketingFailureSchema,
+      },
+    },
+  },
   holidays: {
     list: {
       method: 'GET',

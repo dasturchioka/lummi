@@ -43,6 +43,7 @@ import { dictionaries } from '@lummi/i18n/all';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { attributedLinkId } from '../campaigns/attribution';
+import { campaignOfOrder, tieFirstCampaign } from '../campaigns/marketing-attribution';
 import {
   appliedPromoGift,
   loadQuote,
@@ -414,12 +415,17 @@ export class OrdersService {
             }
           : quote.discount;
       const point = destination.kind === 'point' ? destination.point : null;
+      const linkId = await attributedLinkId(tx, c.id, now);
+      const marketingCampaignId = await campaignOfOrder(tx, linkId, quote.discount);
+      // before the insert: the first standing order of the customer ties them to its campaign
+      await tieFirstCampaign(tx, c.id, marketingCampaignId);
       const [order] = await tx
         .insert(orders)
         .values({
           customerId: c.id,
           status: 'awaiting_payment',
-          campaignLinkId: await attributedLinkId(tx, c.id, now),
+          campaignLinkId: linkId,
+          marketingCampaignId,
           reserveUntil,
           recipientName: input.recipientName,
           recipientPhone,

@@ -1,6 +1,8 @@
 import type { Discount, OrderCostSnapshot } from '@lummi/contracts';
 import {
   CAMPAIGN_SOURCES,
+  EXPENSE_TYPES,
+  MARKETING_CHANNELS,
   type ConsumableUnit,
   CONSUMABLE_USES,
   FRAGRANCE_TIERS,
@@ -111,6 +113,13 @@ export const customers = pgTable(
     clubTierDowngradeNoticeAt: timestamp('club_tier_downgrade_notice_at', { withTimezone: true }),
     /** The personal referral code in `startapp=r_<code>` (ADR 0053), made when first asked for. */
     referralCode: text('referral_code').unique(),
+    /**
+     * The marketing campaign that brought the customer's first order (ADR 0059), forever: set when
+     * that order is placed, never changed by a later one. Null: no source.
+     */
+    firstCampaignId: bigint('first_campaign_id', { mode: 'number' }).references(
+      (): AnyPgColumn => marketingCampaigns.id,
+    ),
     /**
      * «Не присылать предложения» (TZ Etap 2 §2.8, ADR 0054): set by the button under every marketing
      * message, cleared in Profile. Order messages are never affected.
@@ -1126,6 +1135,13 @@ export const orders = pgTable(
     campaignLinkId: bigint('campaign_link_id', { mode: 'number' }).references(
       () => campaignLinks.id,
     ),
+    /**
+     * The marketing campaign that has the order (ADR 0059), frozen at checkout: the campaign whose
+     * promo code the order took, else the campaign of the link above. Null: «Без источника».
+     */
+    marketingCampaignId: bigint('marketing_campaign_id', { mode: 'number' }).references(
+      (): AnyPgColumn => marketingCampaigns.id,
+    ),
     /** BTS's tracking number, required by «Передан в BTS» (ADR 0011). */
     trackingNumber: text('tracking_number'),
     /** The reserve reminder's marker (ADR 0021): stamped with the message, so it goes once. */
@@ -1871,6 +1887,10 @@ export const campaignLinks = pgTable(
     code: text('code').notNull(),
     target: text('target').notNull(),
     promoCodeId: bigint('promo_code_id', { mode: 'number' }).references(() => promoCodes.id),
+    /** The marketing campaign this link belongs to (ADR 0059), if the owner grouped it. */
+    campaignId: bigint('campaign_id', { mode: 'number' }).references(
+      (): AnyPgColumn => marketingCampaigns.id,
+    ),
     source: campaignSourceEnum('source').notNull(),
     sourceLabel: text('source_label'),
     createdAt: createdAt(),
@@ -1882,6 +1902,72 @@ export const campaignLinks = pgTable(
     check('campaign_links_code_check', sql`${t.code} ~ '^[A-Za-z0-9_-]{3,40}$'`),
   ],
 );
+
+export const marketingChannelEnum = pgEnum('marketing_channel', MARKETING_CHANNELS);
+export const expenseTypeEnum = pgEnum('marketing_expense_type', EXPENSE_TYPES);
+
+/**
+ * One advertisement (ADR 0059): a name, a channel, dates, a planned budget; its links point here
+ * (`campaign_links.campaign_id`) and it may have its own promo code. An order is the campaign's
+ * when it took the campaign's promo code, else when its link belongs to it.
+ */
+export const marketingCampaigns = pgTable(
+  'marketing_campaigns',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    channel: marketingChannelEnum('channel').notNull(),
+    startsOn: date('starts_on', { mode: 'string' }),
+    endsOn: date('ends_on', { mode: 'string' }),
+    plannedBudget: integer('planned_budget').notNull().default(0),
+    comment: text('comment'),
+    promoCodeId: bigint('promo_code_id', { mode: 'number' }).references(
+      (): AnyPgColumn => promoCodes.id,
+    ),
+    archivedAt: timestamp('archived_at', { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    // a promo code belongs to one campaign
+    uniqueIndex('marketing_campaigns_promo_idx')
+      .on(t.promoCodeId)
+      .where(sql`${t.promoCodeId} is not null`),
+    check('marketing_campaigns_budget_check', sql`${t.plannedBudget} >= 0`),
+    check(
+      'marketing_campaigns_dates_check',
+      sql`${t.startsOn} is null or ${t.endsOn} is null or ${t.endsOn} >= ${t.startsOn}`,
+    ),
+  ],
+);
+export type MarketingCampaignRow = typeof marketingCampaigns.$inferSelect;
+
+/**
+ * Money spent on marketing (ADR 0059). `campaign_id` null is «Общий маркетинг». A gift to a
+ * blogger (`blogger_gift`) is booked at cost with the stock it took kept in `gift`.
+ */
+export const marketingExpenses = pgTable(
+  'marketing_expenses',
+  {
+    id: id(),
+    spentOn: date('spent_on', { mode: 'string' }).notNull(),
+    amount: integer('amount').notNull(),
+    campaignId: bigint('campaign_id', { mode: 'number' }).references(() => marketingCampaigns.id),
+    type: expenseTypeEnum('type').notNull(),
+    comment: text('comment'),
+    gift: jsonb('gift').$type<{ name: string; ml: number; qty: number }[]>(),
+    createdBy: bigint('created_by', { mode: 'number' })
+      .notNull()
+      .references(() => staff.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('marketing_expenses_day_idx').on(t.spentOn),
+    index('marketing_expenses_campaign_idx').on(t.campaignId),
+    check('marketing_expenses_amount_check', sql`${t.amount} > 0`),
+  ],
+);
+export type MarketingExpenseRow = typeof marketingExpenses.$inferSelect;
 
 /** One row per open: customer, link, time. "Opens" in reports count distinct customers (ADR 0022). */
 export const campaignOpens = pgTable(

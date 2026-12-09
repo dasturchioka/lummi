@@ -188,6 +188,30 @@ export const CAMPAIGN_SOURCES = [
   'other',
 ] as const;
 export type CampaignSource = (typeof CAMPAIGN_SOURCES)[number];
+
+/** The channel of a marketing campaign (TZ Etap 2 §2.13, ADR 0059). */
+export const MARKETING_CHANNELS = [
+  'instagram_ads',
+  'blogger',
+  'telegram_channel',
+  'broadcast',
+  'qr',
+  'other',
+] as const;
+export type MarketingChannel = (typeof MARKETING_CHANNELS)[number];
+
+/** What a marketing expense was for. */
+export const EXPENSE_TYPES = [
+  'ads',
+  'blogger_fee',
+  'shoot',
+  'agency',
+  'samples',
+  'print',
+  'blogger_gift',
+  'other',
+] as const;
+export type ExpenseType = (typeof EXPENSE_TYPES)[number];
 /**
  * `l_<code>` is a tracked campaign link (ticket #35, ADR 0022): a key into the owner's list, not
  * a screen. The Mini App asks the API to log the open and resolve it to one of the targets above;

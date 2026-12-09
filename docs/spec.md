@@ -478,3 +478,4 @@ About, FAQ, Returns, Delivery & payment drafts in RU + UZ are in the TZ appendix
 
 - **2026-12-09: Owner «Деньги» block on Home (TZ Etap 2 §2.12 А, ADR 0057).** Turnover, profit, orders, bonuses given and the debt to customers, for today / 7 days / month / a custom period, each against the period before. Owner only. Counted on the payment day; delivery is not in the turnover.
 - **2026-12-09: Owner daily summary in the bot (TZ Etap 2 §2.12 Г, ADR 0058).** From `finance.summary.hour` (21:00 Tashkent) once a day, Mondays also the week, to `bot.alertRecipients`. Off until the owner turns it on.
+- **2026-12-09: Marketing campaigns, expenses, gift to a blogger (TZ Etap 2 §2.13 п. 1–3, ADR 0059).** Admin «Маркетинговые расходы»; orders and first customers are tied to a campaign.
