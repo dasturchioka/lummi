@@ -8,6 +8,7 @@ import {
   gt,
   gte,
   isNull,
+  lt,
   ne,
   orders,
   pointsEntries,
@@ -272,6 +273,8 @@ async function fraudReason(
   tx: DbOrTx,
   inviterId: number,
   order: { recipientPhone: string; pointId: number | null },
+  /** At reward time: only what the inviter had before the friend's order counts. */
+  before?: { orderId: number; at: Date },
 ): Promise<ReferralAttemptReason | null> {
   const phone = digits(order.recipientPhone);
   const [inviter] = await tx
@@ -281,11 +284,18 @@ async function fraudReason(
   const saved = await tx
     .select({ phone: savedPoints.recipientPhone, pointId: savedPoints.btsPointId })
     .from(savedPoints)
-    .where(eq(savedPoints.customerId, inviterId));
+    .where(
+      and(
+        eq(savedPoints.customerId, inviterId),
+        before ? lt(savedPoints.createdAt, before.at) : undefined,
+      ),
+    );
   const used = await tx
     .select({ phone: orders.recipientPhone })
     .from(orders)
-    .where(eq(orders.customerId, inviterId));
+    .where(
+      and(eq(orders.customerId, inviterId), before ? lt(orders.id, before.orderId) : undefined),
+    );
   if (inviter?.phone && digits(inviter.phone) === phone) return 'same_phone';
   if ([...saved, ...used].some((x) => digits(x.phone) === phone)) return 'same_recipient';
   if (order.pointId !== null && saved.some((x) => x.pointId === order.pointId)) return 'same_point';
@@ -342,8 +352,9 @@ export function tashkentMonthStart(now: Date): Date {
 }
 
 /**
- * The inviter's points (TZ §2.5, the customer's rule of 2026-12-09): once the friend's first order (from the gift's minimum, whatever discount it used, no other promo code, past the checks) has been «Доставлен»
- * for `referral.rewardDelayDays` and still is (a return or cancel before that gives nothing, there
+ * The inviter's points (TZ §2.5, the customer's rule of 2026-12-09): the friend's first order that
+ * is not cancelled (from the gift's minimum, whatever discount it used, no other promo code, past
+ * the protection checks) has been «Доставлен» for `referral.rewardDelayDays` and still is (a return or cancel before that gives nothing, there
  * is nothing to take back), one lot of `referral.rewardPoints`, usable at once and living
  * `club.pointsTtlDays`. At most `referral.monthlyLimit` a calendar month (Tashkent): the next is
  * refused and logged. A repeated or concurrent tick writes nothing twice (a unique lot per order,
@@ -368,6 +379,8 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
       inviterId: referrals.inviterId,
       inviteeId: referrals.inviteeId,
       orderId: orders.id,
+      placedAt: orders.createdAt,
+      gifted: sql<boolean>`${referrals.giftUsedByOrderId} = ${orders.id}`,
       otherPromo: sql<boolean>`${orders.discount}->>'type' = 'promo_code'`,
       recipientPhone: orders.recipientPhone,
       pointId: orders.btsPointId,
@@ -404,10 +417,14 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
     // another campaign's promo code (blogger, holiday) wins the order: no bonus, shown with its reason
     const refused: ReferralAttemptReason | null = r.otherPromo
       ? 'other_promo'
-      : await fraudReason(tx, r.inviterId, {
-          recipientPhone: r.recipientPhone,
-          pointId: r.pointId,
-        });
+      : r.gifted
+        ? null // the gift went through the check at checkout
+        : await fraudReason(
+            tx,
+            r.inviterId,
+            { recipientPhone: r.recipientPhone, pointId: r.pointId },
+            { orderId: r.orderId, at: r.placedAt },
+          );
     if (refused) {
       await recordAttempt(tx, {
         inviterId: r.inviterId,
