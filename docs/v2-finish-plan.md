@@ -15,11 +15,13 @@ Mijoz 14-dekabrgacha 7 blokning hammasini ishlaydigan holda qabul qiladi: do'kon
 | 3 Referral, bayram kampaniyalari, tug'ilgan kun | Kod tayyor (ADR 0053, 0055, 0056) | staging QA (haqiqiy buyurtma) |
 | 4 Xabarnomalar, savat maslahatlari | Kod tayyor (ADR 0054, §2.9) | staging QA: limit, tinch soatlar, obunani bekor qilish |
 | 5 Gramm hisobi | Prod'da | yo'q |
-| 6 Egasi moliyasi + marketing | **Qisman** | pastda |
+| 6 Egasi moliyasi + marketing | **Kod tayyor (10-dek, `feat/finance-report`)**, ko'rib chiqish va staging QA qoldi | ADR 0061–0065 |
 | 7 AI tanlov | **Boshlanmagan** | hammasi |
 
 **6-blokda tayyor:** «Деньги» (ADR 0057), 21:00 xulosa (0058), kampaniya + xarajat + «Подарок блогеру» + attribution (0059), «Что работает лучше» (0060).
-**6-blokda yo'q:** (a) «Финансы» bo'limi: 6 hisobot + Excel (ТЗ 2.12 Б), (b) mijoz kartasi: daraja, balans, sertifikat, kim taklif qilgan, 365 kunlik xarid, foyda (2.12 В), (c) bosh sahifada «Маркетинг за месяц» qatori (2.13 п. 6), (d) reyting Excel'i (2.13 п. 5), (e) kunlik xulosada yangi mijozlar kampaniyalar kesimida, (f) rassilkalar va bayram kampaniyalari avtomatik «kampaniya» bo'lishi (2.13 п. 1). Kod bo'yicha: `finance.controller` da faqat `money` va `marketing-ranking` bor.
+**6-blokda 10-dekabrda qo'shildi:** «Финансы» (kunlar bo'yicha sotuv/foyda, bonuslar, mijozlar, ballar, sertifikatlar, referrallar + Excel, ADR 0061/0065), mijoz kartasi (0062), «Маркетинг за месяц» + reyting Excel + xulosada yangi mijozlar (0063), rassilka va bayram → kampaniya (0064, migratsiya 0068). Quyidagi ro'yxat shundan oldingi holat edi.
+
+**6-blokda yo'q edi:** (a) «Финансы» bo'limi: 6 hisobot + Excel (ТЗ 2.12 Б), (b) mijoz kartasi: daraja, balans, sertifikat, kim taklif qilgan, 365 kunlik xarid, foyda (2.12 В), (c) bosh sahifada «Маркетинг за месяц» qatori (2.13 п. 6), (d) reyting Excel'i (2.13 п. 5), (e) kunlik xulosada yangi mijozlar kampaniyalar kesimida, (f) rassilkalar va bayram kampaniyalari avtomatik «kampaniya» bo'lishi (2.13 п. 1). Kod bo'yicha: `finance.controller` da faqat `money` va `marketing-ranking` bor.
 
 ## 2. Tartib va sabab
 
