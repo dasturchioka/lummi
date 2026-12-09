@@ -94,7 +94,9 @@ export async function judgePromoCode(
   // a holiday campaign's personal code (ADR 0056): another customer's, or one not yet open, is unknown
   if (p.customerId !== null && p.customerId !== customerId) return refused('unknown');
   if (p.startsAt !== null && now.getTime() < p.startsAt.getTime()) return refused('unknown');
-  if (!p.active) return refused('inactive');
+  // a personal holiday code is stored inactive so that a release without ADR 0056 refuses it
+  // (it would not know the code is personal); here it lives by its campaign's dates instead
+  if (!p.active && p.holidayCampaignId === null) return refused('inactive');
   if (isPastExpiry(p.expiresAt, now)) return refused('expired');
   const uses = await countUses(tx, p.id, customerId);
   if (p.totalLimit !== null && uses.total >= p.totalLimit) return refused('exhausted');

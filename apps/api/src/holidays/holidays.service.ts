@@ -234,7 +234,9 @@ export class HolidaysService {
               perCustomerLimit: 1,
               newCustomersOnly: false,
               appliesToMarkedDown: false,
-              active: true,
+              // stored inactive on purpose: an older release, which does not know the code is
+              // personal, refuses it; the judge ignores this flag for a holiday code (ADR 0056)
+              active: false,
               // a campaign link is for the owner's own codes (#35), never a personal one
               campaignLinkMade: true,
               customerId: p.id,

@@ -120,7 +120,7 @@ describe('launching a campaign', () => {
       maxDiscount: 50_000,
       totalLimit: 1,
       perCustomerLimit: 1,
-      active: true,
+      active: false, // so that an older release refuses it
     });
     // 8 March 00:00 Tashkent to 23:59:59 on 10 March
     expect(codes[0]!.startsAt!.toISOString()).toBe('2027-03-07T19:00:00.000Z');
