@@ -11,3 +11,8 @@ TZ Etap 2 §2.6: a campaign has dates, an audience, a discount, a text in two la
 - **Owner only**, audited (`holiday.created / updated / deleted / launched`). The page is «Праздники» (not «Кампании»: that name is the campaign links of ADR 0022, which block 6 will merge with marketing campaigns).
 
 **Not done (open, `docs/open-questions.md`):** «баллы» as the benefit (the TZ says discount or points), and the picture (the outbox sends text only).
+
+## Rollback safety (added 2026-12-09)
+
+- A personal code is stored with `active = false`. The judge ignores that flag for a row with `holiday_campaign_id`, so the new release lets the code live by its dates; an older release, which does not know the code is personal, refuses it as inactive instead of letting anyone use it.
+- Migrations 0063–0065 only add columns, a table and an enum value; an older release ignores them. Rollback order for the birthday gift: switch `birthday.byTier` off first (the older job would read a gift row, `percent = 0`, as a coupon worth nothing), then roll back. An older admin shows the new refusal reason `other_promo` without a label.

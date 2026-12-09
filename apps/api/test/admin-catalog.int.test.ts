@@ -1,5 +1,15 @@
 import type { FragranceInput } from '@lummi/contracts';
-import { auditLog, eq, families, fragrances, notes, staff, stockMoves, volumes } from '@lummi/db';
+import {
+  and,
+  auditLog,
+  eq,
+  families,
+  fragrances,
+  notes,
+  staff,
+  stockMoves,
+  volumes,
+} from '@lummi/db';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -297,7 +307,11 @@ describe('validation', () => {
     const f = await created();
     const body = baseInput({ volumes: [{ ml: 10, ...v }] });
     expect(await send('PUT', `/admin/catalog/fragrances/${f.id}`, body)).toBe(400);
-    const [vol] = await t.db.select().from(volumes).where(eq(volumes.fragranceId, f.id));
+    // the 10 ml row, by its size: without it the first row of the fragrance is any of its volumes
+    const [vol] = await t.db
+      .select()
+      .from(volumes)
+      .where(and(eq(volumes.fragranceId, f.id), eq(volumes.ml, 10)));
     expect(vol?.price).toBe(70_000);
     expect(await audits('catalog.fragrance_updated')).toHaveLength(0);
   });
