@@ -132,6 +132,7 @@ export function MarketingSpendView(props: {
             <div className="min-w-0 flex-1">
               <div className="font-medium">
                 {c.name} <Badge>{m.channel[c.channel]}</Badge>{' '}
+                {c.origin && <Badge>{m.origin[c.origin]}</Badge>}
                 {c.archived && <Badge>{m.archived}</Badge>}
               </div>
               <div className="text-sm text-muted-foreground">

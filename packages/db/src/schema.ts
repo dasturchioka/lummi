@@ -1006,22 +1006,37 @@ export type DiscoverySetRow = typeof discoverySet.$inferSelect;
  * and by whom. Both texts are required; each customer gets the one in their language. `image_key`
  * is a FileStore key; `button_target` a `startapp` parameter. Counts come from the deliveries.
  */
-export const broadcasts = pgTable('broadcasts', {
-  id: id(),
-  audience: broadcastAudienceEnum('audience').notNull(),
-  textRu: text('text_ru').notNull(),
-  textUz: text('text_uz').notNull(),
-  imageKey: text('image_key'),
-  buttonTarget: text('button_target'),
-  /** Telegram's file_id of the image after its first upload; later sends go by id. */
-  photoFileId: text('photo_file_id'),
-  createdBy: bigint('created_by', { mode: 'number' }).references(() => staff.id, {
-    onDelete: 'set null',
-  }),
-  /** The sender's name as it was, so the history survives a removed staff row. */
-  createdByName: text('created_by_name').notNull(),
-  createdAt: createdAt(),
-});
+export const broadcasts = pgTable(
+  'broadcasts',
+  {
+    id: id(),
+    audience: broadcastAudienceEnum('audience').notNull(),
+    textRu: text('text_ru').notNull(),
+    textUz: text('text_uz').notNull(),
+    imageKey: text('image_key'),
+    buttonTarget: text('button_target'),
+    /** Telegram's file_id of the image after its first upload; later sends go by id. */
+    photoFileId: text('photo_file_id'),
+    createdBy: bigint('created_by', { mode: 'number' }).references(() => staff.id, {
+      onDelete: 'set null',
+    }),
+    /** The sender's name as it was, so the history survives a removed staff row. */
+    createdByName: text('created_by_name').notNull(),
+    /**
+     * The marketing campaign this broadcast is (ADR 0064): made with it in one transaction, or by the
+     * boot backfill for an older row. An older release does not know the column and ignores it.
+     */
+    campaignId: bigint('campaign_id', { mode: 'number' }).references(
+      (): AnyPgColumn => marketingCampaigns.id,
+    ),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('broadcasts_campaign_idx')
+      .on(t.campaignId)
+      .where(sql`${t.campaignId} is not null`),
+  ],
+);
 
 /**
  * One row per broadcast x customer: the primary key is the idempotency of a send (a retried job
@@ -2832,6 +2847,10 @@ export const holidayCampaigns = pgTable(
     minOrderTotal: integer('min_order_total'),
     textRu: text('text_ru').notNull(),
     textUz: text('text_uz').notNull(),
+    /** The marketing campaign this holiday is (ADR 0064); an older release ignores the column. */
+    campaignId: bigint('campaign_id', { mode: 'number' }).references(
+      (): AnyPgColumn => marketingCampaigns.id,
+    ),
     launchedAt: timestamp('launched_at', { withTimezone: true }),
     launchedBy: bigint('launched_by', { mode: 'number' }).references(() => staff.id),
     createdBy: bigint('created_by', { mode: 'number' }).references(() => staff.id),
@@ -2839,6 +2858,9 @@ export const holidayCampaigns = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex('holiday_campaigns_campaign_idx')
+      .on(t.campaignId)
+      .where(sql`${t.campaignId} is not null`),
     check(
       'holiday_campaigns_terms_check',
       sql`${t.endsOn} >= ${t.startsOn}

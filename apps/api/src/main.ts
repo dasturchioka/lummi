@@ -39,6 +39,14 @@ await seedContent(db);
 // promo codes that predate campaign links get theirs (ticket #35); a second boot changes nothing
 const linked = await app.get(CampaignsService).backfillPromoLinks();
 if (linked > 0) log.log(`campaign links: made ${linked} for existing promo codes`, 'Main');
+// broadcasts and holidays made before ADR 0064 become campaigns; a second boot changes nothing
+const sources = await app.get(CampaignsService).backfillSourceCampaigns();
+if (sources.broadcasts + sources.holidays > 0) {
+  log.log(
+    `marketing campaigns: made ${sources.broadcasts} for broadcasts, ${sources.holidays} for holidays`,
+    'Main',
+  );
+}
 await app.get(BotService).start();
 app.get(WorkerWatch).start();
 app.get(BackupWatch).start();

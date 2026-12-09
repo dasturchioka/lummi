@@ -30,6 +30,11 @@ import { AuditService } from '../audit/audit.service';
 import { broadcastReachableSql } from '../auth/customers.service';
 import type { Edges } from '../edges';
 import type { Env } from '../env';
+import {
+  ensureHolidayCampaign,
+  releaseCampaign,
+  syncHolidayCampaign,
+} from '../campaigns/source-campaigns';
 import { openShopButton, planMarketing, twoLanguages } from '../notifications/marketing';
 import { DB, EDGES, ENV } from '../tokens';
 
@@ -125,6 +130,8 @@ export class HolidaysService {
         .insert(holidayCampaigns)
         .values({ ...columns(body), createdBy: actor.id, createdAt: now, updatedAt: now })
         .returning();
+      // the holiday is a marketing campaign too (ADR 0064), made once with it
+      await ensureHolidayCampaign(tx, row!.id);
       await this.audit.record(tx, {
         actor: { type: 'staff', id: actor.id },
         action: 'holiday.created',
@@ -151,6 +158,8 @@ export class HolidaysService {
         .set({ ...columns(body), updatedAt: now })
         .where(eq(holidayCampaigns.id, id))
         .returning();
+      if (old.campaignId === null) await ensureHolidayCampaign(tx, id);
+      else await syncHolidayCampaign(tx, old.campaignId, body);
       await this.audit.record(tx, {
         actor: { type: 'staff', id: actor.id },
         action: 'holiday.updated',
@@ -172,6 +181,7 @@ export class HolidaysService {
       if (!old) return { ok: false, reason: 'not_found' } as const;
       if (old.launchedAt) return { ok: false, reason: 'already_launched' } as const;
       await tx.delete(holidayCampaigns).where(eq(holidayCampaigns.id, id));
+      await releaseCampaign(tx, old.campaignId);
       await this.audit.record(tx, {
         actor: { type: 'staff', id: actor.id },
         action: 'holiday.deleted',

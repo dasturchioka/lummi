@@ -36,6 +36,8 @@ export const campaignSchema = z.object({
   promoCode: z.string().nullable(),
   links: z.array(z.object({ id: z.number().int(), code: z.string() })),
   archived: z.boolean(),
+  /** Made by itself from a broadcast or a holiday campaign (ADR 0064); null: made by hand. */
+  origin: z.enum(['broadcast', 'holiday']).nullable(),
   /** Expenses booked on it, so'm. */
   spent: som,
 });

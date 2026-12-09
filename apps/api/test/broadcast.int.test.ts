@@ -4,6 +4,7 @@ import {
   auditLog,
   broadcastDeliveries,
   broadcasts,
+  campaignLinks,
   customers,
   eq,
   staff,
@@ -235,13 +236,16 @@ describe('sending', () => {
       else expect(typeof p.fileId).toBe('string');
     }
     expect(photos.some((p) => p.bytes)).toBe(true);
+    // the button opens the broadcast's tracked campaign link to «catalog» (ADR 0064)
+    const [link] = await t.db.select().from(campaignLinks);
+    expect(link).toMatchObject({ target: 'catalog' });
     expect(to(ru.telegramId).options).toEqual({
       reply_markup: {
         inline_keyboard: [
           [
             {
               text: dictionaries.ru.bot.broadcastOpen,
-              url: 'https://t.me/lummi_dev_bot?startapp=catalog',
+              url: `https://t.me/lummi_dev_bot?startapp=l_${link!.code}`,
             },
           ],
         ],
