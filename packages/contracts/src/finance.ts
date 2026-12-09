@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reportExportQuerySchema, reportQuerySchema } from './reports';
 
 /**
  * The owner's money (TZ Etap 2 §2.12, ADR 0057): the Home «Деньги» block. Owner only. Integer
@@ -123,3 +124,57 @@ export const rankingReportSchema = z.object({
   thresholds: z.object({ green: z.number(), yellow: z.number() }),
 });
 export type RankingReport = z.infer<typeof rankingReportSchema>;
+
+/**
+ * The «Финансы» report of TZ Etap 2 §2.12 Б (ADR 0065): the Home money figures for every day of a
+ * range, with what the sales cost part by part. Owner only. Same basis as «Деньги»: orders by the
+ * day their payment was confirmed. The range is the reports' (default 30 days, at most a year).
+ */
+export const financeReportQuerySchema = reportQuerySchema;
+export type FinanceReportQuery = z.input<typeof financeReportQuerySchema>;
+export const financeReportExportQuerySchema = reportExportQuerySchema;
+
+/** What the costed sales cost besides the profit; integer so'm (may be below zero for delivery). */
+export const financeCostsSchema = z.object({
+  goods: z.number().int(),
+  /** The delivery the shop pays: mailer + the BTS charge − what customers paid for delivery. */
+  freeDelivery: z.number().int(),
+  commission: z.number().int(),
+  tax: z.number().int(),
+  ad: z.number().int(),
+});
+export type FinanceCosts = z.infer<typeof financeCostsSchema>;
+
+export const financeReportSchema = z.object({
+  from: day,
+  to: day,
+  /** Days with a payment or an Uzum sale, oldest first. */
+  days: z.array(
+    z.object({
+      day,
+      figures: moneyFiguresSchema,
+      costs: financeCostsSchema,
+      /** What the first orders of new customers took off in bonuses that day. */
+      newCustomerBonuses: som,
+    }),
+  ),
+  totals: moneyFiguresSchema,
+  totalCosts: financeCostsSchema,
+  totalNewCustomerBonuses: som,
+  /**
+   * The price of a new customer: all bonuses given to new customers ÷ their number (TZ §2.12 Б
+   * «Клиенты»); null without new customers.
+   */
+  newCustomerCost: som.nullable(),
+  /** Customers by Club level as of now (a state, not a period); `key` null = no level yet. */
+  tiers: z.array(
+    z.object({
+      key: z.enum(['club', 'gold', 'signature']).nullable(),
+      /** The level's names from `club.tiers`; null for «no level» (the screen words it). */
+      nameRu: z.string().nullable(),
+      nameUz: z.string().nullable(),
+      count: z.number().int(),
+    }),
+  ),
+});
+export type FinanceReport = z.infer<typeof financeReportSchema>;

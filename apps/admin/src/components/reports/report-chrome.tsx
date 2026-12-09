@@ -13,12 +13,16 @@ import { cn } from '@/lib/utils';
 
 type Copy = AdminMessages['reports'];
 
-/** The reports, each its own page: the sales report (#42) and the marketing reports (#43). */
-export const REPORT_PAGES = { sales: '/reports', marketing: '/reports/marketing' } as const;
+/** The reports, each its own page: sales (#42), marketing (#43) and finance (ADR 0065). */
+export const REPORT_PAGES = {
+  sales: '/reports',
+  marketing: '/reports/marketing',
+  finance: '/reports/finance',
+} as const;
 export type ReportPage = keyof typeof REPORT_PAGES;
 
 /**
- * «Продажи · Маркетинг»: links, so each report keeps its own URL; the asked range goes along, so
+ * «Продажи · Маркетинг · Финансы»: links, so each report keeps its own URL; the asked range goes along, so
  * switching compares the same days.
  */
 export function ReportTabs({

@@ -3662,7 +3662,7 @@ export const adminMessages = defineMessages(
           costedRevenue: 'Выручка продаж с себестоимостью',
           costed: 'Продаж с себестоимостью',
         },
-        tabs: { label: 'Отчёт', sales: 'Продажи', marketing: 'Маркетинг' },
+        tabs: { label: 'Отчёт', sales: 'Продажи', marketing: 'Маркетинг', finance: 'Финансы' },
         marketing: {
           description: 'Что принесли промокоды, ссылки и скидка за набор.',
           title: 'Маркетинг',
@@ -7513,7 +7513,7 @@ export const adminMessages = defineMessages(
           costedRevenue: 'Tannarxli savdolar tushumi',
           costed: 'Tannarxli savdolar',
         },
-        tabs: { label: 'Hisobot', sales: 'Savdo', marketing: 'Marketing' },
+        tabs: { label: 'Hisobot', sales: 'Savdo', marketing: 'Marketing', finance: 'Moliya' },
         marketing: {
           description: 'Promokodlar, havolalar va toʻplam chegirmasi nima bergani.',
           title: 'Marketing',

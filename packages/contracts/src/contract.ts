@@ -30,6 +30,8 @@ import {
 } from './marketing-campaigns';
 import {
   financeErrorSchema,
+  financeReportQuerySchema,
+  financeReportSchema,
   moneyQuerySchema,
   moneyReportSchema,
   rankingQuerySchema,
@@ -1962,6 +1964,19 @@ const adminFinance = c.router({
       },
       summary:
         'Owner only: turnover, profit, orders, bonuses given and what is owed, for a period and the one before it',
+    },
+    report: {
+      method: 'GET',
+      path: '/admin/finance/report',
+      query: financeReportQuerySchema,
+      responses: {
+        200: financeReportSchema,
+        400: financeErrorSchema,
+        401: financeErrorSchema,
+        403: financeErrorSchema,
+      },
+      summary:
+        'Owner only: the «Финансы» report: turnover, profit, costs and bonuses by day over a range (the Excel file is GET /admin/finance/report/export)',
     },
     marketingRanking: {
       method: 'GET',
