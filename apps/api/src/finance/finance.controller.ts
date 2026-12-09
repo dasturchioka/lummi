@@ -10,6 +10,16 @@ import { FinanceService } from './finance.service';
 export class FinanceController {
   constructor(@Inject(FinanceService) private readonly finance: FinanceService) {}
 
+  @TsRestHandler(adminContract.finance.marketingRanking)
+  ranking() {
+    return tsRestHandler(adminContract.finance.marketingRanking, async ({ query }) => {
+      const report = await this.finance.ranking(query);
+      return report
+        ? { status: 200 as const, body: report }
+        : { status: 400 as const, body: { code: 'invalid_range' as const } };
+    });
+  }
+
   @TsRestHandler(adminContract.finance.money)
   money() {
     return tsRestHandler(adminContract.finance.money, async ({ query }) => {

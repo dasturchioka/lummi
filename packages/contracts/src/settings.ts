@@ -787,6 +787,29 @@ export const settingDefinitions = {
       uz: 'Har kuni tanlangan soatda (Toshkent vaqti): aylanma, foyda, buyurtmalar, bonus sifatida berilgan, ball va sertifikat qarzi, kechaga nisbatan. Dushanba kunlari haftalik ham. «Ogohlantirishlar kimga yuborilsin» roʻyxatidagilarga keladi.',
     },
   },
+  /** The payback of a campaign (profit of its new customers in 90 days ÷ spent): green from here (TZ Etap 2 §2.13 п. 4). */
+  'finance.roi.green': {
+    schema: z.number().min(0.1).max(100),
+    default: 1.5,
+    area: 'pricing',
+    unit: 'ratio',
+    label: { ru: 'Окупаемость кампании: зелёная от', uz: 'Kampaniya oqlanishi: yashil' },
+    hint: {
+      ru: 'Прибыль новых клиентов кампании за 90 дней ÷ потрачено. От этого значения кампания «окупилась хорошо».',
+      uz: 'Kampaniyaning yangi mijozlari 90 kunda bergan foyda ÷ sarflangan. Shu qiymatdan boshlab kampaniya «yaxshi oqlangan».',
+    },
+  },
+  'finance.roi.yellow': {
+    schema: z.number().min(0.1).max(100),
+    default: 1,
+    area: 'pricing',
+    unit: 'ratio',
+    label: { ru: 'Окупаемость кампании: жёлтая от', uz: 'Kampaniya oqlanishi: sariq' },
+    hint: {
+      ru: 'От этого значения до зелёного кампания «вышла в ноль»; ниже неё красная.',
+      uz: 'Shu qiymatdan yashilgacha kampaniya «nolga chiqqan»; undan past qizil.',
+    },
+  },
   'finance.summary.hour': {
     schema: z.number().int().min(0).max(23),
     default: 21,
