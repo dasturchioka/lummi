@@ -28,7 +28,12 @@ const PRICING: PricingSettings = {
     points: 'after',
     friendGift: 'after',
   },
-  discountsApplyToMarkedDown: { upgradeRight: false, birthdayCoupon: false, certificate: false, friendGift: false },
+  discountsApplyToMarkedDown: {
+    upgradeRight: false,
+    birthdayCoupon: false,
+    certificate: false,
+    friendGift: false,
+  },
   fullSizeVolumesMl: [30, 50],
   setDiscountScope: 'set_fragrances',
 };
