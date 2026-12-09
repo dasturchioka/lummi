@@ -7,6 +7,23 @@ import { defineMessages } from './define';
 export const financeMessages = defineMessages(
   {
     finance: {
+      customerCard: {
+        referralTitle: 'Приглашения',
+        invitedBy: 'Кто пригласил',
+        noInviter: 'пришёл сам',
+        invited: 'Привёл друзей',
+        invitedLine: '{n} · с заказом: {withOrder}',
+        financeTitle: 'Деньги с клиента',
+        purchasesAll: 'Покупки за всё время',
+        purchasesWindow: 'Покупки за {days} дн.',
+        purchasesHint:
+          'Товары за вычетом скидки, баллов и возвратов, без доставки; только оплаченные заказы, не отменённые и не возвращённые.',
+        orders: 'заказов: {n}',
+        profit: 'Прибыль с клиента',
+        profitHint:
+          'По себестоимости, зафиксированной в заказе: комиссии, налог и реклама уже учтены.',
+        uncosted: 'без себестоимости: {n}, в прибыль не вошли',
+      },
       money: {
         title: 'Деньги',
         periods: { today: 'Сегодня', '7d': '7 дней', month: 'Месяц', custom: 'Свой период' },
@@ -50,6 +67,23 @@ export const financeMessages = defineMessages(
   },
   {
     finance: {
+      customerCard: {
+        referralTitle: 'Takliflar',
+        invitedBy: 'Kim taklif qilgan',
+        noInviter: 'o‘zi kelgan',
+        invited: 'Olib kelgan do‘stlari',
+        invitedLine: '{n} · buyurtma bilan: {withOrder}',
+        financeTitle: 'Mijozdan tushgan pul',
+        purchasesAll: 'Barcha vaqt xaridlari',
+        purchasesWindow: '{days} kunlik xaridlar',
+        purchasesHint:
+          'Chegirma, ballar va qaytarishlar ayirilgan tovarlar, yetkazib berishsiz; faqat to‘langan, bekor qilinmagan va qaytarilmagan buyurtmalar.',
+        orders: 'buyurtmalar: {n}',
+        profit: 'Mijozdan foyda',
+        profitHint:
+          'Buyurtmada qotirilgan tannarx bo‘yicha: komissiya, soliq va reklama hisobga olingan.',
+        uncosted: 'tannarxsiz: {n}, foydaga kirmadi',
+      },
       money: {
         title: 'Pul',
         periods: { today: 'Bugun', '7d': '7 kun', month: 'Oy', custom: 'O‘z davrim' },

@@ -1399,7 +1399,8 @@ const adminCore = c.router({
         403: adminCustomersErrorSchema,
         404: adminCustomersErrorSchema,
       },
-      summary: 'Owner and manager: one customer with all their orders, newest first',
+      summary:
+        'Owner and manager: one customer with all their orders, newest first, and the card (club, referral); `card.finance` (purchases, profit) is the owner’s only, null for a manager',
     },
     setBirthDate: {
       method: 'PUT',
