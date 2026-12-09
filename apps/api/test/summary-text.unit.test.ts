@@ -1,6 +1,6 @@
 import type { MoneyDebt, MoneyFigures } from '@lummi/contracts';
 import { describe, expect, it } from 'vitest';
-import { summaryText } from '../src/finance/summary-text';
+import { newCustomersLine, summaryText } from '../src/finance/summary-text';
 
 const bonus = { count: 0, amount: 0 };
 const figures = (over: Partial<MoneyFigures> = {}): MoneyFigures => ({
@@ -71,5 +71,49 @@ describe('summaryText (the TZ example)', () => {
     });
     expect(text).toContain('Итоги недели · 8 декабря');
     expect(text).toContain('▼ 50% к прошлой неделе');
+  });
+});
+
+/** The line for new customers and their campaigns (ADR 0063). */
+const row = (name: string, newCustomers: number) => ({ name, newCustomers });
+const rank = (newCustomers: number, rows: ReturnType<typeof row>[]) =>
+  ({ newCustomers, rows }) as Parameters<typeof newCustomersLine>[0];
+
+describe('newCustomersLine', () => {
+  it('lists the campaigns, the most customers first, and what no campaign claims as «без источника»', () => {
+    expect(
+      newCustomersLine(rank(7, [row('Таргет', 1), row('Блогер Малика', 3), row('Рассылка', 1)])),
+    ).toBe('Новых клиентов: 7 (Блогер Малика 3, Рассылка 1, Таргет 1, без источника 2)');
+  });
+
+  it('leaves «без источника» out when every new customer has a campaign', () => {
+    expect(newCustomersLine(rank(2, [row('Таргет', 2)]))).toBe('Новых клиентов: 2 (Таргет 2)');
+  });
+
+  it('skips campaigns with no new customer in the range (spend or clicks only)', () => {
+    expect(newCustomersLine(rank(1, [row('Тихая', 0)]))).toBe(
+      'Новых клиентов: 1 (без источника 1)',
+    );
+  });
+
+  it('is just «0» with none', () => {
+    expect(newCustomersLine(rank(0, []))).toBe('Новых клиентов: 0');
+  });
+});
+
+describe('summaryText with new customers', () => {
+  const base = {
+    kind: 'daily' as const,
+    range: { from: '2026-12-10', to: '2026-12-10' },
+    current: figures(),
+    previous: figures(),
+    debt,
+  };
+
+  it('adds the line before the debt when the ranking is given, and not otherwise', () => {
+    const text = summaryText({ ...base, acquisition: rank(1, [row('Таргет', 1)]) });
+    expect(text).toContain('Новых клиентов: 1 (Таргет 1)');
+    expect(text.indexOf('Новых клиентов')).toBeLessThan(text.indexOf('Долг перед клиентами'));
+    expect(summaryText(base)).not.toContain('Новых клиентов');
   });
 });

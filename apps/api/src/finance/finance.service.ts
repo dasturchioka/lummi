@@ -1,6 +1,7 @@
 import {
   type FinanceReport,
   type FinanceReportQuery,
+  type MarketingMonth,
   type MoneyQuery,
   type MoneyReport,
   type RankingQuery,
@@ -13,7 +14,8 @@ import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
 import { financeWorkbook } from './finance-workbook';
 import { moneyDays, moneyDebt, moneyFigures, moneyRange, previousRange } from './money';
-import { marketingRanking } from './ranking';
+import { marketingMonth, marketingRanking } from './ranking';
+import { rankingWorkbook } from './ranking-workbook';
 import { askedRange, isReportRange, roundedAverage } from '../reports/report-range';
 import { readSettings } from '../settings/settings.service';
 
@@ -28,7 +30,23 @@ export class FinanceService {
   /** Null when the range is not a real one. */
   async ranking(q: RankingQuery): Promise<RankingReport | null> {
     if (!isReportRange(q)) return null;
-    return this.db.transaction((tx) => marketingRanking(tx, q), {
+    const now = this.edges.clock.now();
+    return this.db.transaction((tx) => marketingRanking(tx, q, now), {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  }
+
+  /** The ranking as an Excel file, in the admin's language; 'invalid_range' for a range that is not real. */
+  async rankingWorkbook(q: RankingQuery, language: Language): Promise<Buffer | 'invalid_range'> {
+    const report = await this.ranking(q);
+    return report ? rankingWorkbook(report, language) : 'invalid_range';
+  }
+
+  /** The Home «Маркетинг за месяц» row: the current month so far, from the same ranking. */
+  marketingMonth(): Promise<MarketingMonth> {
+    const now = this.edges.clock.now();
+    return this.db.transaction((tx) => marketingMonth(tx, now), {
       isolationLevel: 'repeatable read',
       accessMode: 'read only',
     });
