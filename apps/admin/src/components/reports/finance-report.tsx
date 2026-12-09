@@ -89,7 +89,11 @@ export function FinanceReportView({
       <ReportRange r={r} page="finance" range={data} asked={asked} invalid={invalid} />
 
       {data.days.length === 0 ? (
-        <EmptyState title={f.empty}>{f.emptyText}</EmptyState>
+        <div className="grid gap-4 lg:gap-6">
+          <EmptyState title={f.empty}>{f.emptyText}</EmptyState>
+          {/* points burn and certificates end without a payment: they are still the period's */}
+          <LoyaltySections data={data} language={language} />
+        </div>
       ) : (
         <div className="grid gap-4 lg:gap-6">
           <HowCounted r={r}>

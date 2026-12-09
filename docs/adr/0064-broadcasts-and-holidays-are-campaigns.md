@@ -14,3 +14,7 @@ TZ Etap 2 v1.3, §2.13 п. 1, last bullet: «Рассылки (этап 1) и п
 ## Backward compatibility
 
 Migration 0068 adds two nullable columns, their foreign keys and two partial unique indexes; nothing is dropped or made required. The previous release ignores the columns: it makes broadcasts and holidays without a campaign (the next boot of this release backfills them), sends the bare button target, and does not credit a holiday's personal code to its campaign, so an order with one placed meanwhile has no campaign. It reads the new campaigns as ordinary ones (the `broadcast` channel exists since 0067). Rolling back needs no data step.
+
+## Known limit: a broadcast button now needs the API to route
+
+A broadcast button opens `startapp=l_<code>` and the target is resolved by `POST /campaigns/open` (as for every campaign link). A customer who has spent the promo-guess budget gets `too_many_attempts` and lands on Home instead of the fragrance, where the old button routed with no call. Accepted: it is rare and short-lived (the budget refills), and the open endpoint must not become an oracle for codes. If it shows up in practice, make the Mini App route to the button's target when the open is throttled.

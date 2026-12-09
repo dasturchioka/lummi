@@ -153,6 +153,8 @@ describe('FinanceReportView', () => {
   it('says so when the range has no payment, and warns about a refused range', () => {
     view({ ...DATA, days: [] }, true);
     expect(screen.getByText('За этот период платежей нет')).toBeTruthy();
+    // the loyalty tables are the period's too: points burn without a payment
+    expect(screen.getByRole('heading', { name: 'Баллы' })).toBeTruthy();
     expect(screen.getAllByText(/Показаны последние 30 дней/).length).toBeGreaterThan(0);
   });
 });
