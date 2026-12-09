@@ -33,6 +33,7 @@ export * from './promo';
 export * from './campaign';
 export * from './birthday';
 export * from './club';
+export * from './finance';
 export * from './holidays';
 export * from './notifications';
 export * from './referral';

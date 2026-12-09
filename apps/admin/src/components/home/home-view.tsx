@@ -12,6 +12,7 @@ import { nowKey, weekdayOf } from '@/lib/home-format';
 import { fill } from '@/lib/utils';
 import { LIVE_POLL_MS, useVisiblePoll } from '@/lib/use-visible-poll';
 import { QueueCard, SalesStrip, SystemLine, type HomeCopy } from './home-parts';
+import { MoneyBlock } from './money-block';
 import { LIFTED, NoCardLine, NowBlock, nowAnnouncement } from './now-block';
 
 /** The Home refreshes this often while its tab is visible. */
@@ -93,6 +94,7 @@ export function HomeView({
     body = (
       <>
         {owner && <SalesStrip copy={copy} language={language} data={owner} />}
+        {owner && <MoneyBlock language={language} />}
         {data.cardMissing && data.role === 'manager' && <NoCardLine copy={copy} />}
         <NowBlock
           key={key}

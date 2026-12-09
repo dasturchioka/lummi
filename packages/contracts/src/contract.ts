@@ -16,6 +16,7 @@ import {
   holidaySchema,
   holidaysSchema,
 } from './holidays';
+import { financeErrorSchema, moneyQuerySchema, moneyReportSchema } from './finance';
 import {
   adminAdjustPointsBodySchema,
   adminClubErrorSchema,
@@ -1928,6 +1929,25 @@ const adminReferrals = c.router({
   },
 });
 
+/** The owner's money (ADR 0057): the Home «Деньги» block. Owner only. */
+const adminFinance = c.router({
+  finance: {
+    money: {
+      method: 'GET',
+      path: '/admin/finance/money',
+      query: moneyQuerySchema,
+      responses: {
+        200: moneyReportSchema,
+        400: financeErrorSchema,
+        401: financeErrorSchema,
+        403: financeErrorSchema,
+      },
+      summary:
+        'Owner only: turnover, profit, orders, bonuses given and what is owed, for a period and the one before it',
+    },
+  },
+});
+
 /** The owner's «Праздники» (ADR 0056): holiday campaigns with personal codes. Owner only. */
 const adminHolidays = c.router({
   holidays: {
@@ -2661,6 +2681,7 @@ export const adminContract = c.router({
   ...adminReferrals,
   ...adminNotifications,
   ...adminHolidays,
+  ...adminFinance,
   ...adminReports,
   ...adminPurchasePlan,
   ...adminHome,

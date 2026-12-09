@@ -1,0 +1,85 @@
+import { z } from 'zod';
+
+/**
+ * The owner's money (TZ Etap 2 §2.12, ADR 0057): the Home «Деньги» block. Owner only. Integer
+ * so'm everywhere; a share is a fraction (0.086 = 8,6 %), null when there is nothing to divide by.
+ */
+const som = z.number().int();
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const MONEY_PERIODS = ['today', '7d', 'month', 'custom'] as const;
+export type MoneyPeriod = (typeof MONEY_PERIODS)[number];
+
+export const moneyQuerySchema = z.object({
+  period: z.enum(MONEY_PERIODS).default('today'),
+  /** For `custom` only: Tashkent days, `from` not after `to`. */
+  from: day.optional(),
+  to: day.optional(),
+});
+export type MoneyQuery = z.infer<typeof moneyQuerySchema>;
+
+const countAmount = z.object({ count: z.number().int(), amount: som });
+
+/** What one period brought in and gave away. */
+export const moneyFiguresSchema = z.object({
+  /** What customers really paid for the goods (after every discount and points), no delivery, less refunds. */
+  turnover: z.object({ total: som, miniapp: som, uzum: som }),
+  /** Frozen profit of the orders and Uzum sales that have a cost snapshot; `uncosted` are the rest. */
+  profit: z.object({
+    total: som,
+    margin: z.number().nullable(),
+    uncosted: z.number().int(),
+  }),
+  orders: z.object({
+    count: z.number().int(),
+    new: z.number().int(),
+    repeat: z.number().int(),
+    averageCheck: som.nullable(),
+  }),
+  /** The money customers did not pay thanks to bonuses, counted when the order is paid. */
+  bonuses: z.object({
+    total: som,
+    share: z.number().nullable(),
+    certificates: countAmount,
+    points: countAmount,
+    friendGift: countAmount,
+    /** Promo codes (a gift code at its regular price), holiday codes and the birthday gift. */
+    promo: countAmount,
+    /** The set-to-bottle upgrade right (ADR 0007). */
+    upgrade: countAmount,
+  }),
+});
+export type MoneyFigures = z.infer<typeof moneyFiguresSchema>;
+
+/** What the shop owes its customers right now (not a period). */
+export const moneyDebtSchema = z.object({
+  points: z.object({
+    balance: som,
+    expiringIn30Days: som,
+    /** Earned, waiting for the days after delivery. */
+    coming: som,
+  }),
+  certificates: z.object({
+    active: z.number().int(),
+    amount: som,
+    expiringIn7Days: z.number().int(),
+  }),
+});
+export type MoneyDebt = z.infer<typeof moneyDebtSchema>;
+
+const range = z.object({ from: day, to: day });
+
+export const moneyReportSchema = z.object({
+  period: z.enum(MONEY_PERIODS),
+  range,
+  /** The same number of days right before `range`, for the ▲ ▼ comparison. */
+  previousRange: range,
+  current: moneyFiguresSchema,
+  previous: moneyFiguresSchema,
+  debt: moneyDebtSchema,
+});
+export type MoneyReport = z.infer<typeof moneyReportSchema>;
+
+export const financeErrorSchema = z.object({
+  code: z.enum(['unauthorized', 'forbidden', 'invalid_range']),
+});
