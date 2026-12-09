@@ -221,6 +221,8 @@ export const REFERRAL_ATTEMPT_REASONS = [
   'same_point',
   'monthly_limit',
   'disabled',
+  /** The friend entered another campaign's promo code: that campaign has the order (TZ §2.13). */
+  'other_promo',
 ] as const;
 
 /** The `startapp` value of a campaign link. */

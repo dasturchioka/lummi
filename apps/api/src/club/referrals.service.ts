@@ -102,7 +102,10 @@ export class ReferralsService {
         openedAt: referrals.openedAt,
         giftAmount: referrals.giftAmount,
         giftExpiresAt: referrals.giftExpiresAt,
-        orderNumber: orders.number,
+        // the friend's first order that is not cancelled, with or without the gift
+        orderNumber: sql<
+          number | null
+        >`(select o2.number from orders o2 where o2.customer_id = ${referrals.inviteeId} and o2.status <> 'cancelled' order by o2.id limit 1)`,
         usedBy: referrals.giftUsedByOrderId,
         closedAt: referrals.giftClosedAt,
         rewardLotId: referrals.rewardLotId,
@@ -111,7 +114,6 @@ export class ReferralsService {
       .from(referrals)
       .innerJoin(inviter, eq(inviter.id, referrals.inviterId))
       .innerJoin(invitee, eq(invitee.id, referrals.inviteeId))
-      .leftJoin(orders, eq(orders.id, referrals.giftUsedByOrderId))
       .leftJoin(pointsLots, eq(pointsLots.id, referrals.rewardLotId))
       .orderBy(desc(referrals.id))
       .limit(limit)
@@ -162,7 +164,7 @@ export class ReferralsService {
           orderNumber: r.orderNumber ?? null,
           status: r.rewardLotId
             ? ('rewarded' as const)
-            : r.usedBy !== null
+            : r.orderNumber !== null || r.usedBy !== null
               ? ('used' as const)
               : r.closedAt
                 ? ('closed' as const)

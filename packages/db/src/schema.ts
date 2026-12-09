@@ -2560,6 +2560,8 @@ export const REFERRAL_ATTEMPT_REASONS = [
   'same_point',
   'monthly_limit',
   'disabled',
+  /** The friend entered another campaign's promo code: that campaign has the order (TZ §2.13). */
+  'other_promo',
 ] as const;
 export type ReferralAttemptReason = (typeof REFERRAL_ATTEMPT_REASONS)[number];
 export const referralAttemptReasonEnum = pgEnum(
