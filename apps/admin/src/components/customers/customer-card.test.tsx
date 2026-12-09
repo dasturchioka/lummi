@@ -114,7 +114,7 @@ describe('the referral block', () => {
 
   it('says the customer came on their own, in Uzbek too', () => {
     view(card({ referral: { invitedBy: null, invited: 0, invitedWithOrder: 0 } }), true, 'uz');
-    expect(screen.getByTestId('card-invited-by').textContent).toBe('o‘zi kelgan');
+    expect(screen.getByTestId('card-invited-by').textContent).toBe('oʻzi kelgan');
     expect(screen.getByTestId('card-invited').textContent).toBe('0 · buyurtma bilan: 0');
     expect(screen.queryByRole('link')).toBeNull();
   });
