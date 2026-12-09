@@ -12,6 +12,19 @@ const BATCH = 500;
 type Lang = 'ru' | 'uz';
 type Rows<T> = { rows: T[] };
 
+/** One cart line as the abandoned-cart query reads it: a bottle (name, ml) or a set (its kind). */
+interface CartItem {
+  name: string | null;
+  ml: number | null;
+  kind: string;
+}
+const ML: Record<Lang, string> = { ru: 'мл', uz: 'ml' };
+const SET_NAME: Record<Lang, string> = { ru: 'Набор', uz: 'Toʻplam' };
+export function cartItemLabel(i: CartItem, l: Lang): string {
+  if (i.kind === 'volume') return `${i.name} ${i.ml} ${ML[l]}`;
+  return i.kind === 'discovery_set' ? 'Discovery set' : SET_NAME[l];
+}
+
 /** The owner's own wording per scenario, when set; the i18n default otherwise. */
 export type Texts = Map<string, { ru: string; uz: string }>;
 
@@ -109,12 +122,12 @@ export async function planScenarios(
       const due = new Date(now.getTime() - hours * HOUR_MS);
       const r = (await tx.execute(sql`
         select c.id, k.updated_at,
-          (select coalesce(json_agg(x.label order by x.pos), '[]'::json) from (
-            select f.name || ' ' || v.ml || ' мл' as label, l.id as pos
+          (select coalesce(json_agg(json_build_object('name', x.name, 'ml', x.ml, 'kind', x.kind) order by x.pos), '[]'::json) from (
+            select f.name as name, v.ml as ml, 'volume' as kind, l.id as pos
             from cart_lines l join volumes v on v.id = l.volume_id join fragrances f on f.id = v.fragrance_id
             where l.customer_id = c.id and l.kind = 'volume'
             union all
-            select case l.kind when 'discovery_set' then 'Discovery set' else 'Набор' end, l.id
+            select null, null, l.kind::text, l.id
             from cart_lines l where l.customer_id = c.id and l.kind <> 'volume'
           ) x) as items
         from carts k join customers c on c.id = k.customer_id
@@ -126,7 +139,7 @@ export async function planScenarios(
               ? sql`and exists (select 1 from marketing_messages m where m.customer_id = c.id and m.scenario = 'abandoned_cart' and m.dedupe_key = 'a1:' || extract(epoch from k.updated_at)::bigint and m.status = 'sent')`
               : sql``
           }
-        limit ${BATCH}`)) as unknown as Rows<{ id: number; updated_at: Date; items: string[] }>;
+        limit ${BATCH}`)) as unknown as Rows<{ id: number; updated_at: Date; items: CartItem[] }>;
       for (const row of r.rows) {
         const stamp = Math.floor(new Date(row.updated_at).getTime() / 1000);
         planned.push({
@@ -136,8 +149,10 @@ export async function planScenarios(
           plannedAt: now,
           ...twoLanguages((l) => {
             const t = dictionaries[l].marketing.cart;
-            const shown = row.items.slice(0, 3);
-            const more = row.items.length - shown.length;
+            // the item names carry the language too: «30 ml» / «30 мл», never a Russian unit in a Uzbek text
+            const labels = row.items.map((i) => cartItemLabel(i, l));
+            const shown = labels.slice(0, 3);
+            const more = labels.length - shown.length;
             const items =
               shown.join(', ') + (more > 0 ? `, ${fill(t.more, { n: String(more) })}` : '');
             return {

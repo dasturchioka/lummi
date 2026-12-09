@@ -371,6 +371,7 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
   ]);
   if (!s['club.enabled'] || !s['referral.enabled'] || s['referral.rewardPoints'] <= 0) return 0;
   const dueBefore = new Date(now.getTime() - s['referral.rewardDelayDays'] * DAY_MS);
+  const monthStart = tashkentMonthStart(now);
   // the friend's first order that is not cancelled, whatever discount it used (customer, 2026-12-09)
   const firstOrder = sql`(select o2.id from orders o2 where o2.customer_id = ${referrals.inviteeId} and o2.status <> 'cancelled' order by o2.id limit 1)`;
   const due = await tx
@@ -395,12 +396,13 @@ export async function rewardInviters(tx: DbOrTx, now: Date): Promise<number> {
         eq(orders.status, 'delivered'),
         gte(orders.itemsSubtotal, referrals.giftMinOrder),
         sql`(select max(e.created_at) from order_events e where e.order_id = ${orders.id} and e.to_status = 'delivered') <= ${dueBefore}`,
-        sql`not exists (select 1 from referral_attempts a where a.order_id = ${orders.id} and a.reason in ('monthly_limit', 'other_promo', 'same_phone', 'same_recipient', 'same_point'))`,
+        sql`not exists (select 1 from referral_attempts a where a.order_id = ${orders.id} and a.reason in ('other_promo', 'same_phone', 'same_recipient', 'same_point'))`,
+        // a month-limit refusal holds only for the month it was logged in: the 1st tries again (ADR 0053)
+        sql`not exists (select 1 from referral_attempts a where a.order_id = ${orders.id} and a.reason = 'monthly_limit' and a.created_at >= ${monthStart})`,
       ),
     )
     .orderBy(referrals.id)
     .limit(BATCH);
-  const monthStart = tashkentMonthStart(now);
   let given = 0;
   for (const r of due) {
     // a return may commit between the read and the insert: take the order's row first
