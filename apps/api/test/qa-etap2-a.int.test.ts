@@ -64,10 +64,6 @@ async function newShopper() {
 }
 type Sh = Awaited<ReturnType<typeof newShopper>>;
 const slug = async (n = 0) => (await slugsOf(t, n + 1))[n]!;
-async function setSetting(key: string, value: unknown) {
-  const res = await owner.client.admin.settings.update({ params: { key } as never, body: { value } as never });
-  if (res.status !== 200) throw new Error(`setting ${key}: ${res.status} ${JSON.stringify(res.body)}`);
-}
 async function lot(customerId: number, amount: number, expiresInDays = 100, kind: 'manual' | 'welcome' = 'manual') {
   const [row] = await t.db
     .insert(pointsLots)
