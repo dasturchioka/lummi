@@ -9,7 +9,7 @@ import {
 } from '@lummi/contracts';
 import { fill, formatCalendarDate, formatMoney, type Language } from '@lummi/i18n';
 import { marketingSpendMessages } from '@lummi/i18n/marketing-spend';
-import type { Expense } from '@lummi/contracts';
+import { formatLocalDate, tashkentDay, type Expense } from '@lummi/contracts';
 import type { RankingReport } from '@lummi/contracts';
 import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -68,7 +68,8 @@ const bodyOf = (d: Draft): CampaignBody => ({
   comment: d.comment.trim() || null,
   archived: d.archived,
 });
-const today = () => new Date().toISOString().slice(0, 10);
+// the Tashkent calendar day: between 00:00 and 05:00 there the UTC date is still yesterday
+const today = () => formatLocalDate(tashkentDay(new Date()));
 
 /**
  * «Маркетинговые расходы» (TZ Etap 2 §2.13, ADR 0059): campaigns with a budget and how much of it
@@ -509,7 +510,7 @@ const VERDICT_CLASS = {
   none: 'bg-muted',
 } as const;
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+const iso = (d: Date) => formatLocalDate(tashkentDay(d));
 
 /** «Что работает лучше» (TZ Etap 2 §2.13 п. 4, ADR 0060): campaigns by payback over a range. */
 function RankingBlock({ language }: { language: Language }) {

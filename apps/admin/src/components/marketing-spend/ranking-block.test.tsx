@@ -79,6 +79,21 @@ describe('the ranking block', () => {
     expect(link.textContent).toContain('Скачать в Excel');
   });
 
+  it('defaults to the Tashkent day, not the UTC one, in the small hours after midnight', async () => {
+    // 02:55 on 10 December in Tashkent is still 9 December in UTC
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T21:55:00Z') });
+    try {
+      ranking.mockResolvedValue({ status: 200, body: REPORT });
+      render(view('ru'));
+      await waitFor(() => expect(ranking).toHaveBeenCalled());
+      expect(ranking.mock.calls[0]![0]).toEqual({
+        query: { from: '2026-11-11', to: '2026-12-10' },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('asks the file in Uzbek for the Uzbek admin', async () => {
     ranking.mockResolvedValue({ status: 200, body: REPORT });
     render(view('uz'));

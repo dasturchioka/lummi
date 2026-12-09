@@ -87,7 +87,7 @@ export const marketingMessages = defineMessages(
         more: 'va yana {n} ta',
       },
       setToBottle: {
-        text: 'Toʻplamdagi qaysi ifor sizga ko‘proq yoqdi? Uni toʻliq flakonda koʻrsatamiz.',
+        text: 'Toʻplamdagi qaysi ifor sizga koʻproq yoqdi? Uni toʻliq flakonda koʻrsatamiz.',
         answered: 'Yaxshi tanlov: {name}. Sevimli iforingiz toʻliq flakonda shu yerda kutyapti.',
         open: 'Iforni ochish',
       },
