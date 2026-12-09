@@ -42,6 +42,53 @@ const DATA: FinanceReport = {
   totalCosts: costs,
   totalNewCustomerBonuses: 25_000,
   newCustomerCost: 12_500,
+  points: {
+    range: { from: '2026-12-09', to: '2026-12-10' },
+    earned: {
+      cashback: 7_000,
+      review: 5_000,
+      referral: 25_000,
+      welcome: 0,
+      manual: 0,
+      total: 37_000,
+    },
+    spent: 10_000,
+    returned: 0,
+    burnt: 1_000,
+    clawedBack: 0,
+    manualTaken: 0,
+    balanceAtEnd: 26_000,
+    comingAtEnd: 4_000,
+  },
+  certificates: {
+    range: { from: '2026-12-09', to: '2026-12-10' },
+    issued: { total: 3, miniapp: 2, uzum: 1 },
+    used: { count: 1, amount: 50_000 },
+    burnt: { count: 0, amount: 0 },
+    active: { count: 2, amount: 100_000 },
+    setToBottle: { holders: 3, boughtBottle: 1, share: 0.125 },
+    orders: { count: 1, revenue: 249_000, profit: 90_000, margin: 0.36, uncosted: 0 },
+  },
+  referrals: {
+    range: { from: '2026-12-09', to: '2026-12-10' },
+    opens: { total: 5, linked: 4 },
+    friendsWithFirstOrder: 2,
+    givenToFriends: { count: 2, amount: 50_000 },
+    pointsToInviters: { count: 2, amount: 50_000 },
+    invited: { count: 2, revenue: 150_000, profit: 40_000, margin: 0.27, uncosted: 0 },
+    topInviters: [
+      {
+        inviterId: 7,
+        name: 'Малика',
+        username: 'malika',
+        opens: 3,
+        friends: 2,
+        pointsGiven: 50_000,
+        revenue: 150_000,
+        profit: 40_000,
+      },
+    ],
+  },
   tiers: [
     { key: 'club', nameRu: 'LUMMI', nameUz: 'LUMMI', count: 4 },
     { key: 'gold', nameRu: 'Gold', nameUz: 'Gold', count: 1 },
@@ -91,6 +138,16 @@ describe('FinanceReportView', () => {
     view(DATA);
     expect(screen.getByText('Без уровня')).toBeTruthy();
     expect(screen.getByText('Gold')).toBeTruthy();
+  });
+
+  it('shows the points, certificates and referral tables with the top inviters', () => {
+    view(DATA);
+    expect(screen.getByRole('heading', { name: 'Баллы' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Сертификаты' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Рефералы' })).toBeTruthy();
+    expect(screen.getByText('Малика (@malika)')).toBeTruthy();
+    // an eighth of the set holders bought a bottle: 12,5 %
+    expect(screen.getByText(/12,5/)).toBeTruthy();
   });
 
   it('says so when the range has no payment, and warns about a refused range', () => {

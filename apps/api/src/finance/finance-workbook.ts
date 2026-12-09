@@ -1,4 +1,4 @@
-import { parseLocalDate, type FinanceReport } from '@lummi/contracts';
+import { loyaltyTables, parseLocalDate, type FinanceReport } from '@lummi/contracts';
 import type { Language } from '@lummi/i18n';
 import { financeMessages } from '@lummi/i18n/finance';
 import ExcelJS from 'exceljs';
@@ -108,6 +108,40 @@ export async function financeWorkbook(report: FinanceReport, language: Language)
   clients.addRow([t.tiersTitle]).font = { bold: true };
   for (const tier of report.tiers)
     clients.addRow([(language === 'uz' ? tier.nameUz : tier.nameRu) ?? t.noTier, tier.count]);
+
+  // the loyalty reports (ADR 0061): a label/value sheet each, and the top inviters
+  const l = t.loyalty;
+  const tables = loyaltyTables(report, l);
+  const kv = (name: string, rows: ReturnType<typeof loyaltyTables>['points']) => {
+    const ws = sheet(wb, name, [
+      { header: name, key: 'label', width: 44 },
+      { header: '', key: 'value', width: 18 },
+    ]);
+    for (const r of rows) {
+      const cell = ws.addRow({ label: r.label, value: blank(r.value) }).getCell(2);
+      cell.numFmt = r.kind === 'money' ? MONEY : r.kind === 'share' ? PERCENT : '0';
+    }
+    return ws;
+  };
+  kv(l.pointsTitle, tables.points);
+  kv(l.certificatesTitle, tables.certificates);
+  const refs = kv(l.referralsTitle, tables.referrals);
+  if (report.referrals.topInviters.length > 0) {
+    refs.addRow([]);
+    refs.addRow([l.topInviters]).font = { bold: true };
+    refs.addRow([l.inviter, l.opens, l.friends, l.pointsGiven, l.revenue, l.profit]).font = {
+      bold: true,
+    };
+    for (const i of report.referrals.topInviters)
+      refs.addRow([
+        i.username ? `${i.name} (@${i.username})` : i.name,
+        i.opens,
+        i.friends,
+        i.pointsGiven,
+        i.revenue,
+        i.profit,
+      ]);
+  }
 
   return Buffer.from(await wb.xlsx.writeBuffer());
 }

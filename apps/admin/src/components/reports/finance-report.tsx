@@ -1,4 +1,4 @@
-import type { FinanceReport } from '@lummi/contracts';
+import { loyaltyTables, type FinanceReport, type LoyaltyRow } from '@lummi/contracts';
 import { fill, formatMoney, type Language } from '@lummi/i18n';
 import { financeMessages } from '@lummi/i18n/finance';
 import { Download } from 'lucide-react';
@@ -206,8 +206,74 @@ export function FinanceReportView({
               ))}
             </dl>
           </Section>
+
+          <LoyaltySections data={data} language={language} />
         </div>
       )}
+    </>
+  );
+}
+
+/** «Баллы», «Сертификаты», «Рефералы» (ADR 0061): label/value tables, then the top inviters. */
+function LoyaltySections({ data, language }: { data: FinanceReport; language: Language }) {
+  const l = financeMessages[language].finance.report.loyalty;
+  const tables = loyaltyTables(data, l);
+  const value = (r: LoyaltyRow) =>
+    r.value === null
+      ? '—'
+      : r.kind === 'money'
+        ? formatMoney(r.value, language)
+        : r.kind === 'share'
+          ? percent(r.value)
+          : String(r.value);
+  const kv = (rows: LoyaltyRow[]) => (
+    <dl className="grid gap-1 px-5 pb-4 text-small">
+      {rows.map((r) => (
+        <div key={r.label} className="flex justify-between gap-3">
+          <dt>{r.label}</dt>
+          <dd className="tabular-nums">{value(r)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  return (
+    <>
+      <Section title={l.pointsTitle} note={l.pointsHow}>
+        {kv(tables.points)}
+      </Section>
+      <Section title={l.certificatesTitle}>{kv(tables.certificates)}</Section>
+      <Section title={l.referralsTitle}>
+        {kv(tables.referrals)}
+        {data.referrals.topInviters.length > 0 && (
+          <>
+            <h3 className="px-5 pb-1 text-small font-medium">{l.topInviters}</h3>
+            <Table>
+              <THead>
+                <TR>
+                  <TH>{l.inviter}</TH>
+                  <TH className="text-right">{l.opens}</TH>
+                  <TH className="text-right">{l.friends}</TH>
+                  <TH className="text-right">{l.pointsGiven}</TH>
+                  <TH className="text-right">{l.revenue}</TH>
+                  <TH className="text-right">{l.profit}</TH>
+                </TR>
+              </THead>
+              <TBody>
+                {data.referrals.topInviters.map((i) => (
+                  <TR key={i.inviterId}>
+                    <TD>{i.username ? `${i.name} (@${i.username})` : i.name}</TD>
+                    <TD className="text-right">{i.opens}</TD>
+                    <TD className="text-right">{i.friends}</TD>
+                    <TD className="text-right">{formatMoney(i.pointsGiven, language)}</TD>
+                    <TD className="text-right">{formatMoney(i.revenue, language)}</TD>
+                    <TD className="text-right">{formatMoney(i.profit, language)}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </>
+        )}
+      </Section>
     </>
   );
 }

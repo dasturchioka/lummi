@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  certificatesReportSchema,
+  pointsReportSchema,
+  referralsReportSchema,
+} from './finance-loyalty';
 import { reportExportQuerySchema, reportQuerySchema } from './reports';
 
 /**
@@ -173,6 +178,10 @@ export const financeReportSchema = z.object({
    * «Клиенты»); null without new customers.
    */
   newCustomerCost: som.nullable(),
+  /** The loyalty reports of the same range (ADR 0061): points, certificates, referrals. */
+  points: pointsReportSchema,
+  certificates: certificatesReportSchema,
+  referrals: referralsReportSchema,
   /** Customers by Club level as of now (a state, not a period); `key` null = no level yet. */
   tiers: z.array(
     z.object({

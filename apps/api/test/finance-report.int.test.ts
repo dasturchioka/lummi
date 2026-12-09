@@ -170,6 +170,18 @@ describe('what new customers cost', () => {
   });
 });
 
+describe('the loyalty reports ride along (ADR 0061)', () => {
+  it('carries points, certificates and referrals for the same range', async () => {
+    const a = await buyer();
+    await paidOrder(a);
+    const r = await finance({ from: '2026-12-10', to: '2026-12-10' });
+    expect(r.points.range).toEqual({ from: '2026-12-10', to: '2026-12-10' });
+    expect(r.certificates.issued.total).toBe(0);
+    expect(r.referrals.topInviters).toEqual([]);
+    expect(r.referrals.friendsWithFirstOrder).toBe(0);
+  });
+});
+
 describe('customers by level', () => {
   it('counts the customers each level holds now, and those with none', async () => {
     const a = await buyer();
@@ -199,7 +211,14 @@ describe('the Excel file and who may read it', () => {
     expect(res.headers.get('content-type')).toContain('spreadsheetml');
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(await res.arrayBuffer());
-    expect(wb.worksheets.map((w) => w.name)).toEqual(['Savdo va foyda', 'Bonuslar', 'Mijozlar']);
+    expect(wb.worksheets.map((w) => w.name)).toEqual([
+      'Savdo va foyda',
+      'Bonuslar',
+      'Mijozlar',
+      'Ballar',
+      'Sertifikatlar',
+      'Referrallar',
+    ]);
     const sales = wb.worksheets[0]!;
     // header + the day + the total
     expect(sales.getRow(2).getCell(3).value).toBe(net(o));

@@ -12,6 +12,7 @@ import type { Language } from '@lummi/i18n';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
+import { certificatesReport, pointsReport, referralsReport } from './reports-loyalty';
 import { financeWorkbook } from './finance-workbook';
 import { moneyDays, moneyDebt, moneyFigures, moneyRange, previousRange } from './money';
 import { marketingMonth, marketingRanking } from './ranking';
@@ -58,6 +59,7 @@ export class FinanceService {
     if (!range) return null;
     return this.db.transaction(
       async (tx) => {
+        const now = this.edges.clock.now();
         const money = await moneyDays(tx, range);
         const { 'club.tiers': tiers } = await readSettings(tx, ['club.tiers']);
         const held = await tx
@@ -76,6 +78,9 @@ export class FinanceService {
           totalCosts: money.totalCosts,
           totalNewCustomerBonuses: money.totalNewCustomerBonuses,
           newCustomerCost: roundedAverage(money.totalNewCustomerBonuses, money.totals.orders.new),
+          points: await pointsReport(tx, range, now),
+          certificates: await certificatesReport(tx, range, now),
+          referrals: await referralsReport(tx, range),
           tiers: [
             ...tiers.map((t) => ({
               key: t.key,
