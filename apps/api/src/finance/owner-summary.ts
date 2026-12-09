@@ -10,6 +10,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { readSettings } from '../settings/settings.service';
 import { WorkerRuntime, type SweepContext } from '../worker/runtime';
 import { moneyDebt, moneyFigures, previousRange } from './money';
+import { marketingRanking } from './ranking';
 import { summaryText } from './summary-text';
 
 /**
@@ -64,6 +65,7 @@ export class OwnerSummary {
           current: await moneyFigures(tx, range),
           previous: await moneyFigures(tx, previousRange(range)),
           debt: await moneyDebt(tx, now),
+          acquisition: await marketingRanking(tx, range, now),
         });
         await outbox.enqueue(
           tx,

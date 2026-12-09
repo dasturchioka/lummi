@@ -480,3 +480,4 @@ About, FAQ, Returns, Delivery & payment drafts in RU + UZ are in the TZ appendix
 - **2026-12-09: Owner daily summary in the bot (TZ Etap 2 §2.12 Г, ADR 0058).** From `finance.summary.hour` (21:00 Tashkent) once a day, Mondays also the week, to `bot.alertRecipients`. Off until the owner turns it on.
 - **2026-12-09: Marketing campaigns, expenses, gift to a blogger (TZ Etap 2 §2.13 п. 1–3, ADR 0059).** Admin «Маркетинговые расходы»; orders and first customers are tied to a campaign.
 - **2026-12-09: Campaign ranking «Что работает лучше» (TZ Etap 2 §2.13 п. 4, ADR 0060).** Payback = 90-day profit of new customers ÷ spent; thresholds are settings.
+- **2026-12-10: Broadcasts and holiday campaigns are marketing campaigns (TZ Etap 2 §2.13 п. 1, ADR 0064).** Made with the broadcast or the holiday; a holiday's personal code and a broadcast button's link credit the campaign.

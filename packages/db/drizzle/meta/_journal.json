@@ -477,6 +477,13 @@
       "when": 1796826949643,
       "tag": "0067_marketing_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1796850106477,
+      "tag": "0068_broadcast_holiday_campaigns",
+      "breakpoints": true
     }
   ]
 }

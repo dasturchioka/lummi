@@ -1,5 +1,6 @@
 import {
   BROADCAST_IMAGE_KEY,
+  campaignStartParam,
   settingDefinitions,
   MAX_PHOTO_BYTES,
   type AudienceCount,
@@ -10,8 +11,10 @@ import {
 } from '@lummi/contracts';
 import {
   and,
+  asc,
   broadcastDeliveries,
   broadcasts,
+  campaignLinks,
   customers,
   desc,
   eq,
@@ -34,6 +37,7 @@ import { Redis } from 'ioredis';
 import sharp, { type Metadata } from 'sharp';
 import { AuditService } from '../audit/audit.service';
 import { CustomersService, broadcastReachableSql } from '../auth/customers.service';
+import { ensureBroadcastCampaign } from '../campaigns/source-campaigns';
 import { looksLikeImage } from '../catalog/photo-pipeline';
 import type { Edges, OutboundMessage, SendResult } from '../edges';
 import { BotBlockedError, InvalidFileIdError, RateLimitedError } from '../edges';
@@ -214,6 +218,8 @@ export class BroadcastService implements OnApplicationShutdown {
         })
         .returning({ id: broadcasts.id });
       const broadcastId = (inserted as { id: number }).id;
+      // the broadcast is a marketing campaign too (ADR 0064), made once with it
+      await ensureBroadcastCampaign(tx, broadcastId, { withLink: true });
       await tx.execute(sql`
         insert into broadcast_deliveries (broadcast_id, customer_id, status, error)
         select ${broadcastId}::bigint, ${customers.id},
@@ -368,7 +374,12 @@ export class BroadcastService implements OnApplicationShutdown {
     }
     let message: OutboundMessage;
     try {
-      message = await this.message(broadcast, customer.language, customer.telegramId);
+      message = await this.message(
+        broadcast,
+        customer.language,
+        customer.telegramId,
+        await this.trackedLink(broadcast),
+      );
     } catch (e) {
       await this.finish(broadcastId, customerId, 'failed', describeError(e));
       return 'skipped';
@@ -445,6 +456,29 @@ export class BroadcastService implements OnApplicationShutdown {
       );
   }
 
+  /**
+   * The campaign link of a broadcast with a button (ADR 0064), so a click and the order after it
+   * are the campaign's. None for a broadcast without a button, one made before the campaign link,
+   * or one whose link the owner took off the campaign: the button then opens its bare target.
+   */
+  private async trackedLink(
+    broadcast: Pick<BroadcastRow, 'campaignId' | 'buttonTarget'>,
+  ): Promise<string | null> {
+    if (broadcast.campaignId === null || !broadcast.buttonTarget) return null;
+    const [link] = await this.db
+      .select({ code: campaignLinks.code })
+      .from(campaignLinks)
+      .where(
+        and(
+          eq(campaignLinks.campaignId, broadcast.campaignId),
+          eq(campaignLinks.target, broadcast.buttonTarget),
+        ),
+      )
+      .orderBy(asc(campaignLinks.id))
+      .limit(1);
+    return link?.code ?? null;
+  }
+
   /** The customer's version: text in their language, the image as a photo, the optional startapp button. */
   private async message(
     broadcast: Pick<
@@ -453,6 +487,8 @@ export class BroadcastService implements OnApplicationShutdown {
     >,
     language: Language,
     chatId: number,
+    /** The campaign link code the button opens instead of the bare target (ADR 0064). */
+    linkCode: string | null = null,
   ): Promise<OutboundMessage> {
     const m: OutboundMessage = {
       chatId,
@@ -475,7 +511,7 @@ export class BroadcastService implements OnApplicationShutdown {
             [
               {
                 text: dictionaries[language].bot.broadcastOpen,
-                url: `${link}?startapp=${broadcast.buttonTarget}`,
+                url: `${link}?startapp=${linkCode ? campaignStartParam(linkCode) : broadcast.buttonTarget}`,
               },
             ],
           ],

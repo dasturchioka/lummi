@@ -140,6 +140,21 @@ describe('dictionary typing', () => {
   });
 });
 
+describe('Uzbek dictionary apostrophes', () => {
+  it('never uses U+2018 for oʻ and gʻ (U+02BB is the one letter, as normalizeUzbek writes it)', () => {
+    const bad: string[] = [];
+    const walk = (node: unknown, path: string) => {
+      if (typeof node === 'string') {
+        if (node.includes('‘')) bad.push(path);
+      } else if (node && typeof node === 'object') {
+        for (const [k, v] of Object.entries(node)) walk(v, `${path}.${k}`);
+      }
+    };
+    walk(dictionaries.uz, 'uz');
+    expect(bad).toEqual([]);
+  });
+});
+
 describe('stripApostrophes', () => {
   it('makes every apostrophe variant compare equal', () => {
     expect(stripApostrophes("Devil's Intrigue")).toBe(stripApostrophes('Devil’s Intrigue'));

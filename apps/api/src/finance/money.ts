@@ -6,9 +6,11 @@ import {
   tashkentDay,
   tashkentDayStart,
   type Discount,
+  type FinanceCosts,
   type MoneyDebt,
   type MoneyFigures,
   type MoneyQuery,
+  type OrderProfit,
 } from '@lummi/contracts';
 import {
   and,
@@ -86,7 +88,26 @@ const KIND: Record<Discount['type'], Kind> = {
 
 const blank = () => ({ count: 0, amount: 0 });
 
-export async function moneyFigures(db: DbOrTx, range: TashkentRange): Promise<MoneyFigures> {
+interface OrderRow {
+  /** The Tashkent day the payment was first confirmed. */
+  day: string;
+  net: number;
+  discount: Discount | null;
+  discountAmount: number;
+  profit: OrderProfit | null;
+  isNew: boolean;
+}
+interface UzumRow {
+  day: string;
+  revenue: number;
+  profit: OrderProfit | null;
+}
+
+/** Every counted order and Uzum sale of the range, each with its Tashkent day. */
+async function loadMoney(
+  db: DbOrTx,
+  range: TashkentRange,
+): Promise<{ orders: OrderRow[]; uzum: UzumRow[] }> {
   const start = tashkentDayStart(range.from);
   const end = tashkentDayStart(range.to, 1);
 
@@ -103,6 +124,7 @@ export async function moneyFigures(db: DbOrTx, range: TashkentRange): Promise<Mo
   const rows = await db
     .select({
       id: orders.id,
+      day: sql<string>`to_char(${paid.at} at time zone 'Asia/Tashkent', 'YYYY-MM-DD')`,
       items: orders.itemsSubtotal,
       discountAmount: orders.discountAmount,
       discount: orders.discount,
@@ -137,6 +159,32 @@ export async function moneyFigures(db: DbOrTx, range: TashkentRange): Promise<Mo
     for (const s of sums) refunded.set(s.orderId, s.amount);
   }
 
+  const uzum = await db
+    .select({ day: uzumSales.soldOn, revenue: uzumSales.revenue, costs: uzumSales.costs })
+    .from(uzumSales)
+    .where(
+      and(
+        gte(uzumSales.soldOn, range.from),
+        lte(uzumSales.soldOn, range.to),
+        isNull(uzumSales.voidedAt),
+      ),
+    );
+
+  return {
+    orders: rows.map((o) => ({
+      day: o.day,
+      net: o.items - o.discountAmount - (refunded.get(o.id) ?? 0),
+      discount: o.discount,
+      discountAmount: o.discountAmount,
+      profit: o.snapshot?.profit ?? null,
+      isNew: o.isNew,
+    })),
+    uzum: uzum.map((s) => ({ day: s.day, revenue: s.revenue, profit: s.costs.profit })),
+  };
+}
+
+/** The figures of some orders and Uzum sales (a whole range, or one of its days). */
+function figuresOf(rows: OrderRow[], uzum: UzumRow[]): MoneyFigures {
   const bonus: Record<Kind, { count: number; amount: number }> = {
     certificates: blank(),
     points: blank(),
@@ -150,37 +198,24 @@ export async function moneyFigures(db: DbOrTx, range: TashkentRange): Promise<Mo
   let profitRevenue = 0;
   let uncosted = 0;
   for (const o of rows) {
-    miniapp += o.items - o.discountAmount - (refunded.get(o.id) ?? 0);
+    miniapp += o.net;
     if (o.isNew) isNewCount += 1;
     if (o.discount) {
       const b = bonus[KIND[o.discount.type]];
       b.count += 1;
       b.amount += o.discountAmount + promoGiftValue(o.discount);
     }
-    const p = o.snapshot?.profit ?? null;
-    if (p) {
-      profitSum += p.profit;
-      profitRevenue += p.revenue;
+    if (o.profit) {
+      profitSum += o.profit.profit;
+      profitRevenue += o.profit.revenue;
     } else uncosted += 1;
   }
-
-  const uzum = await db
-    .select({ revenue: uzumSales.revenue, costs: uzumSales.costs })
-    .from(uzumSales)
-    .where(
-      and(
-        gte(uzumSales.soldOn, range.from),
-        lte(uzumSales.soldOn, range.to),
-        isNull(uzumSales.voidedAt),
-      ),
-    );
   let uzumTurnover = 0;
   for (const s of uzum) {
     uzumTurnover += s.revenue;
-    const p = s.costs.profit;
-    if (p) {
-      profitSum += p.profit;
-      profitRevenue += p.revenue;
+    if (s.profit) {
+      profitSum += s.profit.profit;
+      profitRevenue += s.profit.revenue;
     } else uncosted += 1;
   }
 
@@ -204,6 +239,76 @@ export async function moneyFigures(db: DbOrTx, range: TashkentRange): Promise<Mo
       share: total > 0 ? given / total : null,
       ...bonus,
     },
+  };
+}
+
+export async function moneyFigures(db: DbOrTx, range: TashkentRange): Promise<MoneyFigures> {
+  const { orders: rows, uzum } = await loadMoney(db, range);
+  return figuresOf(rows, uzum);
+}
+
+/**
+ * What the costed sales cost besides the profit, part by part (TZ Etap 2 §2.12 Б «Продажи и
+ * прибыль»): their goods (a gift sample with them), the delivery the shop pays (mailer + the BTS
+ * charge − what the customer paid for delivery), the commission (online payment or Uzum), the tax
+ * and the ad per sale. Sales without a snapshot are not in it, as in the profit.
+ */
+function costsOf(rows: OrderRow[], uzum: UzumRow[]): FinanceCosts {
+  const costs: FinanceCosts = { goods: 0, freeDelivery: 0, commission: 0, tax: 0, ad: 0 };
+  for (const p of [...rows.map((o) => o.profit), ...uzum.map((s) => s.profit)]) {
+    if (!p) continue;
+    costs.goods += p.goods + p.giftSample;
+    costs.freeDelivery += p.mailer + p.btsCharge - p.deliveryPaid;
+    costs.commission += p.commission;
+    costs.tax += p.tax;
+    costs.ad += p.adPerSale;
+  }
+  return costs;
+}
+
+/** What new customers' first orders took off in bonuses: the «price of a customer» bonus part. */
+function newCustomerBonusesOf(rows: OrderRow[]): number {
+  let sum = 0;
+  for (const o of rows)
+    if (o.isNew && o.discount) sum += o.discountAmount + promoGiftValue(o.discount);
+  return sum;
+}
+
+/**
+ * The same figures for every day of the range that had a payment or an Uzum sale, and for the
+ * whole range, from one load (the «Финансы» report, TZ Etap 2 §2.12 Б). Days are Tashkent
+ * `YYYY-MM-DD`, oldest first; a day with nothing is left out.
+ */
+export async function moneyDays(
+  db: DbOrTx,
+  range: TashkentRange,
+): Promise<{
+  days: Array<{
+    day: string;
+    figures: MoneyFigures;
+    costs: FinanceCosts;
+    newCustomerBonuses: number;
+  }>;
+  totals: MoneyFigures;
+  totalCosts: FinanceCosts;
+  totalNewCustomerBonuses: number;
+}> {
+  const { orders: rows, uzum } = await loadMoney(db, range);
+  const days = [...new Set([...rows.map((o) => o.day), ...uzum.map((s) => s.day)])].sort();
+  return {
+    days: days.map((day) => {
+      const dayRows = rows.filter((o) => o.day === day);
+      const dayUzum = uzum.filter((s) => s.day === day);
+      return {
+        day,
+        figures: figuresOf(dayRows, dayUzum),
+        costs: costsOf(dayRows, dayUzum),
+        newCustomerBonuses: newCustomerBonusesOf(dayRows),
+      };
+    }),
+    totals: figuresOf(rows, uzum),
+    totalCosts: costsOf(rows, uzum),
+    totalNewCustomerBonuses: newCustomerBonusesOf(rows),
   };
 }
 

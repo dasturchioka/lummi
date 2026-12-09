@@ -12,6 +12,7 @@ import { nowKey, weekdayOf } from '@/lib/home-format';
 import { fill } from '@/lib/utils';
 import { LIVE_POLL_MS, useVisiblePoll } from '@/lib/use-visible-poll';
 import { QueueCard, SalesStrip, SystemLine, type HomeCopy } from './home-parts';
+import { MarketingMonthRow } from './marketing-month-row';
 import { MoneyBlock } from './money-block';
 import { LIFTED, NoCardLine, NowBlock, nowAnnouncement } from './now-block';
 
@@ -95,6 +96,7 @@ export function HomeView({
       <>
         {owner && <SalesStrip copy={copy} language={language} data={owner} />}
         {owner && <MoneyBlock language={language} />}
+        {owner && <MarketingMonthRow language={language} />}
         {data.cardMissing && data.role === 'manager' && <NoCardLine copy={copy} />}
         <NowBlock
           key={key}

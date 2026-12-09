@@ -30,10 +30,13 @@ import {
 } from './marketing-campaigns';
 import {
   financeErrorSchema,
+  financeReportQuerySchema,
+  financeReportSchema,
   moneyQuerySchema,
   moneyReportSchema,
   rankingQuerySchema,
   rankingReportSchema,
+  marketingMonthSchema,
 } from './finance';
 import {
   adminAdjustPointsBodySchema,
@@ -1399,7 +1402,8 @@ const adminCore = c.router({
         403: adminCustomersErrorSchema,
         404: adminCustomersErrorSchema,
       },
-      summary: 'Owner and manager: one customer with all their orders, newest first',
+      summary:
+        'Owner and manager: one customer with all their orders, newest first, and the card (club, referral); `card.finance` (purchases, profit) is the owner’s only, null for a manager',
     },
     setBirthDate: {
       method: 'PUT',
@@ -1963,6 +1967,19 @@ const adminFinance = c.router({
       summary:
         'Owner only: turnover, profit, orders, bonuses given and what is owed, for a period and the one before it',
     },
+    report: {
+      method: 'GET',
+      path: '/admin/finance/report',
+      query: financeReportQuerySchema,
+      responses: {
+        200: financeReportSchema,
+        400: financeErrorSchema,
+        401: financeErrorSchema,
+        403: financeErrorSchema,
+      },
+      summary:
+        'Owner only: the «Финансы» report: turnover, profit, costs and bonuses by day over a range (the Excel file is GET /admin/finance/report/export)',
+    },
     marketingRanking: {
       method: 'GET',
       path: '/admin/finance/marketing-ranking',
@@ -1975,6 +1992,17 @@ const adminFinance = c.router({
       },
       summary:
         'Owner only: campaigns ranked by payback: spent, new customers, price, 30/90-day profit',
+    },
+    marketingMonth: {
+      method: 'GET',
+      path: '/admin/finance/marketing-month',
+      responses: {
+        200: marketingMonthSchema,
+        401: financeErrorSchema,
+        403: financeErrorSchema,
+      },
+      summary:
+        'Owner only: the month so far for the Home row: spent, new customers, price of a customer, best and worst campaign',
     },
   },
 });

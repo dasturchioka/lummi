@@ -39,6 +39,23 @@ await seedContent(db);
 // promo codes that predate campaign links get theirs (ticket #35); a second boot changes nothing
 const linked = await app.get(CampaignsService).backfillPromoLinks();
 if (linked > 0) log.log(`campaign links: made ${linked} for existing promo codes`, 'Main');
+// broadcasts and holidays made before ADR 0064 become campaigns; a second boot changes nothing
+// not needed to serve traffic (a new broadcast or holiday gets its campaign in its own transaction),
+// so a failure here is logged and retried at the next boot, never a reason to stay down
+try {
+  const sources = await app.get(CampaignsService).backfillSourceCampaigns();
+  if (sources.broadcasts + sources.holidays > 0) {
+    log.log(
+      `marketing campaigns: made ${sources.broadcasts} for broadcasts, ${sources.holidays} for holidays`,
+      'Main',
+    );
+  }
+} catch (error) {
+  log.error(
+    `marketing campaigns: backfill failed, retried at the next boot: ${String(error)}`,
+    'Main',
+  );
+}
 await app.get(BotService).start();
 app.get(WorkerWatch).start();
 app.get(BackupWatch).start();

@@ -9,12 +9,14 @@ import {
 } from '@lummi/contracts';
 import {
   and,
+  broadcasts,
   campaignLinks,
   campaignOpens,
   customers,
   desc,
   gte,
   eq,
+  holidayCampaigns,
   inArray,
   isNull,
   orders,
@@ -30,6 +32,7 @@ import QRCode from 'qrcode';
 import { isUniqueViolation } from '../admin/catalog-admin.service';
 import { AuditService, type Actor } from '../audit/audit.service';
 import { CartService } from '../cart/cart.service';
+import { ensureBroadcastCampaign, ensureHolidayCampaign } from './source-campaigns';
 import type { Edges } from '../edges';
 import { DEV_BOT_LINK, type Env } from '../env';
 import { DB, EDGES, ENV } from '../tokens';
@@ -54,6 +57,8 @@ function randomCode(length: number): string {
 
 /** Serialises `backfillPromoLinks` across boots (API and worker) and instances. */
 const BACKFILL_LOCK = 7_350_035;
+/** The same for `backfillSourceCampaigns`. */
+const SOURCE_BACKFILL_LOCK = 7_350_064;
 
 /**
  * A repeat open by the same customer within this window is not logged again (a double tap, a
@@ -301,6 +306,31 @@ export class CampaignsService {
       let made = 0;
       for (const p of missing) if (await this.ensurePromoLink(tx, p, { type: 'system' })) made++;
       return made;
+    });
+  }
+
+  /**
+   * Run at boot (ADR 0064). Every broadcast and holiday campaign without a campaign gets one. A
+   * row that has one is left alone, so a second run, an overlapping boot or a crash halfway
+   * makes nothing twice. Past broadcasts get no link (their buttons are sent), and no order is
+   * touched: an order's campaign is frozen at checkout (ADR 0059).
+   */
+  async backfillSourceCampaigns(): Promise<{ broadcasts: number; holidays: number }> {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(${SOURCE_BACKFILL_LOCK})`);
+      const bs = await tx
+        .select({ id: broadcasts.id })
+        .from(broadcasts)
+        .where(isNull(broadcasts.campaignId))
+        .orderBy(broadcasts.id);
+      for (const b of bs) await ensureBroadcastCampaign(tx, b.id, { withLink: false });
+      const hs = await tx
+        .select({ id: holidayCampaigns.id })
+        .from(holidayCampaigns)
+        .where(isNull(holidayCampaigns.campaignId))
+        .orderBy(holidayCampaigns.id);
+      for (const h of hs) await ensureHolidayCampaign(tx, h.id);
+      return { broadcasts: bs.length, holidays: hs.length };
     });
   }
 
