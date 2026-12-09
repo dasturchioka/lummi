@@ -11,6 +11,7 @@ import { fill, formatCalendarDate, formatMoney, type Language } from '@lummi/i18
 import { marketingSpendMessages } from '@lummi/i18n/marketing-spend';
 import type { Expense } from '@lummi/contracts';
 import type { RankingReport } from '@lummi/contracts';
+import { Download } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -542,13 +543,26 @@ function RankingBlock({ language }: { language: Language }) {
           })}
         </p>
       )}
-      <div className="mb-3 grid max-w-md gap-4 sm:grid-cols-2">
-        <Field id="rk-from" label={r.from}>
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </Field>
-        <Field id="rk-to" label={r.to}>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
+      <div className="mb-3 flex flex-wrap items-end gap-4">
+        <div className="grid max-w-md flex-1 gap-4 sm:grid-cols-2">
+          <Field id="rk-from" label={r.from}>
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </Field>
+          <Field id="rk-to" label={r.to}>
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </Field>
+        </div>
+        {/* the same range and language as the list; a file, so a plain download link */}
+        <Button asChild variant="outline">
+          <a
+            href={`/api/admin/finance/marketing-ranking/export?${new URLSearchParams({ from, to, lang: language })}`}
+            download
+            data-testid="ranking-export"
+          >
+            <Download strokeWidth={1.5} aria-hidden />
+            {r.export}
+          </a>
+        </Button>
       </div>
       {failed && <Notice title={r.loadFailed} icon="alert" />}
       {report && report.rows.length === 0 && !failed && (
@@ -568,6 +582,11 @@ function RankingBlock({ language }: { language: Language }) {
                   {x.payback !== null &&
                     ` · ${String(Math.round(x.payback * 10) / 10).replace('.', ',')}×`}
                 </span>
+                {x.counting && (
+                  <span className="text-xs text-muted-foreground" data-testid="ranking-counting">
+                    {r.counting}
+                  </span>
+                )}
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
                 {(

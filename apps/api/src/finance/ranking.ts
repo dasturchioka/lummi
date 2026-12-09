@@ -1,4 +1,10 @@
-import type { RankingReport, RankingRow, RankingVerdict } from '@lummi/contracts';
+import type {
+  MarketingMonth,
+  MarketingMonthPick,
+  RankingReport,
+  RankingRow,
+  RankingVerdict,
+} from '@lummi/contracts';
 import {
   and,
   campaignLinks,
@@ -16,11 +22,17 @@ import {
   lte,
   type DbOrTx,
 } from '@lummi/db';
-import { tashkentDayStart } from '@lummi/contracts';
+import { formatLocalDate, parseLocalDate, tashkentDay, tashkentDayStart } from '@lummi/contracts';
 import { readSettings } from '../settings/settings.service';
 import type { TashkentRange } from '../reports/report-range';
 
 const DAY = 86_400_000;
+
+const daysBetween = (from: string, to: string): number => {
+  const a = parseLocalDate(from);
+  const b = parseLocalDate(to);
+  return (Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / DAY;
+};
 
 export const verdictOf = (
   payback: number | null,
@@ -35,9 +47,16 @@ export const verdictOf = (
  * in the range; their revenue and profit are what their standing orders brought in the 30 and 90
  * days from that first order (turnover as in ADR 0057: items less the discount; profit the frozen
  * snapshot's). Payback = profit in 90 days ÷ spent. General marketing is in no campaign's row but
- * in the overall price of a customer.
+ * in the overall price of a customer. `counting` is true while fewer than 90 days have passed
+ * since the campaign began (its start date, else the day it was made), as of `now`: the 90-day
+ * payback is not final yet («ещё считается»).
  */
-export async function marketingRanking(db: DbOrTx, range: TashkentRange): Promise<RankingReport> {
+export async function marketingRanking(
+  db: DbOrTx,
+  range: TashkentRange,
+  now: Date = new Date(),
+): Promise<RankingReport> {
+  const today = formatLocalDate(tashkentDay(now));
   const start = tashkentDayStart(range.from);
   const end = tashkentDayStart(range.to, 1);
   const s = await readSettings(db, ['finance.roi.green', 'finance.roi.yellow']);
@@ -156,6 +175,7 @@ export async function marketingRanking(db: DbOrTx, range: TashkentRange): Promis
       profit90,
       payback,
       verdict: verdictOf(payback, thresholds),
+      counting: daysBetween(c.startsOn ?? formatLocalDate(tashkentDay(c.createdAt)), today) < 90,
     };
   });
   // a campaign with nothing in the range stays out; the best payback first, no payback last
@@ -171,5 +191,35 @@ export async function marketingRanking(db: DbOrTx, range: TashkentRange): Promis
     newCustomers: ids.length,
     overallCac: ids.length > 0 && totalSpent > 0 ? Math.round(totalSpent / ids.length) : null,
     thresholds,
+  };
+}
+
+const pick = (r: RankingRow): MarketingMonthPick => ({
+  campaignId: r.campaignId,
+  name: r.name,
+  channel: r.channel,
+  payback: r.payback!,
+  verdict: r.verdict,
+});
+
+/**
+ * The Home «Маркетинг за месяц» row (TZ Etap 2 §2.13 п. 6, ADR 0063): the ranking of the current
+ * Tashkent month so far, boiled down. Spent and new customers are the ranking's totals (general
+ * marketing and customers with no source included), so the price of a customer is the same as the
+ * ranking's. Best and worst are the first and last campaign that has a payback (some spend); the
+ * worst is left out when only one has.
+ */
+export async function marketingMonth(db: DbOrTx, now: Date): Promise<MarketingMonth> {
+  const today = formatLocalDate(tashkentDay(now));
+  const range = { from: `${today.slice(0, 7)}-01`, to: today };
+  const report = await marketingRanking(db, range, now);
+  const withPayback = report.rows.filter((r) => r.payback !== null);
+  return {
+    range,
+    spent: report.totalSpent,
+    newCustomers: report.newCustomers,
+    overallCac: report.overallCac,
+    best: withPayback.length > 0 ? pick(withPayback[0]!) : null,
+    worst: withPayback.length > 1 ? pick(withPayback[withPayback.length - 1]!) : null,
   };
 }

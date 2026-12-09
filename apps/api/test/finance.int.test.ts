@@ -4,15 +4,20 @@ import {
   certificates,
   customers,
   eq,
+  marketingCampaigns,
   orders,
+  outbox,
   pointsLots,
   promoCodes,
   refunds,
+  settings,
   uzumSales,
 } from '@lummi/db';
+import ExcelJS from 'exceljs';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { ReceiptsService } from '../src/receipts/receipts.service';
+import { WorkerRuntime } from '../src/worker/runtime';
 import { giftSampleOff } from './harness/gift-sample';
 import { orderBody, samarkandPoint, shopper } from './harness/orders';
 import { payWithCredit, uniqueReceiptImage } from './harness/payments';
@@ -407,5 +412,257 @@ describe('marketing ranking (ADR 0060)', () => {
       query: { from: '2026-12-31', to: '2026-12-01' },
     });
     expect(r.status).toBe(400);
+  });
+
+  it('is not final for 90 days after the campaign began: «ещё считается»', async () => {
+    const owner = await t.ownerSession();
+    const make = async (name: string, startsOn: string | null) => {
+      const res = await owner.client.admin.marketing.createCampaign({
+        body: {
+          name,
+          channel: 'blogger',
+          startsOn,
+          endsOn: null,
+          plannedBudget: 0,
+          comment: null,
+          promoCodeId: null,
+          linkIds: [],
+          archived: false,
+        },
+      });
+      if (res.status !== 201) throw new Error('campaign');
+      await expense(owner, 10_000, res.body.id);
+    };
+    await make('Свежая', '2026-11-01'); // 39 days before 10 December
+    await make('Давняя', '2026-09-11'); // 90 days before: final
+    await make('Без даты', null); // counted from the day it was made
+    await t.db
+      .update(marketingCampaigns)
+      .set({ createdAt: new Date(NOON.getTime() - 120 * DAY) })
+      .where(eq(marketingCampaigns.name, 'Без даты'));
+    const r = await ranking();
+    const counting = Object.fromEntries(r.rows.map((x) => [x.name, x.counting]));
+    expect(counting).toEqual({ Свежая: true, Давняя: false, 'Без даты': false });
+  });
+
+  describe('the Excel file', () => {
+    async function file(query: string, cookie?: string) {
+      const owner = await t.ownerSession();
+      return fetch(`${t.baseUrl}/admin/finance/marketing-ranking/export?${query}`, {
+        headers: { cookie: cookie ?? owner.cookie },
+      });
+    }
+    async function load(res: Response) {
+      const wb = new ExcelJS.Workbook();
+      await wb.xlsx.load(await res.arrayBuffer());
+      return wb;
+    }
+
+    it("lays out the ranking: numeric so'm, the verdict as text, the young campaign marked", async () => {
+      const good = await campaign('Хороший');
+      const bad = await campaign('Плохой');
+      await expense(good.owner, 100_000, good.id);
+      await expense(bad.owner, 100_000, bad.id);
+      await expense(good.owner, 50_000, null);
+      const a = await buyer();
+      const b = await buyer();
+      const oa = await paidOrder(a);
+      const ob = await paidOrder(b);
+      await tie(a.id, oa.id, good.id, 200_000);
+      await tie(b.id, ob.id, bad.id, 40_000);
+      // the good one began in September: final; the other has no start date and was made just now
+      await t.db
+        .update(marketingCampaigns)
+        .set({ startsOn: '2026-09-01' })
+        .where(eq(marketingCampaigns.id, good.id));
+      await t.db
+        .update(marketingCampaigns)
+        .set({ createdAt: NOON })
+        .where(eq(marketingCampaigns.id, bad.id));
+      const res = await file('from=2026-12-01&to=2026-12-31');
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toContain('spreadsheetml');
+      expect(res.headers.get('content-disposition')).toContain('.xlsx');
+      const wb = await load(res);
+      const ws = wb.getWorksheet('Что работает лучше')!;
+      const header = (ws.getRow(1).values as unknown[]).slice(1);
+      const cells = (n: number) => {
+        const r = ws.getRow(n);
+        const by = (h: string) => r.getCell(header.indexOf(h) + 1).value;
+        return {
+          name: by('Кампания'),
+          channel: by('Канал'),
+          spent: by('Потрачено'),
+          cac: by('Цена клиента'),
+          profit90: by('Прибыль 90 дн.'),
+          payback: by('Окупаемость'),
+          verdict: by('Цвет'),
+          note: by('Пометка'),
+        };
+      };
+      expect(cells(2)).toMatchObject({
+        name: 'Хороший',
+        channel: 'Блогер',
+        spent: 100_000,
+        cac: 100_000,
+        profit90: 200_000,
+        payback: 2,
+        verdict: 'Зелёный',
+      });
+      expect(cells(2).note).toBeFalsy();
+      expect(cells(3)).toMatchObject({
+        name: 'Плохой',
+        payback: 0.4,
+        verdict: 'Красный',
+        note: 'ещё считается',
+      });
+      const totals = wb.getWorksheet('Итого')!;
+      const sum = Object.fromEntries(
+        [1, 2, 3, 4, 5].map((n) => [
+          totals.getRow(n).getCell(1).value,
+          totals.getRow(n).getCell(2).value,
+        ]),
+      );
+      expect(sum).toMatchObject({
+        'Потрачено всего': 250_000,
+        'Из них общий маркетинг': 50_000,
+        'Новых клиентов': 2,
+        'Средняя цена клиента': 125_000,
+      });
+    });
+
+    it('speaks Uzbek on request', async () => {
+      const c = await campaign('Kampaniya');
+      await expense(c.owner, 10_000, c.id);
+      const wb = await load(await file('from=2026-12-01&to=2026-12-31&lang=uz'));
+      expect(wb.getWorksheet('Nima yaxshiroq ishlaydi')).toBeTruthy();
+      expect(wb.getWorksheet('Jami')).toBeTruthy();
+    });
+
+    it('refuses a range that is not real (422), a manager (403) and no session (401)', async () => {
+      expect((await file('from=2026-12-31&to=2026-12-01')).status).toBe(422);
+      expect((await file('from=oops&to=2026-12-01')).status).toBe(422);
+      const manager = await t.managerSession();
+      expect((await file('from=2026-12-01&to=2026-12-31', manager.cookie)).status).toBe(403);
+      const anon = await fetch(
+        `${t.baseUrl}/admin/finance/marketing-ranking/export?from=2026-12-01&to=2026-12-31`,
+      );
+      expect(anon.status).toBe(401);
+    });
+  });
+
+  describe('the Home «Маркетинг за месяц» row', () => {
+    const month = async () => {
+      const owner = await t.ownerSession();
+      const r = await owner.client.admin.finance.marketingMonth();
+      if (r.status !== 200) throw new Error(`month ${r.status}`);
+      return r.body;
+    };
+
+    it('is the month so far from the ranking: all spent, all new customers, best and worst', async () => {
+      const good = await campaign('Хороший');
+      const bad = await campaign('Плохой');
+      await expense(good.owner, 100_000, good.id);
+      await expense(bad.owner, 100_000, bad.id);
+      await expense(good.owner, 50_000, null); // general marketing counts in the totals
+      const a = await buyer();
+      const b = await buyer();
+      const c = await buyer(); // a new customer with no source
+      const oa = await paidOrder(a);
+      const ob = await paidOrder(b);
+      await paidOrder(c);
+      await tie(a.id, oa.id, good.id, 200_000);
+      await tie(b.id, ob.id, bad.id, 40_000);
+      const m = await month();
+      expect(m.range).toEqual({ from: '2026-12-01', to: '2026-12-10' });
+      expect(m.spent).toBe(250_000);
+      expect(m.newCustomers).toBe(3);
+      expect(m.overallCac).toBe(Math.round(250_000 / 3));
+      expect(m.best).toMatchObject({ name: 'Хороший', payback: 2, verdict: 'green' });
+      expect(m.worst).toMatchObject({ name: 'Плохой', payback: 0.4, verdict: 'red' });
+      // the very same figures as the ranking over the same days
+      const r = await ranking();
+      expect([m.spent, m.newCustomers, m.overallCac]).toEqual([
+        r.totalSpent,
+        r.newCustomers,
+        r.overallCac,
+      ]);
+    });
+
+    it('has nothing before there is data, and no worst while only one campaign has a payback', async () => {
+      expect(await month()).toMatchObject({
+        spent: 0,
+        newCustomers: 0,
+        overallCac: null,
+        best: null,
+        worst: null,
+      });
+      const only = await campaign('Одна');
+      await expense(only.owner, 10_000, only.id);
+      const m = await month();
+      expect(m.best).toMatchObject({ name: 'Одна', payback: 0 });
+      expect(m.worst).toBeNull();
+    });
+
+    it("leaves out last month, and is the owner's alone", async () => {
+      const c = await campaign('Старая');
+      const owner = await t.ownerSession();
+      const old = await owner.client.admin.marketing.createExpense({
+        body: {
+          spentOn: '2026-11-30',
+          amount: 70_000,
+          campaignId: c.id,
+          type: 'ads',
+          comment: null,
+        },
+      });
+      if (old.status !== 201) throw new Error('expense');
+      expect((await month()).spent).toBe(0);
+      const manager = await t.managerSession();
+      expect((await manager.client.admin.finance.marketingMonth()).status).toBe(403);
+      expect((await t.client.admin.finance.marketingMonth()).status).toBe(401);
+    });
+  });
+
+  describe("the owner's 21:00 summary", () => {
+    const tick = () => t.app.get(WorkerRuntime).tick();
+    async function setting(key: string, value: unknown) {
+      await t.db
+        .insert(settings)
+        .values({ key, value, updatedAt: t.edges.clock.now() })
+        .onConflictDoUpdate({ target: settings.key, set: { value } });
+    }
+
+    it('says how many new customers came that day and from which campaigns', async () => {
+      await setting('finance.summary.enabled', true);
+      await setting('bot.alertRecipients', [555]);
+      const blogger = await campaign('Блогер Малика');
+      const ads = await campaign('Таргет');
+      const a = await buyer();
+      const b = await buyer();
+      const c = await buyer();
+      const d = await buyer();
+      const oa = await paidOrder(a);
+      const ob = await paidOrder(b);
+      const oc = await paidOrder(c);
+      await paidOrder(d); // no source
+      await tie(a.id, oa.id, blogger.id, 1_000);
+      await tie(b.id, ob.id, blogger.id, 1_000);
+      await tie(c.id, oc.id, ads.id, 1_000);
+      t.edges.clock.set(new Date('2026-12-10T21:00:00+05:00'));
+      await tick();
+      const [msg] = await t.db.select().from(outbox);
+      expect(msg!.text).toContain('Итоги дня');
+      expect(msg!.text).toContain('Новых клиентов: 4 (Блогер Малика 2, Таргет 1, без источника 1)');
+    });
+
+    it('says «0» on a day without a new customer', async () => {
+      await setting('finance.summary.enabled', true);
+      await setting('bot.alertRecipients', [555]);
+      t.edges.clock.set(new Date('2026-12-10T21:00:00+05:00'));
+      await tick();
+      const [msg] = await t.db.select().from(outbox);
+      expect(msg!.text).toContain('Новых клиентов: 0');
+    });
   });
 });

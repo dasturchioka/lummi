@@ -1,4 +1,5 @@
 import {
+  type MarketingMonth,
   type MoneyQuery,
   type MoneyReport,
   type RankingQuery,
@@ -9,7 +10,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
 import { DB, EDGES } from '../tokens';
 import { moneyDebt, moneyFigures, moneyRange, previousRange } from './money';
-import { marketingRanking } from './ranking';
+import { marketingMonth, marketingRanking } from './ranking';
+import { rankingWorkbook } from './ranking-workbook';
+import type { Language } from '@lummi/i18n';
 import { isReportRange } from '../reports/report-range';
 
 /** The owner's money (ADR 0057): one read-only snapshot for the period, the one before it and the debt. */
@@ -23,7 +26,23 @@ export class FinanceService {
   /** Null when the range is not a real one. */
   async ranking(q: RankingQuery): Promise<RankingReport | null> {
     if (!isReportRange(q)) return null;
-    return this.db.transaction((tx) => marketingRanking(tx, q), {
+    const now = this.edges.clock.now();
+    return this.db.transaction((tx) => marketingRanking(tx, q, now), {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  }
+
+  /** The ranking as an Excel file, in the admin's language; 'invalid_range' for a range that is not real. */
+  async rankingWorkbook(q: RankingQuery, language: Language): Promise<Buffer | 'invalid_range'> {
+    const report = await this.ranking(q);
+    return report ? rankingWorkbook(report, language) : 'invalid_range';
+  }
+
+  /** The Home «Маркетинг за месяц» row: the current month so far, from the same ranking. */
+  marketingMonth(): Promise<MarketingMonth> {
+    const now = this.edges.clock.now();
+    return this.db.transaction((tx) => marketingMonth(tx, now), {
       isolationLevel: 'repeatable read',
       accessMode: 'read only',
     });

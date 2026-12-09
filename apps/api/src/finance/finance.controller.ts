@@ -1,6 +1,7 @@
-import { adminContract } from '@lummi/contracts';
-import { Controller, Inject, UseGuards } from '@nestjs/common';
+import { adminContract, rankingExportQuerySchema, REPORT_EXPORT_MIME } from '@lummi/contracts';
+import { Controller, Get, HttpException, Inject, Query, Res, UseGuards } from '@nestjs/common';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
+import type { Response } from 'express';
 import { OwnerGuard, StaffGuard } from '../staff/staff.guard';
 import { FinanceService } from './finance.service';
 
@@ -18,6 +19,30 @@ export class FinanceController {
         ? { status: 200 as const, body: report }
         : { status: 400 as const, body: { code: 'invalid_range' as const } };
     });
+  }
+
+  /** «Что работает лучше» as an Excel file (ADR 0063); a file, so outside the ts-rest contract. */
+  @Get('admin/finance/marketing-ranking/export')
+  async rankingExport(@Query() query: Record<string, string>, @Res() res: Response): Promise<void> {
+    const parsed = rankingExportQuerySchema.safeParse(query);
+    if (!parsed.success) throw new HttpException({ code: 'invalid' }, 422);
+    const { lang, ...range } = parsed.data;
+    const bytes = await this.finance.rankingWorkbook(range, lang);
+    if (bytes === 'invalid_range') throw new HttpException({ code: 'invalid_range' }, 422);
+    res
+      .status(200)
+      .type(REPORT_EXPORT_MIME)
+      .setHeader('content-disposition', 'attachment; filename="LUMMI_Marketing_Ranking.xlsx"')
+      .setHeader('cache-control', 'no-store')
+      .send(bytes);
+  }
+
+  @TsRestHandler(adminContract.finance.marketingMonth)
+  month() {
+    return tsRestHandler(adminContract.finance.marketingMonth, async () => ({
+      status: 200 as const,
+      body: await this.finance.marketingMonth(),
+    }));
   }
 
   @TsRestHandler(adminContract.finance.money)

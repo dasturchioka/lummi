@@ -34,6 +34,7 @@ import {
   moneyReportSchema,
   rankingQuerySchema,
   rankingReportSchema,
+  marketingMonthSchema,
 } from './finance';
 import {
   adminAdjustPointsBodySchema,
@@ -1975,6 +1976,17 @@ const adminFinance = c.router({
       },
       summary:
         'Owner only: campaigns ranked by payback: spent, new customers, price, 30/90-day profit',
+    },
+    marketingMonth: {
+      method: 'GET',
+      path: '/admin/finance/marketing-month',
+      responses: {
+        200: marketingMonthSchema,
+        401: financeErrorSchema,
+        403: financeErrorSchema,
+      },
+      summary:
+        'Owner only: the month so far for the Home row: spent, new customers, price of a customer, best and worst campaign',
     },
   },
 });

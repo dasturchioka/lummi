@@ -87,6 +87,11 @@ export const financeErrorSchema = z.object({
 export const rankingQuerySchema = z.object({ from: day, to: day });
 export type RankingQuery = z.infer<typeof rankingQuerySchema>;
 
+/** The ranking's Excel export takes the same range and the language of its headers (ADR 0063). */
+export const rankingExportQuerySchema = rankingQuerySchema.extend({
+  lang: z.enum(['ru', 'uz']).default('ru'),
+});
+
 export const RANKING_VERDICTS = ['green', 'yellow', 'red', 'none'] as const;
 export type RankingVerdict = (typeof RANKING_VERDICTS)[number];
 
@@ -107,6 +112,8 @@ export const rankingRowSchema = z.object({
   /** Profit of the new customers in 90 days ÷ spent. */
   payback: z.number().nullable(),
   verdict: z.enum(RANKING_VERDICTS),
+  /** Fewer than 90 days since the campaign began, so the 90-day payback is not final: «ещё считается». */
+  counting: z.boolean(),
 });
 export type RankingRow = z.infer<typeof rankingRowSchema>;
 
@@ -123,3 +130,29 @@ export const rankingReportSchema = z.object({
   thresholds: z.object({ green: z.number(), yellow: z.number() }),
 });
 export type RankingReport = z.infer<typeof rankingReportSchema>;
+
+/** One campaign named on the Home «Маркетинг за месяц» row: the best or the worst by payback. */
+export const marketingMonthPickSchema = z.object({
+  campaignId: z.number().int(),
+  name: z.string(),
+  channel: z.string(),
+  payback: z.number(),
+  verdict: z.enum(RANKING_VERDICTS),
+});
+export type MarketingMonthPick = z.infer<typeof marketingMonthPickSchema>;
+
+/**
+ * The Home «Маркетинг за месяц» row (TZ Etap 2 §2.13 п. 6, ADR 0063): the current month so far,
+ * from the same ranking as «Что работает лучше». `best` and `worst` are campaigns with a payback
+ * (some spend); `worst` is null when only one campaign has one.
+ */
+export const marketingMonthSchema = z.object({
+  range,
+  spent: som,
+  newCustomers: z.number().int(),
+  /** All spent (general marketing too) ÷ all new customers. */
+  overallCac: som.nullable(),
+  best: marketingMonthPickSchema.nullable(),
+  worst: marketingMonthPickSchema.nullable(),
+});
+export type MarketingMonth = z.infer<typeof marketingMonthSchema>;
