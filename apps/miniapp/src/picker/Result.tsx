@@ -1,0 +1,322 @@
+import type { CartDto, FragranceListItem, PickerResultDto } from '@lummi/contracts';
+import { PICKER_TEXT_MAX } from '@lummi/contracts';
+import { fill, formatMoney } from '@lummi/i18n';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { addNote, lineQty } from '../cart/add-note';
+import { CART_KEY, useAddToCart } from '../cart/queries';
+import { usePrefs } from '../lib/prefs';
+import { botHomeLink, shareReferral } from '../lib/share';
+import { hapticSuccess } from '../lib/telegram';
+import { useMyReferral } from '../referral/queries';
+import { Button } from '../ui/Button';
+import { TextField } from '../ui/Field';
+import { CheckIcon, ShareIcon } from '../ui/icons';
+import { NameLockup } from '../ui/NameLockup';
+import { armShopNote, showShopNote } from '../ui/ShopNoteHost';
+import { Thumb } from '../ui/Thumb';
+import { attribution } from '../ui/attribution';
+import { usePickerRequests, usePickerText, type PickerFailure } from './queries';
+
+type Kind = 'fresher' | 'cheaper' | 'more';
+
+/** The cheapest volume that can be bought now, by the price to pay (a tie goes to the smaller). */
+export function cheapestVolume(
+  item: FragranceListItem,
+): FragranceListItem['volumes'][number] | null {
+  const open = item.volumes.filter((v) => v.available > 0);
+  if (open.length === 0) return null;
+  return open.reduce((a, b) => (b.effectivePrice < a.effectivePrice ? b : a));
+}
+
+/** «В корзину»: the cheapest available volume through the cart's own add, with its usual notes. */
+function AddPick({ item }: { item: FragranceListItem }) {
+  const { t } = usePrefs();
+  const p = usePickerText();
+  const qc = useQueryClient();
+  const add = useAddToCart();
+  const [done, setDone] = useState(false);
+  const volume = cheapestVolume(item);
+  useEffect(() => {
+    if (!done) return;
+    const id = setTimeout(() => setDone(false), 1200);
+    return () => clearTimeout(id);
+  }, [done]);
+  if (!volume) {
+    return (
+      <Button block variant="tonal" disabled data-testid="pick-add">
+        {p.result.soldOut}
+      </Button>
+    );
+  }
+  const run = () => {
+    const before = lineQty(qc.getQueryData<CartDto>(CART_KEY), item.slug, volume.ml);
+    add.mutate(
+      { slug: item.slug, ml: volume.ml },
+      {
+        onSuccess: (next) => {
+          const said = addNote(t, before, next, item.slug, volume.ml);
+          if (said.added) {
+            hapticSuccess();
+            setDone(true);
+          }
+          showShopNote(said.text);
+        },
+        onError: (e) => {
+          showShopNote(e.message === 'HTTP 409' ? t.cart.soldOut : t.cart.addFailed);
+          void qc.invalidateQueries({ queryKey: ['catalog'] });
+          void qc.invalidateQueries({ queryKey: ['me', 'picker'] });
+        },
+      },
+    );
+  };
+  return (
+    <Button block loading={add.isPending} onClick={run} data-testid="pick-add">
+      {done ? <CheckIcon size={18} /> : null}
+      {p.result.add}
+    </Button>
+  );
+}
+
+function PickCard({
+  item,
+  why,
+  onOpen,
+}: {
+  item: FragranceListItem;
+  why: string | null;
+  onOpen: (slug: string) => void;
+}) {
+  const { t, language } = usePrefs();
+  const p = usePickerText();
+  const notes = item.keyNotes[language].slice(0, 3).join(' · ');
+  const volume = cheapestVolume(item);
+  const shown = volume ?? item.from;
+  const price = shown
+    ? fill(t.list.priceWithVolume, {
+        price: formatMoney(
+          'effectivePrice' in shown ? shown.effectivePrice : shown.price,
+          language,
+        ),
+        ml: String(shown.ml),
+      })
+    : null;
+  return (
+    <li className="rounded-card bg-card p-3.5" data-testid="pick-card">
+      <div className="flex gap-3.5">
+        <Thumb photo={item.photo} className="w-[84px]" />
+        <div className="min-w-0 flex-1">
+          <NameLockup brand={item.brand} name={item.name} />
+          {notes ? <p className="type-small mt-1.5 text-muted">{notes}</p> : null}
+          {price ? (
+            <p className="type-price mt-1.5 text-ink" data-testid="pick-price">
+              {price}
+            </p>
+          ) : (
+            <p className="type-small mt-1.5 text-muted">{p.result.soldOut}</p>
+          )}
+        </div>
+      </div>
+      {why ? (
+        <p className="type-body mt-3 text-pretty text-ink" data-testid="pick-why">
+          {why}
+        </p>
+      ) : null}
+      <div className="mt-3.5 grid grid-cols-2 gap-2">
+        <Button
+          block
+          variant="secondary"
+          onClick={() => onOpen(item.slug)}
+          data-testid="pick-open"
+          aria-label={`${p.result.open}: ${item.name}`}
+        >
+          {p.result.open}
+        </Button>
+        <AddPick item={item} />
+      </div>
+    </li>
+  );
+}
+
+const FAILURE_NOTE = (p: ReturnType<typeof usePickerText>, f: PickerFailure): string =>
+  f === 'daily_limit'
+    ? p.errors.dailyRefine
+    : f === 'clarifications_exhausted'
+      ? p.errors.exhausted
+      : f === 'disabled'
+        ? p.errors.disabledTitle
+        : p.errors.refineFailed;
+
+/**
+ * The result: three cards, the refinement chips with the free text and the counter, the notice
+ * when fewer than three match, and the share. The server owns every number; this only shows them.
+ */
+export function Result({
+  result,
+  onChange,
+  onRestart,
+  onOpen,
+}: {
+  result: PickerResultDto;
+  onChange: (next: PickerResultDto) => void;
+  onRestart: () => void;
+  onOpen: (slug: string) => void;
+}) {
+  const { t, language } = usePrefs();
+  const p = usePickerText();
+  const { refine } = usePickerRequests();
+  const referral = useMyReferral();
+  const [text, setText] = useState('');
+  const [note, setNote] = useState<string | null>(null);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const image = useRef<File | null>(null);
+  useEffect(armShopNote, []);
+
+  const picks = result.picks;
+  const names = picks.map((x) => ({
+    attribution: attribution(t.card.basedOn, x.fragrance.brand),
+    name: x.fragrance.name,
+  }));
+  const cardKey = JSON.stringify([language, names]);
+  useEffect(() => {
+    if (picks.length === 0) return;
+    let live = true;
+    void import('./shareCard')
+      .then((m) => m.drawPickCard({ title: p.share.card, sub: p.share.sub, picks: names }))
+      .then((blob) => {
+        if (live && blob) image.current = new File([blob], 'lummi-pick.png', { type: 'image/png' });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // `cardKey` stands for the language and the names
+  }, [cardKey]);
+
+  const left = result.clarificationsLeft;
+  const busy = refine.isPending;
+  const send = async (kind: Kind | 'text', free?: string) => {
+    if (busy || left === 0) return;
+    setNote(null);
+    const out = await refine.mutateAsync({ id: result.id, kind, ...(free ? { text: free } : {}) });
+    if (out.ok) {
+      onChange(out.result);
+      if (kind === 'text') setText('');
+      return;
+    }
+    if (out.failure === 'clarifications_exhausted') onChange({ ...result, clarificationsLeft: 0 });
+    setNote(FAILURE_NOTE(p, out.failure));
+  };
+
+  const share = async () => {
+    const link = referral.data?.enabled ? referral.data.link : botHomeLink();
+    const outcome = await shareReferral(link, p.share.text, image.current);
+    setShareNote(outcome === 'copied' ? p.share.copied : null);
+  };
+
+  const trimmed = text.trim();
+  return (
+    <div className="flex flex-col gap-4" data-testid="picker-result">
+      <h2 className="type-section text-ink">
+        {result.fewMatches ? p.result.titleFew : p.result.title}
+      </h2>
+      {result.fewMatches && picks.length > 0 ? (
+        <p
+          role="status"
+          className="type-small rounded-card bg-sage-wash px-3.5 py-3 text-pretty text-ink"
+          data-testid="picker-few"
+        >
+          {p.result.fewMatches}
+        </p>
+      ) : null}
+      {picks.length === 0 ? (
+        <p className="type-body text-pretty text-muted" data-testid="picker-none">
+          {p.result.none}
+        </p>
+      ) : (
+        <ul
+          className={`flex flex-col gap-3 transition-opacity duration-150 ${busy ? 'opacity-60' : ''}`}
+          aria-busy={busy || undefined}
+        >
+          {picks.map((x) => (
+            <PickCard key={x.fragrance.slug} item={x.fragrance} why={x.why} onOpen={onOpen} />
+          ))}
+        </ul>
+      )}
+
+      <section aria-label={p.result.refineTitle} className="flex flex-col gap-3">
+        <h3 className="type-label text-muted">{p.result.refineTitle}</h3>
+        <div className="flex flex-wrap gap-2">
+          {(['fresher', 'cheaper', 'more'] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              disabled={busy || left === 0}
+              onClick={() => void send(k)}
+              data-testid={`refine-${k}`}
+              className="inline-flex h-11 items-center rounded-pill bg-card px-5 text-[14px] font-medium text-ink transition-[scale,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.97] disabled:opacity-50"
+            >
+              {p.result[k]}
+            </button>
+          ))}
+        </div>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (trimmed) void send('text', trimmed);
+          }}
+        >
+          <TextField
+            label={p.result.textLabel}
+            placeholder={p.result.textPlaceholder}
+            value={text}
+            maxLength={PICKER_TEXT_MAX}
+            disabled={busy || left === 0}
+            onChange={(e) => setText(e.target.value)}
+            data-testid="refine-text"
+          />
+          <Button
+            type="submit"
+            variant="tonal"
+            block
+            loading={busy}
+            disabled={!trimmed || left === 0}
+            data-testid="refine-send"
+          >
+            {p.result.send}
+          </Button>
+        </form>
+        <p className="type-small text-muted" data-testid="picker-left" aria-live="polite">
+          {left > 0 ? fill(p.result.left, { n: String(left) }) : p.result.noneLeft}
+        </p>
+        {note ? (
+          <p role="alert" className="type-small font-medium text-alert" data-testid="refine-note">
+            {note}
+          </p>
+        ) : null}
+      </section>
+
+      <div className="flex flex-col gap-2 pt-1">
+        {picks.length > 0 ? (
+          <Button block variant="secondary" onClick={() => void share()} data-testid="picker-share">
+            <ShareIcon size={18} />
+            {p.result.share}
+          </Button>
+        ) : null}
+        {shareNote ? (
+          <p
+            role="status"
+            className="type-small text-center text-sage-ink"
+            data-testid="share-note"
+          >
+            {shareNote}
+          </p>
+        ) : null}
+        <Button block variant="tonal" onClick={onRestart} data-testid="picker-restart">
+          {p.result.restart}
+        </Button>
+      </div>
+    </div>
+  );
+}
