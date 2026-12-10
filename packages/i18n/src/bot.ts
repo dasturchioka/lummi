@@ -9,6 +9,12 @@ export const botMessages = defineMessages(
     bot: {
       greeting:
         'Добро пожаловать в LUMMI.\nExtrait de Parfum по мотивам известных ароматов. Откройте магазин и выберите свой.',
+      picker: {
+        button: '✨ Подобрать аромат',
+        hello:
+          'Здравствуйте! Я помогу выбрать аромат LUMMI. Ответьте на пять вопросов, и я покажу три подходящих.',
+        inspired: 'по мотивам {brand}',
+      },
       openShop: 'Открыть магазин',
       /**
        * The bot's own profile in Telegram, set at start (apps/api bot.service `setProfile`):
@@ -291,6 +297,12 @@ export const botMessages = defineMessages(
     bot: {
       greeting:
         'LUMMI ga xush kelibsiz.\nMashhur atirlar asosidagi Extrait de Parfum. Doʻkonni oching va oʻzingizni tanlang.',
+      picker: {
+        button: '✨ Atir tanlash',
+        hello:
+          'Assalomu alaykum! LUMMI atirini tanlashga yordam beraman. Beshta savolga javob bering, sizga mos uchtasini koʻrsataman.',
+        inspired: '{brand} asosida',
+      },
       openShop: 'Doʻkonni ochish',
       profile: {
         description:

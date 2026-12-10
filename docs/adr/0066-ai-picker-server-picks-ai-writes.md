@@ -17,3 +17,7 @@ Status: accepted, 2026-12-10. TZ Etap 2 §2.1 (block 7). Customer pays for the A
 - A wrong AI answer can only produce a wrong sentence, never a wrong product, price or stock.
 - The monthly budget is an estimate from calls × cost, not an invoice; the owner compares it with the provider's bill and adjusts `picker.costPerCallSom`.
 - Migration is additive (new table, new settings); the feature ships off.
+
+## In the bot's chat (2026-12-10)
+
+The same pick also runs inside the chat: a button under the /start greeting (only while `picker.enabled`), the five questions as inline buttons whose answers travel in the callback data, then a rich message (Bot API 10.1) with a slideshow, a web_app button per fragrance and «Свежее / Дешевле / Ещё». Same service, so the same daily limit, budget and AI text checks. The free question of the Mini App is not asked here.

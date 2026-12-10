@@ -7,6 +7,7 @@ import { Bot, type Context } from 'grammy';
 import type { UserFromGetMe, Update } from 'grammy/types';
 import { CustomersService } from '../auth/customers.service';
 import type { Env } from '../env';
+import { PICKER_CALLBACK, PickerBot } from './picker-bot';
 import { OutboxService } from '../outbox/outbox.service';
 import { SettingsService } from '../settings/settings.service';
 import type { Edges } from '../edges';
@@ -56,6 +57,7 @@ export class BotService implements OnApplicationShutdown {
     @Inject(StaffTelegramLinks) private readonly staffLinks: StaffTelegramLinks,
     @Inject(CertificateCodesBot) private readonly certificateCodes: CertificateCodesBot,
     @Inject(EDGES) private readonly edges: Edges,
+    @Inject(PickerBot) private readonly pickerBot: PickerBot,
     @Inject(BOT_INFO) botInfo: UserFromGetMe | undefined,
   ) {
     this.bot = new Bot<BotContext>(env.BOT_TOKEN, botInfo ? { botInfo } : {});
@@ -70,6 +72,7 @@ export class BotService implements OnApplicationShutdown {
     this.bot.on(['message:photo', 'message:document'], (ctx) => this.onReceiptFile(ctx));
     this.bot.callbackQuery(RECEIPT_CALLBACK, (ctx) => this.onReceiptChoice(ctx));
     this.bot.callbackQuery(REVIEW_CALLBACK, (ctx) => this.onReviewTap(ctx));
+    this.bot.callbackQuery(PICKER_CALLBACK, (ctx) => this.onPickerTap(ctx));
     this.bot.callbackQuery(MARKETING_CALLBACK, (ctx) => this.onMarketingTap(ctx));
     this.bot.callbackQuery(CARD_CALLBACK, (ctx) => this.onCardTap(ctx));
     this.bot.callbackQuery(MANUAL_REVIEW_CALLBACK, (ctx) => this.onManualReviewTap(ctx));
@@ -201,13 +204,37 @@ export class BotService implements OnApplicationShutdown {
     ctx.afterCommit.push(() => this.setMenuButton(ctx.from!.id, customer.language));
     const t = dictionaries[customer.language].bot;
     const url = this.env.MINIAPP_URL;
+    const picker = await this.pickerBot.entryButton(ctx.tx, customer.language);
     await this.outbox.enqueue(ctx.tx, {
       chatId: ctx.from.id,
       text: t.greeting,
       options: url
-        ? { reply_markup: { inline_keyboard: [[{ text: t.openShop, web_app: { url } }]] } }
+        ? {
+            reply_markup: {
+              inline_keyboard: [
+                ...(picker ? [[picker]] : []),
+                [{ text: t.openShop, web_app: { url } }],
+              ],
+            },
+          }
         : {},
     });
+  }
+
+  /** «Подобрать аромат» in the chat: the work happens after the commit, it waits for the AI. */
+  private async onPickerTap(ctx: BotContext): Promise<void> {
+    const query = ctx.callbackQuery;
+    const message = query?.message;
+    if (!query?.data || query.from.is_bot || message?.chat.type !== 'private') return;
+    const id = query.id;
+    ctx.afterCommit.push(() => this.edges.telegram.answerCallback(id));
+    const customer = await this.customers.signIn(query.from, ctx.tx);
+    const tap = {
+      chatId: query.from.id,
+      messageId: message.message_id,
+      data: query.data.slice(3),
+    };
+    ctx.afterCommit.push(() => this.pickerBot.onTap(tap, customer.id));
   }
 
   /**

@@ -22,6 +22,7 @@ function botWithRecordedApi(failOn?: (c: Call) => boolean) {
     nothing,
     nothing,
     nothing,
+    nothing,
     { id: 1, is_bot: true, first_name: 'T', username: 't_bot' } as never,
   );
   const calls: Call[] = [];

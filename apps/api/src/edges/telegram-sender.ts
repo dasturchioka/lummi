@@ -41,6 +41,10 @@ export interface TelegramSender {
   edit(message: EditedMessage): Promise<void>;
   /** Answer a tapped inline button (answerCallbackQuery), once per query: stops the spinner, with an optional toast. Best effort, never throws. */
   answerCallback(callbackQueryId: string, text?: string): Promise<void>;
+  /** A rich message (sendRichMessage, Rich HTML): photos, headings and buttons in one bubble. */
+  sendRich(chatId: number, html: string, options?: Record<string, unknown>): Promise<void>;
+  /** A temporary preview of a rich message (sendRichMessageDraft): «thinking» while we work. */
+  draftRich(chatId: number, draftId: number, html: string): Promise<void>;
   /**
    * The `file_id` of the user's current profile photo (getUserProfilePhotos, the largest size), or
    * null when they have none or hide it. Never throws: a failure reads as no photo (#67).
@@ -88,6 +92,12 @@ export class MessageGoneError extends Error {
 }
 
 export class UnconfiguredTelegramSender implements TelegramSender {
+  sendRich(): Promise<void> {
+    return Promise.reject(new Error('TelegramSender is not configured yet'));
+  }
+  draftRich(): Promise<void> {
+    return Promise.resolve();
+  }
   send(): Promise<SendResult> {
     return Promise.reject(new Error('TelegramSender is not configured yet'));
   }
@@ -115,6 +125,14 @@ export class GrammySender implements TelegramSender {
     await this.api
       .answerCallbackQuery(callbackQueryId, text ? { text } : {})
       .catch(() => undefined);
+  }
+
+  async sendRich(chatId: number, html: string, options?: Record<string, unknown>) {
+    await this.api.sendRichMessage(chatId, { html }, options);
+  }
+
+  async draftRich(chatId: number, draftId: number, html: string): Promise<void> {
+    await this.api.sendRichMessageDraft(chatId, draftId, { html });
   }
 
   async profilePhotoFileId(telegramId: number): Promise<string | null> {
