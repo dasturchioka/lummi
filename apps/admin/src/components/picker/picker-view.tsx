@@ -119,11 +119,13 @@ function StatusCard({
 function MoneyCard({ language, data }: { language: Language; data: AdminPickerDto }) {
   const m = pickerAdminMessages[language].pickerAdmin.money;
   const money = (n: number) => formatMoney(n, language);
-  const ratio = data.monthlyBudget > 0 ? Math.min(1, data.spentThisMonth / data.monthlyBudget) : 0;
+  // OpenAI's own bill when we can read it, otherwise our estimate
+  const spent = data.billed?.som ?? data.spentThisMonth;
+  const ratio = data.monthlyBudget > 0 ? Math.min(1, spent / data.monthlyBudget) : 0;
   return (
     <Section title={m.title}>
       <p className="text-2xl font-semibold tabular-nums" data-testid="spent">
-        {money(data.spentThisMonth)}
+        {money(spent)}
       </p>
       <p className="mt-1 text-small text-muted-foreground">
         {m.thisMonth}
@@ -139,7 +141,14 @@ function MoneyCard({ language, data }: { language: Language; data: AdminPickerDt
           <Notice title={m.reachedTitle}>{m.reached}</Notice>
         </div>
       )}
-      <p className="mt-4 text-small text-pretty text-muted-foreground">{m.estimate}</p>
+      <p className="mt-4 text-small text-pretty text-muted-foreground">
+        {data.billed
+          ? fill(m.billed, {
+              usd: data.billed.usd.toFixed(2),
+              estimate: money(data.spentThisMonth),
+            })
+          : m.estimate}
+      </p>
       <p className="mt-2 text-small text-muted-foreground">
         {m.settings}{' '}
         <Link

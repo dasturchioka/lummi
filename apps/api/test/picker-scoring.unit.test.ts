@@ -505,3 +505,34 @@ describe('the chat turn sent to OpenAI', () => {
     expect(request.input[1]?.content).toContain('Customer: xotinimga atir');
   });
 });
+
+describe('the bill read from OpenAI', () => {
+  const answer = (results: object[], more: string | null = null) =>
+    new Response(JSON.stringify({ data: [{ results }], has_more: !!more, next_page: more }));
+  const line = (project_id: string, value: number) => ({
+    project_id,
+    amount: { value, currency: 'usd' },
+  });
+
+  it('adds only our project’s lines, over every page', async () => {
+    const urls: string[] = [];
+    const ai = new OpenAiPickerAi({
+      apiKey: 'k',
+      model: 'm',
+      billing: { adminKey: 'a', projectId: 'proj_1' },
+      fetch: async (url) => {
+        urls.push(String(url));
+        return urls.length === 1
+          ? answer([line('proj_1', 0.5), line('proj_2', 9)], 'p2')
+          : answer([line('proj_1', 0.25)]);
+      },
+    });
+    expect(await ai.costUsd(new Date('2026-12-01T00:00:00Z'), 1000)).toBe(0.75);
+    expect(urls[1]).toContain('page=p2');
+  });
+
+  it('is not asked without an Admin key and a project', async () => {
+    const ai = new OpenAiPickerAi({ apiKey: 'k', model: 'm' });
+    expect(await ai.costUsd(new Date(), 1000)).toBeNull();
+  });
+});

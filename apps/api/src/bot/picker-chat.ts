@@ -87,7 +87,8 @@ export class PickerChat {
     const dayStart = tashkentDayStart(formatLocalDate(tashkentDay(now))).getTime();
     const today = state.log.filter((e) => new Date(e.at).getTime() >= dayStart).length;
     const month = await this.picker.monthSpend(this.db, now);
-    if (today >= s['picker.chat.dailyMessages'] || month.spent >= s['picker.monthlyBudget']) {
+    const spent = Math.max(month.spent, (await this.picker.billed(now))?.som ?? 0);
+    if (today >= s['picker.chat.dailyMessages'] || spent >= s['picker.monthlyBudget']) {
       await this.offerButtons(chatId, lang, t.buttons);
       return;
     }

@@ -57,6 +57,7 @@ const data = (over: Partial<AdminPickerDto> = {}): AdminPickerDto => ({
   monthlyBudget: 200_000,
   spentThisMonth: 50_000,
   callsThisMonth: 125,
+  billed: null,
   budgetReached: false,
   sessions30d: 40,
   bought30d: 10,
@@ -180,5 +181,13 @@ describe('the nav item', () => {
     expect(owner.items.some((i) => i.key === 'picker' && i.href === '/picker')).toBe(true);
     const manager = navFor('manager').flatMap((g) => g.items);
     expect(manager.some((i) => i.key === 'picker')).toBe(false);
+  });
+});
+
+describe('the OpenAI bill', () => {
+  it('shows it in place of the estimate', () => {
+    view(data({ billed: { usd: 1.5, som: 18_750 } }));
+    expect(screen.getByTestId('spent').textContent).toContain('750');
+    expect(screen.getByText(/OpenAI: \$1\.50/)).toBeTruthy();
   });
 });

@@ -18,6 +18,8 @@ Status: accepted, 2026-12-10. TZ Etap 2 §2.1 (block 7). Customer pays for the A
 - The monthly budget is an estimate from calls × cost, not an invoice; the owner compares it with the provider's bill and adjusts `picker.costPerCallSom`.
 - Migration is additive (new table, new settings); the feature ships off.
 
+**The real bill (2026-12-11).** With `OPENAI_ADMIN_KEY` and `OPENAI_PICKER_PROJECT_ID` the API reads `GET /v1/organization/costs` for that project (cached 10 minutes, the month from its 1st in UTC days, converted at `picker.usdRate`). The admin page shows it, and the budget stops the AI at the larger of the bill and the estimate (the bill lags). Without them, or on an error, the estimate alone. The Admin key can manage the whole organisation, so it stays on the server and the picker has its own OpenAI project.
+
 ## In the bot's chat (2026-12-10, talk added 2026-12-11)
 
 The same pick also runs inside the chat: a button under the /start greeting (only while `picker.enabled`), the five questions as inline buttons whose answers travel in the callback data, then one rich message (Bot API 10.1) per fragrance (the bottle of the priced volume, brand, name, price, a web_app button, the disclaimer) and «Свежее / Дешевле / Ещё». Same service, so the same daily limit, budget and AI text checks.

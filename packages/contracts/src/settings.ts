@@ -2110,6 +2110,17 @@ export const settingDefinitions = {
       uz: 'Unga yetganda 1-sanagacha SI izoh yozmaydi; tanlov ishlayveradi.',
     },
   },
+  'picker.usdRate': {
+    schema: z.number().int().min(1).max(1_000_000),
+    default: 12_500,
+    area: 'ai',
+    unit: 'sum',
+    label: { ru: 'Курс доллара для счёта ИИ, сум', uz: 'SI hisobi uchun dollar kursi, soʻm' },
+    hint: {
+      ru: 'Счёт OpenAI в долларах переводится в сумы по этому курсу.',
+      uz: 'OpenAI hisobi dollarda; shu kurs bilan soʻmga oʻtkaziladi.',
+    },
+  },
   'picker.costPerCallSom': {
     schema: z.number().int().min(0).max(10_000_000),
     default: 40,

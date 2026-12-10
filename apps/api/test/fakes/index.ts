@@ -206,6 +206,12 @@ export class FakePickerAi implements PickerAi {
   hang = false;
   /** Replace the answer; gets the input. */
   respond?: (input: PickerAiInput) => unknown;
+  /** What `costUsd` answers; null = no Admin key. */
+  billedUsd: number | null = null;
+  async costUsd(): Promise<number | null> {
+    return this.billedUsd;
+  }
+
   readonly chats: PickerChatInput[] = [];
   /** The next chat turns, in order; when empty, a turn that asks and knows nothing. */
   turns: Record<string, unknown>[] = [];

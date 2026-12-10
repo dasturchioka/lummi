@@ -40,6 +40,8 @@ export const pickerAdminMessages = defineMessages(
         settings: 'Лимит, цена обращения и другие пределы — в настройках',
         settingsLink: 'Открыть настройки',
         noBudget: 'Лимит 0: AI тексты не пишет',
+        billed:
+          'По счёту OpenAI: ${usd} (обновляется раз в 10 минут). Наша оценка по вызовам: {estimate}.',
       },
       stats: {
         title: 'За 30 дней',
@@ -132,6 +134,8 @@ export const pickerAdminMessages = defineMessages(
         settings: 'Limit, chaqiruv narxi va boshqa chegaralar sozlamalarda',
         settingsLink: 'Sozlamalarni ochish',
         noBudget: 'Limit 0: AI matn yozmaydi',
+        billed:
+          'OpenAI hisobi boʻyicha: ${usd} (10 daqiqada bir yangilanadi). Chaqiruvlar boʻyicha taxminimiz: {estimate}.',
       },
       stats: {
         title: '30 kun ichida',

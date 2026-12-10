@@ -51,6 +51,7 @@ export class PickerAdminService {
     const now = this.edges.clock.now();
     const s = await readSettings(this.db, ['picker.enabled', 'picker.monthlyBudget']);
     const month = await this.picker.monthSpend(this.db, now);
+    const billed = await this.picker.billed(now);
     const since = new Date(now.getTime() - 30 * 86_400_000).toISOString();
     const agg = await this.db.execute<{ n: string; bought: string }>(sql`
       select count(*)::text as n, count(*) filter (where ${boughtSql})::text as bought
@@ -94,7 +95,8 @@ export class PickerAdminService {
       monthlyBudget: s['picker.monthlyBudget'],
       spentThisMonth: month.spent,
       callsThisMonth: month.calls,
-      budgetReached: month.spent >= s['picker.monthlyBudget'],
+      billed,
+      budgetReached: Math.max(month.spent, billed?.som ?? 0) >= s['picker.monthlyBudget'],
       sessions30d: n,
       bought30d: bought,
       boughtShare: n === 0 ? null : bought / n,
