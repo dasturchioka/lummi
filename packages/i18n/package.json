@@ -10,6 +10,7 @@
     "./sets": "./src/sets.ts",
     "./discounts": "./src/discounts.ts",
     "./club": "./src/club.ts",
+    "./picker": "./src/picker.ts",
     "./favourites": "./src/favourites.ts",
     "./finance": "./src/finance.ts",
     "./holidays": "./src/holidays.ts",

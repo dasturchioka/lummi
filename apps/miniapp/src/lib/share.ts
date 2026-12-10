@@ -6,6 +6,9 @@ import { openLink, shareURL } from '@telegram-apps/sdk-react';
  */
 const botLink = (import.meta.env.VITE_BOT_LINK || 'https://t.me/lummi_dev_bot').replace(/\/$/, '');
 
+/** The bot's plain link: what a share carries when no personal link applies (the picker's share, ADR 0066). */
+export const botHomeLink = () => botLink;
+
 /** `p_<slug>` is the Mini App deep link of a fragrance (ADR 0016). */
 export const fragranceLink = (slug: string) => `${botLink}?startapp=p_${slug}`;
 

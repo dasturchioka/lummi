@@ -5,6 +5,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useInfoPages } from '../content/queries';
 import { ClubSection } from '../club/ClubSection';
 import { MarketingRow } from '../marketing/MarketingRow';
+import { PickerProfileCard } from '../picker/ProfileCard';
 import { ReferralSection } from '../referral/ReferralSection';
 import { DiscountsSection } from '../discounts/DiscountsSection';
 import { SavedPointsSection } from '../orders/saved-points';
@@ -148,6 +149,7 @@ export function Profile() {
         </CardList>
       </div>
       {customer ? <ClubSection /> : null}
+      {customer ? <PickerProfileCard /> : null}
       {customer ? <ReferralSection /> : null}
       {customer ? <DiscountsSection /> : null}
       {customer?.phone ? <SavedPointsSection /> : null}
