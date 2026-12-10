@@ -4,6 +4,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { NameLockup } from '../ui/NameLockup';
 import { Thumb } from '../ui/Thumb';
+import { forgetPicker } from './kept';
 import { answerLabels } from './labels';
 import { useMyPicker, usePickerText } from './queries';
 
@@ -19,7 +20,11 @@ export function PickerProfileCard() {
   // nothing while it loads: the card would otherwise appear and vanish for a shop that has it off
   if (!data || !data.enabled) return null;
   const profile = data.profile;
-  const go = () => void router.navigate({ to: '/picker' });
+  // «Подобрать заново» is a new survey, not the kept result
+  const go = () => {
+    forgetPicker();
+    void router.navigate({ to: '/picker' });
+  };
   return (
     <section
       className="mt-3 flex flex-col gap-2"

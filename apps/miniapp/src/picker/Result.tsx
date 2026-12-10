@@ -141,11 +141,13 @@ function PickCard({
 const FAILURE_NOTE = (p: ReturnType<typeof usePickerText>, f: PickerFailure): string =>
   f === 'daily_limit'
     ? p.errors.dailyRefine
-    : f === 'clarifications_exhausted'
-      ? p.errors.exhausted
-      : f === 'disabled'
-        ? p.errors.disabledTitle
-        : p.errors.refineFailed;
+    : f === 'no_more'
+      ? p.errors.noMore
+      : f === 'clarifications_exhausted'
+        ? p.errors.exhausted
+        : f === 'disabled'
+          ? p.errors.disabledTitle
+          : p.errors.refineFailed;
 
 /**
  * The result: three cards, the refinement chips with the free text and the counter, the notice
@@ -179,6 +181,8 @@ export function Result({
   }));
   const cardKey = JSON.stringify([language, names]);
   useEffect(() => {
+    // never the previous three while the new card is still being drawn
+    image.current = null;
     if (picks.length === 0) return;
     let live = true;
     void import('./shareCard')
@@ -205,7 +209,12 @@ export function Result({
       return;
     }
     if (out.failure === 'clarifications_exhausted') onChange({ ...result, clarificationsLeft: 0 });
-    setNote(FAILURE_NOTE(p, out.failure));
+    // «дешевле» finding nothing is not «no more fragrances»: say which it was
+    setNote(
+      out.failure === 'no_more' && kind === 'cheaper'
+        ? p.errors.noCheaper
+        : FAILURE_NOTE(p, out.failure),
+    );
   };
 
   const share = async () => {

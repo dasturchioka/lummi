@@ -134,6 +134,12 @@ describe('PickerView', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
   });
 
+  it('says a zero limit means no AI texts, not that a limit was reached', () => {
+    view(data({ budgetReached: true, monthlyBudget: 0 }));
+    expect(screen.getByText(/Лимит 0: AI тексты не пишет/)).toBeTruthy();
+    expect(screen.queryByText('Лимит достигнут')).toBeNull();
+  });
+
   it('shows a dash for the share while there are no picks, and an empty history', () => {
     view(data({ sessions30d: 0, bought30d: 0, boughtShare: null, history: [] }));
     expect(screen.getByText('—')).toBeTruthy();

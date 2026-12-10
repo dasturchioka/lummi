@@ -134,7 +134,7 @@ function MoneyCard({ language, data }: { language: Language; data: AdminPickerDt
       <p className="mt-3 text-small text-muted-foreground">
         {fill(m.calls, { n: num(data.callsThisMonth) })}
       </p>
-      {data.budgetReached && (
+      {data.budgetReached && data.monthlyBudget > 0 && (
         <div className="mt-4">
           <Notice title={m.reachedTitle}>{m.reached}</Notice>
         </div>

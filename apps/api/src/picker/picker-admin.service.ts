@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { adminPickerSchema } from '@lummi/contracts';
+import { PAID_STATUSES, type adminPickerSchema } from '@lummi/contracts';
 import { fragrances, inArray, sql, type Db } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
@@ -12,15 +12,20 @@ type AdminPickerDto = z.infer<typeof adminPickerSchema>;
 /** A purchase counts when the order is within this many days after the pick (ADR 0066 §7). */
 const PURCHASE_DAYS = 7;
 
+const SOLD_STATUSES = PAID_STATUSES.filter((s) => s !== 'returned');
+
 /**
  * Whether the session's customer ordered one of the fragrances shown in it within 7 days after it
- * (an order that is not cancelled; a free gift is not a purchase). Selects a boolean for alias `s`.
+ * (a paid order that was not returned; a free gift is not a purchase). Selects a boolean for alias `s`.
  */
 const boughtSql = sql`exists (
   select 1 from orders o
     join order_lines l on l.order_id = o.id
    where o.customer_id = s.customer_id
-     and o.status <> 'cancelled'
+     and o.status in (${sql.join(
+       SOLD_STATUSES.map((s) => sql`${s}`),
+       sql`, `,
+     )})
      and o.created_at >= s.created_at
      and o.created_at < s.created_at + make_interval(days => ${PURCHASE_DAYS})
      and not l.gift_sample and not l.promo_gift

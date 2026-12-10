@@ -24,11 +24,11 @@ export function useMyPicker() {
 
 /** What a start or a refinement came to; a refusal is a normal outcome the screen words itself. */
 export type PickerFailure =
-  'daily_limit' | 'clarifications_exhausted' | 'disabled' | 'invalid' | 'network';
+  'daily_limit' | 'clarifications_exhausted' | 'no_more' | 'disabled' | 'invalid' | 'network';
 export type PickerOutcome =
   { ok: true; result: PickerResultDto } | { ok: false; failure: PickerFailure };
 
-const KNOWN = new Set(['daily_limit', 'clarifications_exhausted', 'disabled']);
+const KNOWN = new Set(['daily_limit', 'clarifications_exhausted', 'no_more', 'disabled']);
 const refusal = (body: unknown): PickerFailure => {
   const code = (body as { code?: string } | null)?.code;
   return code && KNOWN.has(code) ? (code as PickerFailure) : 'invalid';
