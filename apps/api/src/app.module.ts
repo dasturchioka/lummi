@@ -52,6 +52,9 @@ import { ClubAdminService } from './club/club-admin.service';
 import { ClubController } from './club/club.controller';
 import { ReferralsAdminController, ReferralsController } from './club/referrals.controller';
 import { ReferralsService } from './club/referrals.service';
+import { PickerAdminController, PickerController } from './picker/picker.controller';
+import { PickerAdminService } from './picker/picker-admin.service';
+import { PickerService } from './picker/picker.service';
 import { ClubService } from './club/club.service';
 import { CertificateCodesBot } from './club/certificate-codes';
 import { ClubNotices } from './club/club-notices';
@@ -225,6 +228,8 @@ export class AppModule {
         HolidaysController,
         SpendController,
         ReferralsAdminController,
+        PickerController,
+        PickerAdminController,
         ReportsController,
         ProfitabilityController,
         PurchasePlanController,
@@ -283,6 +288,8 @@ export class AppModule {
         ClubService,
         ClubAdminService,
         ReferralsService,
+        PickerService,
+        PickerAdminService,
         UpgradeRightReminders,
         CatalogAdminService,
         CatalogImportService,

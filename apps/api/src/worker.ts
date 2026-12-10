@@ -8,6 +8,7 @@ import {
   LocalFileStore,
   SystemClock,
   createReceiptJudge,
+  createPickerAi,
 } from './edges';
 import { PinoLogger } from './logging/pino-logger';
 import { parseEnv } from './env';
@@ -29,6 +30,7 @@ const app = await NestFactory.createApplicationContext(
       telegram: new GrammySender(env.BOT_TOKEN),
       telegramFiles: new GrammyFiles(env.BOT_TOKEN),
       receiptJudge: createReceiptJudge(env, db),
+      pickerAi: createPickerAi(env),
       files: new LocalFileStore(env.FILES_DIR),
     },
   }),

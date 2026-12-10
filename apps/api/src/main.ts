@@ -6,6 +6,7 @@ import {
   GrammySender,
   GrammyFiles,
   createReceiptJudge,
+  createPickerAi,
 } from './edges';
 import { BotService } from './bot/bot.service';
 import { PinoLogger } from './logging/pino-logger';
@@ -28,6 +29,7 @@ const app = await createApp({
     telegram: new GrammySender(env.BOT_TOKEN),
     telegramFiles: new GrammyFiles(env.BOT_TOKEN),
     receiptJudge: createReceiptJudge(env, db),
+    pickerAi: createPickerAi(env),
     files: new LocalFileStore(env.FILES_DIR),
   },
 });

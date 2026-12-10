@@ -2056,6 +2056,90 @@ export const settingDefinitions = {
       uz: 'Boʻsh — faqat aynan oʻsha fayl takroriy hisoblanadi. 0 dan 16 gacha son — boshqa buyurtma chekidan 64 bitdan koʻpi bilan shuncha bitga farq qiladigan rasm ham. Yoqilgach, bir daqiqa ichida kutayotgan cheklar ham tekshiriladi. Ehtiyot boʻling: bitta bank ilovasining cheklari bir-biriga oʻxshaydi va halol chek «toʻlov topilmadi»ga tushishi mumkin.',
     },
   },
+  /** «Подобрать аромат» (ADR 0066, TZ Etap 2 §2.1). Ships off; the owner switches it on. */
+  'picker.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'ai',
+    label: { ru: 'Подбор аромата включён', uz: 'Atir tanlash yoqilgan' },
+    hint: {
+      ru: 'Пока выключен, в мини-аппе нет кнопки «Подобрать аромат».',
+      uz: 'Oʻchiq boʻlsa, mini-ilovada «Atir tanlash» tugmasi koʻrinmaydi.',
+    },
+  },
+  'picker.dailyLimit': {
+    schema: z.number().int().min(1).max(1000),
+    default: 20,
+    area: 'ai',
+    unit: 'count',
+    label: { ru: 'Подборов в сутки на клиента', uz: 'Mijozga kuniga tanlovlar' },
+    hint: {
+      ru: 'Считаются запуск и каждое уточнение; сутки по Ташкенту.',
+      uz: 'Boshlash va har bir aniqlashtirish hisoblanadi; sutka Toshkent boʻyicha.',
+    },
+  },
+  'picker.maxClarifications': {
+    schema: z.number().int().min(0).max(50),
+    default: 5,
+    area: 'ai',
+    unit: 'count',
+    label: { ru: 'Уточнений на один подбор', uz: 'Bitta tanlovga aniqlashtirishlar' },
+  },
+  'picker.monthlyBudget': {
+    schema: z.number().int().min(0).max(1_000_000_000),
+    default: 500_000,
+    area: 'ai',
+    unit: 'sum',
+    label: { ru: 'Бюджет ИИ на месяц, сум', uz: 'Oylik sunʼiy intellekt byudjeti, soʻm' },
+    hint: {
+      ru: 'Дойдя до него, ИИ перестаёт писать «почему подходит» до 1-го числа; подбор работает.',
+      uz: 'Unga yetganda 1-sanagacha SI izoh yozmaydi; tanlov ishlayveradi.',
+    },
+  },
+  'picker.costPerCallSom': {
+    schema: z.number().int().min(0).max(10_000_000),
+    default: 40,
+    area: 'ai',
+    unit: 'sum',
+    label: { ru: 'Цена одного вызова ИИ, сум', uz: 'Bitta SI chaqiruvi narxi, soʻm' },
+    hint: {
+      ru: 'Оценка; сверяйте со счётом провайдера и меняйте.',
+      uz: 'Taxminiy; provayder hisobi bilan solishtirib oʻzgartiring.',
+    },
+  },
+  'picker.budget.lowMax': {
+    schema: z.number().int().min(0).max(MAX_PRICE),
+    default: 120_000,
+    area: 'ai',
+    unit: 'sum',
+    label: { ru: 'Бюджет «до»: потолок, сум', uz: '«Arzon» byudjet chegarasi, soʻm' },
+    hint: {
+      ru: 'Сравнивается с ценой 30 мл.',
+      uz: '30 ml narxi bilan solishtiriladi.',
+    },
+  },
+  'picker.budget.midMax': {
+    schema: z.number().int().min(0).max(MAX_PRICE),
+    default: 200_000,
+    area: 'ai',
+    unit: 'sum',
+    label: { ru: 'Бюджет «средний»: потолок, сум', uz: '«Oʻrta» byudjet chegarasi, soʻm' },
+    hint: {
+      ru: 'Сравнивается с ценой 30 мл.',
+      uz: '30 ml narxi bilan solishtiriladi.',
+    },
+  },
+  'picker.ai.timeoutMs': {
+    schema: z.number().int().min(500).max(60_000),
+    default: 8000,
+    area: 'ai',
+    unit: 'ms',
+    label: { ru: 'Сколько ждать ИИ при подборе', uz: 'Tanlashda SI javobini qancha kutish' },
+    hint: {
+      ru: 'По истечении подбор показывается без текста.',
+      uz: 'Vaqt tugasa, tanlov matnsiz koʻrsatiladi.',
+    },
+  },
   /** Per-call timeouts; on expiry TypeSafe falls back to OpenAI, OpenAI means "failed". */
   'ai.receipt.typesafeTimeoutMs': {
     schema: z.number().int().min(1000).max(120_000),

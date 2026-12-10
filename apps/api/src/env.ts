@@ -106,6 +106,11 @@ export const envSchema = z
     /** Overrides for tests and proxies only. */
     TYPESAFE_BASE_URL: z.string().url().default('https://api.typesafe.ai'),
     OPENAI_BASE_URL: z.string().url().default('https://api.openai.com'),
+    /** «Подобрать аромат» (ADR 0066): optional everywhere. Without a key the picks come back without the AI's text. */
+    GEMINI_API_KEY: z.string().min(1).optional(),
+    GEMINI_MODEL: z.string().min(1).default('gemini-3.6-flash'),
+    /** Override for tests and proxies only. */
+    GEMINI_BASE_URL: z.string().url().default('https://generativelanguage.googleapis.com'),
     REDIS_URL: z.string().min(1).default('redis://127.0.0.1:6379'),
     /** Shared secret of the internal endpoints the userbot calls (ADR 0031); unset = they answer 404. */
     INTERNAL_API_SECRET: z

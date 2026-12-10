@@ -25,6 +25,9 @@ x-api-env: &api-env
   BOT_LINK: ${BOT_LINK:?set BOT_LINK}
   TYPESAFE_API_KEY: ${TYPESAFE_API_KEY:?set TYPESAFE_API_KEY}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  # «Подобрать аромат» (ADR 0066): optional; without a key the picks come back without the AI's text
+  GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+  GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
   INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET}
   # Only the userbot's network (ADR 0031, 0035): nothing on `lummi`, Caddy included, passes the check.
   INTERNAL_ALLOWED_CIDRS: 127.0.0.0/8,::1/128,${USERBOT_SUBNET:-172.28.1.0/24}
