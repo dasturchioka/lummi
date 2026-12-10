@@ -18,6 +18,13 @@ Status: accepted, 2026-12-10. TZ Etap 2 §2.1 (block 7). Customer pays for the A
 - The monthly budget is an estimate from calls × cost, not an invoice; the owner compares it with the provider's bill and adjusts `picker.costPerCallSom`.
 - Migration is additive (new table, new settings); the feature ships off.
 
-## In the bot's chat (2026-12-10)
+## In the bot's chat (2026-12-10, talk added 2026-12-11)
 
-The same pick also runs inside the chat: a button under the /start greeting (only while `picker.enabled`), the five questions as inline buttons whose answers travel in the callback data, then a rich message (Bot API 10.1) with a slideshow, a web_app button per fragrance and «Свежее / Дешевле / Ещё». Same service, so the same daily limit, budget and AI text checks. The free question of the Mini App is not asked here.
+The same pick also runs inside the chat: a button under the /start greeting (only while `picker.enabled`), the five questions as inline buttons whose answers travel in the callback data, then one rich message (Bot API 10.1) per fragrance (the bottle of the priced volume, brand, name, price, a web_app button, the disclaimer) and «Свежее / Дешевле / Ещё». Same service, so the same daily limit, budget and AI text checks.
+
+**The bot talks like a person** (owner's request), only with an AI key and while the picker is on. This widens §1: besides «почему», the AI now reads the customer's words into the five answers and asks the next question. It still never chooses or names a fragrance, and never states a price or stock.
+- Every private text that is not a Uzum card code or a review comment is a turn. The AI gets the last 8 turns (phones, e-mails and @handles removed before they are stored) and the answers known so far; it returns a strict JSON object: reply, intent (`pick` / `manager` / `other`), `ready`, `fresh_search` and the five answers.
+- A reply with a digit, a banned word, a link or the wrong language is dropped and the server asks its own question. Orders, payment and complaints get the manager's account.
+- Cards appear once the audience and a taste are known and the AI says ready, or after three messages. Later words change the pick; another person, season or budget makes a new one.
+- `picker.chat.dailyMessages` (30) limits the turns a customer may use a day; each turn costs `picker.costPerCallSom` against `picker.monthlyBudget`. Over either, on a timeout or a provider error the bot offers the five-question buttons.
+- State is one row per customer (`picker_chats`), reset by /start.

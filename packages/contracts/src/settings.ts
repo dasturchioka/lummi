@@ -2078,6 +2078,20 @@ export const settingDefinitions = {
       uz: 'Boshlash va har bir aniqlashtirish hisoblanadi; sutka Toshkent boʻyicha.',
     },
   },
+  'picker.chat.dailyMessages': {
+    schema: z.number().int().min(1).max(1000),
+    default: 30,
+    area: 'ai',
+    unit: 'count',
+    label: {
+      ru: 'Сообщений в чате бота в сутки на клиента',
+      uz: 'Bot chatida mijozga kuniga xabarlar',
+    },
+    hint: {
+      ru: 'Сколько сообщений клиента читает ИИ; дальше бот предлагает кнопки. Сутки по Ташкенту.',
+      uz: 'Mijozning nechta xabarini SI oʻqiydi; undan keyin bot tugmalarni taklif qiladi. Sutka Toshkent boʻyicha.',
+    },
+  },
   'picker.maxClarifications': {
     schema: z.number().int().min(0).max(50),
     default: 5,

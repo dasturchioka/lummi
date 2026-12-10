@@ -8,6 +8,7 @@ import type { UserFromGetMe, Update } from 'grammy/types';
 import { CustomersService } from '../auth/customers.service';
 import type { Env } from '../env';
 import { PICKER_CALLBACK, PickerBot } from './picker-bot';
+import { PickerChat } from './picker-chat';
 import { OutboxService } from '../outbox/outbox.service';
 import { SettingsService } from '../settings/settings.service';
 import type { Edges } from '../edges';
@@ -58,6 +59,7 @@ export class BotService implements OnApplicationShutdown {
     @Inject(CertificateCodesBot) private readonly certificateCodes: CertificateCodesBot,
     @Inject(EDGES) private readonly edges: Edges,
     @Inject(PickerBot) private readonly pickerBot: PickerBot,
+    @Inject(PickerChat) private readonly pickerChat: PickerChat,
     @Inject(BOT_INFO) botInfo: UserFromGetMe | undefined,
   ) {
     this.bot = new Bot<BotContext>(env.BOT_TOKEN, botInfo ? { botInfo } : {});
@@ -205,9 +207,12 @@ export class BotService implements OnApplicationShutdown {
     const t = dictionaries[customer.language].bot;
     const url = this.env.MINIAPP_URL;
     const picker = await this.pickerBot.entryButton(ctx.tx, customer.language);
+    // with an AI key the bot starts a talk; without one it greets as before
+    const talks = await this.pickerChat.available(ctx.tx);
+    if (talks) await this.pickerChat.reset(ctx.tx, customer.id, customer.language);
     await this.outbox.enqueue(ctx.tx, {
       chatId: ctx.from.id,
-      text: t.greeting,
+      text: talks ? t.picker.chatGreeting : t.greeting,
       options: url
         ? {
             reply_markup: {
@@ -289,13 +294,20 @@ export class BotService implements OnApplicationShutdown {
     if (job) ctx.afterCommit.push(job);
   }
 
-  /** Text in a private chat is the comment of a review waiting for one (#41); anything else is ignored. */
+  /**
+   * Text in a private chat: a Uzum card's code, the comment of a review waiting for one (#41), and
+   * otherwise a word to the picker's chat, when it is on.
+   */
   private async onText(ctx: BotContext): Promise<void> {
     const text = ctx.message?.text;
     if (!text || !ctx.from || ctx.from.is_bot) return;
     // a Uzum card's code first (TZ Etap 2 §2.3); any other text may be a review comment
     if (await this.certificateCodes.onText(ctx.tx, ctx.from.id, text)) return;
-    await this.reviewsBot.onText(ctx.tx, ctx.from.id, text);
+    if (await this.reviewsBot.onText(ctx.tx, ctx.from.id, text)) return;
+    if (text.startsWith('/') || !(await this.pickerChat.available(ctx.tx))) return;
+    const customer = await this.customers.signIn(ctx.from, ctx.tx);
+    const chatId = ctx.from.id;
+    ctx.afterCommit.push(() => this.pickerChat.say(chatId, customer.id, text));
   }
 
   /** A review button: the rating, «Пропустить» or «Готово» (#41). */

@@ -489,3 +489,19 @@ describe('a wish in the customer’s own words', () => {
     expect(hasBannedWord('Аромат для сумерек и свиданий')).toBe(false);
   });
 });
+
+describe('the chat turn sent to OpenAI', () => {
+  it('asks for a strict object with every field and keeps nothing there', () => {
+    const request = new OpenAiPickerAi({ apiKey: 'k', model: 'm' }).buildChatRequest({
+      lang: 'uz',
+      history: [{ role: 'user', text: 'xotinimga atir' }],
+      known: { audience: 'femme' },
+      shown: false,
+    });
+    const { schema, strict } = request.text.format;
+    expect(strict).toBe(true);
+    expect(schema.required).toEqual(Object.keys(schema.properties));
+    expect(request.store).toBe(false);
+    expect(request.input[1]?.content).toContain('Customer: xotinimga atir');
+  });
+});

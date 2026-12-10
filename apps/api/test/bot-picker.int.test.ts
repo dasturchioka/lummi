@@ -1,4 +1,4 @@
-import { fragrances, volumes, settings } from '@lummi/db';
+import { eq, fragrances, volumes, settings } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TestUser } from './harness/sign-init-data';
 import { FILL_MG } from './harness/stock';
@@ -77,16 +77,29 @@ describe('the chat picker', () => {
     expect(t.edges.telegram.rich).toHaveLength(0);
     await tap('pk:q:2.2.4.k.1.3');
     expect(t.edges.telegram.drafts).toHaveLength(1);
-    const [result] = t.edges.telegram.rich;
-    expect(result?.html).toContain('<tg-slideshow>');
-    expect(result?.html).toContain('type="web_app"');
-    expect(result?.html).toContain('ПО МОТИВАМ');
-    expect(result?.html).toContain('/api/media/public/0123456789abcdef-800.webp');
-    expect(result?.html).toContain('не оригинальный парфюм');
-    const more = /pk:r:\d+:m/.exec(JSON.stringify(result?.options))?.[0];
+    // one card a fragrance: its bottle, price, button and disclaimer together
+    expect(t.edges.telegram.rich).toHaveLength(3);
+    for (const { html } of t.edges.telegram.rich) {
+      expect(html).toContain('type="web_app"');
+      expect(html).toContain('ПО МОТИВАМ');
+      expect(html).toContain('/api/media/public/0123456789abcdef-800.webp');
+      expect(html).toContain('не оригинальный парфюм');
+    }
+    const more = /pk:r:\d+:m/.exec(greetingButtons())?.[0];
     expect(more).toBeDefined();
     await tap(more!);
-    expect(t.edges.telegram.rich).toHaveLength(2);
+    expect(t.edges.telegram.rich).toHaveLength(6);
+  });
+
+  it('shows the bottle of the volume the price is for', async () => {
+    await t.db.update(volumes).set({ photoHash: '50505050505050aa' }).where(eq(volumes.ml, 50));
+    await t.db.update(volumes).set({ photoHash: '10101010101010aa' }).where(eq(volumes.ml, 10));
+    for (const data of ['pk:q:2.2.4.k.1.3']) await tap(data);
+    for (const { html } of t.edges.telegram.rich) {
+      expect(html).toContain('· 10 мл');
+      expect(html).toContain('10101010101010aa-800.webp');
+      expect(html).not.toContain('50505050505050aa');
+    }
   });
 
   it('ignores forged answers', async () => {

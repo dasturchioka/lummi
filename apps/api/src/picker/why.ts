@@ -1,3 +1,12 @@
+import {
+  PICKER_AUDIENCES,
+  PICKER_BUDGETS,
+  PICKER_INTENSITIES,
+  PICKER_SEASONS,
+  PICKER_TASTES,
+  type PickerAnswers,
+} from '@lummi/contracts';
+
 /**
  * What the AI wrote, checked before a customer sees it (ADR 0066 §4). Anything that does not fit is
  * dropped for that fragrance, which then shows no text: a wrong sentence must never reach a screen.
@@ -46,6 +55,55 @@ function inLanguage(text: string, lang: 'ru' | 'uz'): boolean {
   if (letters === 0) return false;
   const cyr = text.match(CYRILLIC)?.length ?? 0;
   return lang === 'ru' ? cyr / letters > 0.6 : cyr / letters < 0.1;
+}
+
+export const CHAT_MAX_CHARS = 300;
+
+export interface ChatTurn {
+  /** The AI's own words; null when they did not pass, then the server asks its own question. */
+  reply: string | null;
+  intent: 'pick' | 'manager' | 'other';
+  ready: boolean;
+  freshSearch: boolean;
+  slots: Partial<PickerAnswers>;
+}
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined =>
+  list.includes(v as T) ? (v as T) : undefined;
+
+/** One chat turn as the AI answered it, checked field by field; null when it is no object. */
+export function sanitizeChat(raw: unknown, lang: 'ru' | 'uz'): ChatTurn | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const text = typeof r['reply'] === 'string' ? r['reply'].replace(/\s+/g, ' ').trim() : '';
+  const reply =
+    text !== '' &&
+    text.length <= CHAT_MAX_CHARS &&
+    !/\d/.test(text) &&
+    !hasBannedWord(text) &&
+    inLanguage(text, lang)
+      ? text
+      : null;
+  const audience = oneOf(PICKER_AUDIENCES, r['audience']);
+  const season = oneOf(PICKER_SEASONS, r['season']);
+  const intensity = oneOf(PICKER_INTENSITIES, r['intensity']);
+  const budget = oneOf(PICKER_BUDGETS, r['budget']);
+  const tastes = Array.isArray(r['tastes'])
+    ? PICKER_TASTES.filter((t) => (r['tastes'] as unknown[]).includes(t)).slice(0, 3)
+    : [];
+  return {
+    reply,
+    intent: oneOf(['pick', 'manager', 'other'] as const, r['intent']) ?? 'pick',
+    ready: r['ready'] === true,
+    freshSearch: r['fresh_search'] === true,
+    slots: {
+      ...(audience ? { audience } : {}),
+      ...(season ? { season } : {}),
+      ...(tastes.length ? { tastes } : {}),
+      ...(intensity ? { intensity } : {}),
+      ...(budget ? { budget } : {}),
+    },
+  };
 }
 
 /**

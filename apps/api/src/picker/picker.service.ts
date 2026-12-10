@@ -168,11 +168,18 @@ export class PickerService {
   /** AI spend of the Tashkent month so far, from the request logs (so a session crossing the 1st is split right). */
   async monthSpend(tx: DbOrTx, now: Date): Promise<{ spent: number; calls: number }> {
     const start = tashkentMonthStart(now).toISOString();
+    // the picks' texts and the bot's chat turns share one budget
     const res = await tx.execute<{ spent: string; calls: string }>(sql`
       select coalesce(sum((e->>'cost')::int), 0)::text as spent,
              count(*) filter (where (e->>'ai')::boolean)::text as calls
-        from picker_sessions s, jsonb_array_elements(s.picks->'log') e
-       where s.updated_at >= ${start}::timestamptz and (e->>'at')::timestamptz >= ${start}::timestamptz`);
+        from (
+          select e from picker_sessions s, jsonb_array_elements(s.picks->'log') e
+           where s.updated_at >= ${start}::timestamptz
+          union all
+          select e || '{"ai": true}'::jsonb from picker_chats c, jsonb_array_elements(c.state->'log') e
+           where c.updated_at >= ${start}::timestamptz
+        ) x
+       where (e->>'at')::timestamptz >= ${start}::timestamptz`);
     const row = res.rows[0];
     return { spent: Number(row?.spent ?? 0), calls: Number(row?.calls ?? 0) };
   }
