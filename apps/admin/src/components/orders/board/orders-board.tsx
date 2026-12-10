@@ -173,8 +173,17 @@ export function OrdersBoard({
 
   // the order popup closed: what it changed shows now, not at the next poll
   useEffect(() => {
-    window.addEventListener(ORDERS_CHANGED, refresh);
-    return () => window.removeEventListener(ORDERS_CHANGED, refresh);
+    let again: ReturnType<typeof setTimeout> | undefined;
+    const read = () => {
+      refresh();
+      // a poll already in flight may predate the move: one more read after it
+      again = setTimeout(refresh, 1500);
+    };
+    window.addEventListener(ORDERS_CHANGED, read);
+    return () => {
+      clearTimeout(again);
+      window.removeEventListener(ORDERS_CHANGED, read);
+    };
   }, [refresh]);
 
   /** A move shown at once: the card settles into its new column (and back home if refused). */

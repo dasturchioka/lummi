@@ -132,15 +132,19 @@ export function OrderPage({
     idle.current = dialog === null && busy === null;
   });
   // live: another manager's or the bot's move shows here within ~10 s and on return to the tab
-  useVisiblePoll(async (signal) => {
-    if (!idle.current) return;
-    const seen = writes.current;
-    const res = await browserApi.orders.get({ params: { number }, fetchOptions: { signal } });
-    if (signal.aborted || seen !== writes.current || !idle.current) return;
-    if (res.status === 401) return router.replace('/login');
-    if (res.status !== 200) return;
-    setPage((was) => (JSON.stringify(was) === JSON.stringify(res.body) ? was : res.body));
-  });
+  useVisiblePoll(
+    async (signal) => {
+      if (!idle.current) return;
+      const seen = writes.current;
+      const res = await browserApi.orders.get({ params: { number }, fetchOptions: { signal } });
+      if (signal.aborted || seen !== writes.current || !idle.current) return;
+      if (res.status === 401) return router.replace('/login');
+      if (res.status !== 200) return;
+      setPage((was) => (JSON.stringify(was) === JSON.stringify(res.body) ? was : res.body));
+      // Back and Forward bring the page as it was loaded: read it again at once
+    },
+    { immediate: true },
+  );
 
   /** Applies a move's answer; returns what failed for the dialog, or null when it is done. */
   const apply = (res: MoveResponse | null, reason?: string): Failure | null => {

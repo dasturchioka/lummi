@@ -1,4 +1,4 @@
-import { auditLog, customers, eq } from '@lummi/db';
+import { auditLog, customers, eq, pickerChats, pickerSessions, referralAttempts } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apiContract } from '@lummi/contracts';
 import { signContact } from '@lummi/contracts/sign-contact';
@@ -161,6 +161,43 @@ describe('share contact', () => {
       id: oldRow!.id,
       phone: '+998901234567',
     });
+  });
+
+  it('relinks a new account that already used the bot and the picker', async () => {
+    const old = await t.signIn(ali);
+    await old.client.me.shareContact({ body: { proof: contact() } });
+    const [oldRow] = await t.db.select().from(customers).where(eq(customers.telegramId, ali.id));
+    const fresh = await t.signIn(vali);
+    const [row] = await t.db.select().from(customers).where(eq(customers.telegramId, vali.id));
+    await t.db.insert(pickerChats).values({
+      customerId: row!.id,
+      state: { history: [], slots: {}, sessionId: null, log: [] },
+    });
+    await t.db.insert(pickerSessions).values({
+      customerId: row!.id,
+      answers: {} as never,
+      picks: {
+        current: [],
+        shown: [],
+        mods: {} as never,
+        aiUsed: false,
+        fewMatches: false,
+        log: [],
+      },
+      lang: 'uz',
+    });
+    await t.db
+      .insert(referralAttempts)
+      .values({ inviteeId: row!.id, code: 'NOPE', reason: 'unknown_code' });
+
+    const res = await fresh.client.me.shareContact({
+      body: { proof: contact({ userId: vali.id }) },
+    });
+
+    expect(res.status).toBe(200);
+    expect((await t.db.select().from(pickerSessions))[0]!.customerId).toBe(oldRow!.id);
+    expect((await t.db.select().from(referralAttempts))[0]!.inviteeId).toBe(oldRow!.id);
+    expect(await t.db.select().from(pickerChats)).toHaveLength(0);
   });
 
   it('keeps the phone unique: two customers never share one', async () => {

@@ -45,8 +45,9 @@ export class PickerChat {
 
   async available(tx: DbOrTx): Promise<boolean> {
     if (!this.env.MINIAPP_URL || !this.edges.pickerAi.configured) return false;
-    const s = await readSettings(tx, ['picker.enabled']);
-    return s['picker.enabled'];
+    // the chat sends the customer's own words abroad: the owner switches it on, apart from the picker
+    const s = await readSettings(tx, ['picker.enabled', 'picker.chat.enabled']);
+    return s['picker.enabled'] && s['picker.chat.enabled'];
   }
 
   /** /start begins the talk anew; the day's count stays. */

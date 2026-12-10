@@ -434,22 +434,19 @@ export function DeliverySection({ page, t, language, short }: Props & { short?: 
               <span className="block">
                 {point.city}, {point.address}
               </span>
-              {!short && (
-                <MetaLine
-                  className="text-small text-muted-foreground"
-                  parts={[point.code, point.landmark, point.hours]}
-                />
-              )}
+              {/* the popup keeps the code alone: it is what staff give BTS */}
+              <MetaLine
+                className="text-small text-muted-foreground"
+                parts={short ? [point.code] : [point.code, point.landmark, point.hours]}
+              />
             </>
           ) : (
             <>
               <span className="block font-medium">{d.typed}</span>
               <span className="block [overflow-wrap:anywhere]">{o.delivery.typed}</span>
-              {!short && (
-                <span className="mt-1 block text-small text-pretty text-muted-foreground">
-                  {d.typedNote}
-                </span>
-              )}
+              <span className="mt-1 block text-small text-pretty text-muted-foreground">
+                {d.typedNote}
+              </span>
             </>
           )}
         </Fact>

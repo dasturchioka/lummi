@@ -2,6 +2,7 @@
 
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { usePathname, useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { ORDERS_CHANGED } from './orders-events';
 
@@ -11,16 +12,35 @@ import { ORDERS_CHANGED } from './orders-events';
  */
 export function OrderModal({ number, children }: { number: string; children: React.ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const open = usePathname() === `/orders/${number}`;
+  const closing = useRef(false);
+  // however it closed (X, Esc, the browser's Back, a link away): what is behind reads again, and
+  // the keyboard goes back to the order it came from
+  useEffect(() => {
+    if (!open) return;
+    closing.current = false;
+    return () => {
+      window.dispatchEvent(new Event(ORDERS_CHANGED));
+      router.refresh();
+      setTimeout(
+        () =>
+          document
+            .querySelector<HTMLElement>(`a[href="/orders/${number}"]`)
+            ?.focus({ preventScroll: true }),
+        0,
+      );
+    };
+  }, [open, number, router]);
   // a link inside the popup (the customer) leaves for its page: the popup does not follow
-  if (pathname !== `/orders/${number}`) return null;
+  if (!open) return null;
   return (
     <Dialog
       open
-      onOpenChange={(open) => {
-        if (open) return;
+      onOpenChange={(next) => {
+        // a second press before the page is back must not go back twice
+        if (next || closing.current) return;
+        closing.current = true;
         router.back();
-        window.dispatchEvent(new Event(ORDERS_CHANGED));
       }}
     >
       <DialogContent
