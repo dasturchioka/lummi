@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   NO_MODS,
+  isLeftOut,
   PICK_COUNT,
   TASTE_MAP,
   pickFragrances,
@@ -411,5 +412,80 @@ describe('review findings', () => {
     ])
       expect(hasBannedWord(bad)).toBe(true);
     expect(hasBannedWord('Тёплый древесный аромат для вечера')).toBe(false);
+  });
+});
+
+describe('a wish in the customer’s own words', () => {
+  const sweet = cand({ familyRu: 'Восточный', notesRu: ['ваниль', 'пралине'], notesUz: ['vanil'] });
+  const fresh = cand({
+    familyRu: 'Цитрусовый',
+    sillage: 'medium',
+    season: 'spring_summer',
+    notesRu: ['бергамот', 'лимон'],
+    notesUz: ['bergamot', 'limon'],
+  });
+
+  it('understands everyday words, not only note names', () => {
+    for (const q of ['хочу посвежее', 'salqin bo‘lsin', 'для офиса, лёгкий', 'на лето'])
+      expect(textScore(fresh, q), q).toBeGreaterThan(textScore(sweet, q));
+    for (const q of ['что-то сладкое', 'shirin atir'])
+      expect(textScore(sweet, q), q).toBeGreaterThan(textScore(fresh, q));
+    for (const q of ['менее сладкий', 'shirin kamroq', 'kamroq shirin'])
+      expect(textScore(sweet, q), q).toBeLessThan(0);
+  });
+
+  it('knows a fragrance or a brand by name, in Latin or Cyrillic letters', () => {
+    const baccarat = cand({ name: 'Baccarat Rouge 540', brand: 'Maison Francis Kurkdjian' });
+    const aventus = cand({ name: 'Aventus', brand: 'Creed' });
+    for (const q of ['похожее на Baccarat Rouge', 'как баккара руж', 'люблю Kurkdjian'])
+      expect(textScore(baccarat, q), q).toBeGreaterThanOrEqual(12);
+    for (const q of ['авентус', 'как Creed Aventus', 'крид'])
+      expect(textScore(aventus, q), q).toBeGreaterThanOrEqual(12);
+    expect(textScore(baccarat, 'maison paris')).toBe(0);
+  });
+
+  it('never offers what was asked to be left out', () => {
+    const oud = cand({ notesRu: ['уд'], notesUz: ['ud'] });
+    expect(isLeftOut(oud, 'без уда')).toBe(true);
+    expect(isLeftOut(oud, 'с удом')).toBe(false);
+    const r = pickFragrances([oud, sweet, fresh], {
+      answers: answers({ tastes: ['sweet', 'fresh', 'woody'] }),
+      mods: NO_MODS,
+      question: 'без уда',
+      shown: [],
+      budget: BUDGET,
+    });
+    expect(r.ids).not.toContain(oud.id);
+  });
+
+  it('shows different customers different equals, and not one brand only', () => {
+    const same = Array.from({ length: 12 }, () => cand({ brand: 'Creed' }));
+    const other = cand({ brand: 'Dior', price30: 150_000, season: 'autumn_winter' });
+    const run = (seed: number) =>
+      pickFragrances([...same, other], {
+        answers: answers(),
+        mods: NO_MODS,
+        question: null,
+        shown: [],
+        budget: BUDGET,
+        seed,
+      }).ids;
+    expect(run(1)).toEqual(run(1));
+    expect(new Set([1, 2, 3, 4, 5].map((s) => run(s).join())).size).toBeGreaterThan(1);
+    expect(run(1)).toContain(other.id);
+  });
+
+  it('drops a text that promises money or sends elsewhere', () => {
+    for (const bad of [
+      'Всего 99 сум',
+      'со скидкой',
+      'бесплатно',
+      'atigi so‘m',
+      'chegirma bor',
+      'пишите @shop',
+      'www.example.com',
+    ])
+      expect(hasBannedWord(bad), bad).toBe(true);
+    expect(hasBannedWord('Аромат для сумерек и свиданий')).toBe(false);
   });
 });

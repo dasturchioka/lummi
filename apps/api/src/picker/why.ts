@@ -17,6 +17,10 @@ const BANNED: RegExp[] = [
   /asl\b/i,
   /moy(li|ли)/i,
   /№/,
+  // the AI never promises a price, a discount or a gift, and never sends anywhere
+  /(?<!\p{L})(сум(ов|а)?|so.?m)(?!\p{L})/iu,
+  /скидк|бесплат|подар(им|ок за)|chegirma|bepul|tekin/i,
+  /https?:|www\.|t\.me|@\w/i,
   /\bno\.?\s*\d/i,
   /#\s*\d/,
   /\d\s*%/,

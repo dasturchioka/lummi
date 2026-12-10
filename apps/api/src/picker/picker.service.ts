@@ -133,6 +133,8 @@ export class PickerService {
           type: r.type,
           season: r.season,
           sillage: r.sillage,
+          name: r.name,
+          brand: r.brand,
           familyRu: r.familyRu,
           familyUz: r.familyUz,
           notesRu: ns.map((n) => n.ru),
@@ -351,6 +353,7 @@ export class PickerService {
           mods,
           question,
           shown: prev?.shown ?? [],
+          seed: customerId,
           budget: { lowMax: s['picker.budget.lowMax'], midMax: s['picker.budget.midMax'] },
         },
       );

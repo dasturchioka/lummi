@@ -23,6 +23,9 @@ export interface ScoringCandidate {
   type: TypeValue;
   season: SeasonValue;
   sillage: Sillage;
+  /** The LUMMI name and the original's brand: «похожее на Aventus», «люблю Tom Ford». */
+  name?: string;
+  brand?: string;
   familyRu: string | null;
   familyUz: string | null;
   /** Every note of every level, in the dictionary's names. */
@@ -58,6 +61,8 @@ export interface PickInput {
   /** Every fragrance already shown in this session: never repeated. */
   shown: readonly number[];
   budget: BudgetBands;
+  /** Orders equal scores differently per customer, so not everyone is shown the same three. */
+  seed?: number;
 }
 
 export interface PickResult {
@@ -290,21 +295,8 @@ export function tasteScore(c: ScoringCandidate, group: TasteGroup): number {
 
 // ---- free text read by the server
 
-/** A word stem: names of five letters and more lose their last letter («ванилью» finds «ваниль»). */
-function stemOf(name: string): string {
-  return name.length >= 5 ? name.slice(0, -1) : name;
-}
-
-function nameInText(name: string, text: string): boolean {
-  const words = fold(name).split(' ');
-  const textWords = text.split(/[^\p{L}\p{N}ʻ]+/u).filter(Boolean);
-  return words.every((w) =>
-    textWords.some((t) => (w.length >= 4 ? t.startsWith(stemOf(w)) : t === w)),
-  );
-}
-
 /** Russian «not this»: it covers what follows, to the end of its clause. */
-const NEGATORS = new Set(['без', 'не', 'менее', 'меньше']);
+const NEGATORS = new Set(['без', 'не', 'менее', 'меньше', 'кроме']);
 /** Said after the thing («ваниль не нужна»): the whole clause is a «not this». */
 const AFTER_THE_THING = /^(нужн|надо|нрав|подход|хоч|люб)/;
 /** Uzbek «not this» comes last and covers its clause («vanil hidi kerak emas»). */
@@ -326,7 +318,8 @@ export function splitNegated(text: string): { wanted: string; unwanted: string }
       from = at > 0 && last.length === 1 && AFTER_THE_THING.test(last[0]!) ? 0 : at;
     } else {
       const less = words.indexOf('kamroq');
-      if (less >= 0) from = less;
+      // «kamroq shirin» and «shirin kamroq» alike
+      if (less >= 0) from = less > 0 && less === words.length - 1 ? less - 1 : less;
     }
     words.forEach((word, i) => {
       if (i >= from) unwanted.push(word);
@@ -338,26 +331,161 @@ export function splitNegated(text: string): { wanted: string; unwanted: string }
   return { wanted: wanted.join(' '), unwanted: unwanted.join(' ') };
 }
 
-/** Family and note names (both languages) the text mentions, folded; used to rank and passed on to nobody else. */
-export function textScore(c: ScoringCandidate, rawText: string | null): number {
-  if (!rawText) return 0;
-  const { wanted, unwanted } = splitNegated(rawText);
-  // a left-out note weighs more than a wanted one, so it sinks below plain matches
-  return mentions(c, wanted) - 2 * mentions(c, unwanted);
+/**
+ * A word stem: names of four letters and more lose a final vowel or soft sign («розу» finds
+ * «роза»), longer ones their last letter («ванилью» finds «ваниль»).
+ */
+function matchesWord(word: string, t: string): boolean {
+  if (word.length < 4) return new RegExp(`^${word}(а|у|ом|е|ы)?$`, 'u').test(t);
+  if (word.length === 4)
+    return /[аяыиоеьй]$/u.test(word)
+      ? t.startsWith(word.slice(0, -1)) && t.length <= 6
+      : t.startsWith(word);
+  return t.startsWith(word.slice(0, -1));
+}
+
+const wordsOf = (text: string) => text.split(/[^\p{L}\p{N}ʻ]+/u).filter(Boolean);
+
+function nameInText(name: string, textWords: readonly string[]): boolean {
+  return fold(name)
+    .split(' ')
+    .every((w) => textWords.some((t) => matchesWord(w, t)));
+}
+
+const CYRILLIC_AS_LATIN: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'i',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'h',
+  ц: 'ts',
+  ч: 'sh',
+  ш: 'sh',
+  щ: 'sh',
+  ы: 'i',
+  э: 'e',
+  ю: 'u',
+  я: 'a',
+  ъ: '',
+  ь: '',
+};
+
+/**
+ * How a name sounds, roughly, whatever it is typed in: «авентус» is «Aventus», «шанель» is
+ * «Chanel», «Impérial» is «imperial».
+ */
+function sound(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/[а-яё]/g, (l) => CYRILLIC_AS_LATIN[l] ?? 'e')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]+/g, '')
+    .replace(/ch/g, 'sh')
+    .replace(/ph/g, 'f')
+    .replace(/ck|c/g, 'k')
+    .replace(/ee/g, 'i')
+    .replace(/ou/g, 'u')
+    .replace(/ge$/, 'zh')
+    .replace(/y/g, 'i')
+    .replace(/(.)\1+/g, '$1');
+}
+
+const GENERIC_BRAND = new Set(['maison', 'parfums', 'parfum', 'paris', 'london', 'fragrances']);
+
+/** The fragrance itself or the original's brand named in the text. */
+function named(c: ScoringCandidate, textWords: readonly string[]): number {
+  const said = textWords.map(sound);
+  // a long word may lack its last letter («баккара» for Baccarat)
+  const has = (word: string) => {
+    const w = sound(word);
+    return said.some(
+      (t) => t === w || (t.length >= 5 && t.length === w.length - 1 && w.startsWith(t)),
+    );
+  };
+  const parts = (value: string) =>
+    value.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 2 && !/^\d+$/.test(w));
+  let score = 0;
+  const name = c.name ? parts(c.name) : [];
+  if (name.join('').length >= 4 && name.every(has)) score += 30;
+  const brand = c.brand ? parts(c.brand) : [];
+  if (
+    brand.length > 0 &&
+    (brand.every(has) ||
+      brand.some((w) => w.length >= 6 && !GENERIC_BRAND.has(w.toLowerCase()) && has(w)))
+  )
+    score += 12;
+  return score;
+}
+
+/** Everyday words of a wish, by the start of a word. */
+const TASTE_CUES: [TasteGroup, RegExp][] = [
+  ['sweet', /^(по)?(слад|слащ)|^shirin/u],
+  ['fresh', /^(по|о)?свеж|^освежа|^salqin|^tetik|^yangi(roq)?$/u],
+  ['floral', /^цвето(ч|в)|^цветы$|^gul(li|lar|iy)?$/u],
+  ['woody', /^древес|^yogʻoch/u],
+  ['spicy', /^прян|^остр(ый|ее|ое)?$|^специ|^ziravor|^achchiq/u],
+  ['musky', /^мускус|^чист(ый|ое|ота|оты)|^mushk/u],
+];
+const SILLAGE_CUES: [Sillage, RegExp][] = [
+  ['medium', /^легк|^полегче|^ненавязчив|^нежн|^мягк|^офис|^работ|^yengil|^mayin|^ofis|^ishxona/u],
+  ['strong', /^стойк|^ярк|^насыщен|^шлейф|^вечер|^свидан|^kuchli|^oqshom|^uchrashuv|^kechki/u],
+];
+const SEASON_CUES: ['warm' | 'cold', RegExp][] = [
+  ['warm', /^лет(о|а|ом|ний|няя|нее)?$|^жар|^yoz(gi|da|ga)?$|^issiq/u],
+  ['cold', /^зим|^холод|^qish|^sovuq/u],
+];
+
+/** Notes (both languages) the words name, folded. */
+function notesNamed(c: ScoringCandidate, textWords: readonly string[]): string[] {
+  return [...c.notesRu, ...c.notesUz].filter((n) => nameInText(n, textWords)).map(fold);
 }
 
 function mentions(c: ScoringCandidate, text: string): number {
   if (text === '') return 0;
+  const textWords = wordsOf(text);
+  const says = (re: RegExp) => textWords.some((t) => re.test(t));
   const family = [c.familyRu, c.familyUz].filter((f): f is string => !!f);
-  const textWords = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const familyWords = family.flatMap((f) => fold(f).split(/[\s-]+/)).filter((w) => w.length >= 6);
   let score = familyWords.some((w) => textWords.some((t) => t.startsWith(w.slice(0, 5))))
     ? FAMILY_WEIGHT
     : 0;
-  const hits = new Set<string>();
-  for (const n of [...c.notesRu, ...c.notesUz]) if (nameInText(n, text)) hits.add(fold(n));
-  score += Math.min(hits.size, 4) * 2;
-  return score;
+  score += Math.min(new Set(notesNamed(c, textWords)).size, 4) * 5;
+  for (const [group, re] of TASTE_CUES) if (says(re)) score += 2 * tasteScore(c, group);
+  for (const [sillage, re] of SILLAGE_CUES) if (says(re) && c.sillage === sillage) score += 4;
+  for (const [season, re] of SEASON_CUES) if (says(re) && seasonFit(c, season) === 2) score += 4;
+  return score + named(c, textWords);
+}
+
+/** How well the fragrance answers a wish in the customer's own words; passed on to nobody. */
+export function textScore(c: ScoringCandidate, rawText: string | null): number {
+  if (!rawText) return 0;
+  const { wanted, unwanted } = splitNegated(rawText);
+  // a left-out thing weighs more than a wanted one, so it sinks below plain matches
+  return mentions(c, wanted) - 2 * mentions(c, unwanted);
+}
+
+/** A note, name or brand the customer asked to leave out: such a fragrance is never offered. */
+export function isLeftOut(c: ScoringCandidate, rawText: string | null): boolean {
+  if (!rawText) return false;
+  const words = wordsOf(splitNegated(rawText).unwanted);
+  return notesNamed(c, words).length > 0 || named(c, words) > 0;
 }
 
 // ---- the other criteria
@@ -442,7 +570,9 @@ function scoreOf(c: ScoringCandidate, input: PickInput): number | null {
   const audience = audienceFit(c, answers.audience);
   if (audience === null) return null;
   const taste = answers.tastes.reduce((sum, g) => sum + tasteScore(c, g), 0);
-  if (taste === 0) return null;
+  // asked for by name: shown even outside the survey's tastes
+  const asked = textScore(c, mods.text) + textScore(c, input.question);
+  if (taste === 0 && asked < 12) return null;
   let score = taste + audience;
   const season = seasonFit(c, answers.season);
   score += season ?? 0;
@@ -455,8 +585,7 @@ function scoreOf(c: ScoringCandidate, input: PickInput): number | null {
     if (mods.cheaper > 0) score -= (c.price30 / 50_000) * mods.cheaper;
   }
   if (mods.fresher > 0) score += mods.fresher * 2 * tasteScore(c, 'fresh');
-  score += textScore(c, mods.text) + textScore(c, input.question);
-  return score;
+  return score + asked;
 }
 
 function passes(c: ScoringCandidate, level: Level, input: PickInput): boolean {
@@ -472,6 +601,17 @@ function passes(c: ScoringCandidate, level: Level, input: PickInput): boolean {
   return c.price30 <= cap;
 }
 
+/** The best three, but not all of one brand while another one fits. */
+function varied(ranked: readonly Scored[]): Scored[] {
+  const top = ranked.slice(0, PICK_COUNT);
+  const brand = top[0]?.c.brand;
+  if (brand && top.length === PICK_COUNT && top.every((s) => s.c.brand === brand)) {
+    const other = ranked.find((s) => s.c.brand !== brand);
+    if (other) top[PICK_COUNT - 1] = other;
+  }
+  return top;
+}
+
 /** Three fragrances for the answers, never one already shown. */
 export function pickFragrances(
   candidates: readonly ScoringCandidate[],
@@ -480,18 +620,21 @@ export function pickFragrances(
   const shown = new Set(input.shown);
   const scored: Scored[] = [];
   for (const c of candidates) {
-    if (shown.has(c.id)) continue;
+    if (shown.has(c.id) || isLeftOut(c, input.mods.text) || isLeftOut(c, input.question)) continue;
     const score = scoreOf(c, input);
     if (score !== null) scored.push({ c, score });
   }
-  const ranked = (list: Scored[]) => [...list].sort((a, b) => b.score - a.score || a.c.id - b.c.id);
+  const seed = input.seed;
+  const tie = (id: number) => (seed === undefined ? id : Math.imul(id ^ seed, 2654435761) >>> 0);
+  const ranked = (list: Scored[]) =>
+    [...list].sort((a, b) => b.score - a.score || tie(a.c.id) - tie(b.c.id));
   const levels = ladder(input.mods);
   let chosen: Scored[] = [];
   for (const level of levels) {
     chosen = ranked(scored.filter((s) => passes(s.c, level, input)));
     if (chosen.length >= PICK_COUNT) break;
   }
-  const ids = chosen.slice(0, PICK_COUNT).map((s) => s.c.id);
+  const ids = varied(chosen).map((s) => s.c.id);
   return { ids, fewMatches: ids.length < PICK_COUNT };
 }
 
