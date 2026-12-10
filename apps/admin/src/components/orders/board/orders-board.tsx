@@ -23,6 +23,7 @@ import type { AdminMessages } from '@/lib/i18n';
 import { listHref } from '@/lib/list-page';
 import { useVisiblePoll } from '@/lib/use-visible-poll';
 import { fill } from '@/lib/utils';
+import { ORDERS_CHANGED } from '../orders-events';
 import type { OrderFilters } from '../orders-filters';
 import { BoardCard, CardBody, type Target } from './board-card';
 import { BoardColumn, type Carry } from './board-column';
@@ -169,6 +170,12 @@ export function OrdersBoard({
       refresh();
     }
   }, [free, refresh, moves.moves]);
+
+  // the order popup closed: what it changed shows now, not at the next poll
+  useEffect(() => {
+    window.addEventListener(ORDERS_CHANGED, refresh);
+    return () => window.removeEventListener(ORDERS_CHANGED, refresh);
+  }, [refresh]);
 
   /** A move shown at once: the card settles into its new column (and back home if refused). */
   const move = (card: AdminBoardCardDto, to: OrderStatus) => {
@@ -367,7 +374,7 @@ export function OrdersBoard({
         <div
           ref={scroller}
           onScroll={markEdges}
-          className="board-scroller -mx-4 flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto overflow-y-hidden px-4 pb-1 sm:mx-0 sm:px-0"
+          className="board-scroller -mx-4 flex min-h-0 min-w-0 flex-1 gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain px-4 pb-1 sm:mx-0 sm:px-0"
           data-carrying={carried ? '' : undefined}
         >
           {columns
