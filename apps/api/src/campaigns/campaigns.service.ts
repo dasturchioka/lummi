@@ -23,6 +23,7 @@ import {
   promoCodes,
   sql,
   type CampaignLinkRow,
+  marketingCampaigns,
   type Db,
   type DbOrTx,
   type StaffRow,
@@ -336,6 +337,11 @@ export class CampaignsService {
 
   /** A promo code being deleted: its unopened links go with it, an opened one keeps its history without the code. */
   async releasePromoCode(tx: DbOrTx, promoCodeId: number): Promise<void> {
+    // a marketing campaign only points at the code: it stays, without it
+    await tx
+      .update(marketingCampaigns)
+      .set({ promoCodeId: null })
+      .where(eq(marketingCampaigns.promoCodeId, promoCodeId));
     const rows = await tx
       .select({ id: campaignLinks.id })
       .from(campaignLinks)

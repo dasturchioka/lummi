@@ -5,6 +5,7 @@ import {
   customers,
   eq,
   marketingCampaigns,
+  orderEvents,
   orders,
   outbox,
   pointsLots,
@@ -372,6 +373,17 @@ describe('marketing ranking (ADR 0060)', () => {
     expect(r.totalSpent).toBe(250_000);
     expect(r.newCustomers).toBe(2);
     expect(r.overallCac).toBe(125_000);
+  });
+
+  it('counts no customer and no money until the payment is confirmed', async () => {
+    const c = await campaign('Кампания');
+    await expense(c.owner, 100_000, c.id);
+    const a = await buyer();
+    const order = await paidOrder(a);
+    await tie(a.id, order.id, c.id, 10_000);
+    await t.db.delete(orderEvents).where(eq(orderEvents.orderId, order.id));
+    const r = await ranking();
+    expect(r.rows[0]).toMatchObject({ newCustomers: 0, profit90: 0 });
   });
 
   it('counts only the 30 and 90 days after the first order', async () => {

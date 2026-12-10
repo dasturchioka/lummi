@@ -13,6 +13,7 @@ import {
   eq,
   holidayCampaigns,
   marketingCampaigns,
+  orderEvents,
   orders,
   promoCodes,
 } from '@lummi/db';
@@ -335,7 +336,15 @@ describe('a holiday campaign is a campaign', () => {
       .select()
       .from(promoCodes)
       .where(eq(promoCodes.holidayCampaignId, hid));
-    await order(buyer, { code: code!.code });
+    const placed = await order(buyer, { code: code!.code });
+    // the ranking counts paid orders only (ADR 0060)
+    await t.db.insert(orderEvents).values({
+      orderId: placed.id,
+      fromStatus: 'awaiting_payment',
+      toStatus: 'accepted',
+      action: 'confirm_payment',
+      actorType: 'system',
+    });
     const bid = await sendBroadcast();
     const bc = (await campaignOf(broadcasts, bid))!;
     for (const [campaignId, amount] of [

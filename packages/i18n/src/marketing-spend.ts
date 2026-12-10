@@ -8,11 +8,10 @@ export const marketingSpendMessages = defineMessages(
   {
     marketingSpend: {
       title: 'Маркетинговые расходы',
-      description:
-        'Рекламные кампании с бюджетом, потраченные деньги и подарки блогерам. Отсюда считается цена клиента и окупаемость каналов.',
+      description: 'Расходы на рекламу и блогеров.',
       ranking: {
         title: 'Что работает лучше',
-        hint: 'Кампании по окупаемости: прибыль новых клиентов за 90 дней ÷ потрачено. Зелёная от {green}, жёлтая от {yellow}, ниже красная.',
+        hint: 'Окупаемость: зелёный ≥ {green}, жёлтый ≥ {yellow}, ниже красный.',
         from: 'С',
         to: 'По',
         empty: 'За этот период нет ни расходов, ни переходов, ни новых клиентов кампаний.',
@@ -30,8 +29,7 @@ export const marketingSpendMessages = defineMessages(
           red: 'Не окупилась',
           none: 'Нет расходов',
         },
-        overall:
-          'Всего потрачено {total}, из них общий маркетинг {general}. Новых клиентов {customers}, цена клиента {cac}.',
+        overall: 'Расход {total} (общий {general}) · клиентов {customers} · цена {cac}',
         loadFailed: 'Не удалось посчитать. Проверьте даты.',
         counting: 'ещё считается',
         export: 'Скачать в Excel',
@@ -85,8 +83,7 @@ export const marketingSpendMessages = defineMessages(
         archived: 'Убрать в архив',
         save: 'Сохранить',
         cancel: 'Отмена',
-        failed:
-          'Не сохранилось. Проверьте даты, ссылки и промокод: они не должны принадлежать другой кампании.',
+        failed: 'Не сохранено. Проверьте даты, ссылки и промокод.',
       },
       expenses: 'Расходы',
       noExpenses: 'Расходов пока нет.',
@@ -120,6 +117,8 @@ export const marketingSpendMessages = defineMessages(
         qty: 'Штук',
         give: 'Отдать',
         failed: 'Не получилось. Проверьте цену масла у аромата: без неё нет себестоимости.',
+        short: 'Не хватает свободного остатка: часть масла в резерве под заказы.',
+        done: 'Отдано. Расход записан.',
         lines: '{name} {ml} мл × {qty}',
       },
     },
@@ -127,11 +126,10 @@ export const marketingSpendMessages = defineMessages(
   {
     marketingSpend: {
       title: 'Marketing xarajatlari',
-      description:
-        'Byudjetli reklama kampaniyalari, sarflangan pul va blogerlarga sovgʻalar. Mijoz narxi va kanallar oqlanishi shu yerdan hisoblanadi.',
+      description: 'Reklama va bloger xarajatlari.',
       ranking: {
         title: 'Nima yaxshiroq ishlaydi',
-        hint: 'Kampaniyalar oqlanishi boʻyicha: yangi mijozlarning 90 kundagi foydasi ÷ sarflangan. Yashil {green} dan, sariq {yellow} dan, undan past qizil.',
+        hint: 'Oqlanish: yashil ≥ {green}, sariq ≥ {yellow}, qolgani qizil.',
         from: 'Dan',
         to: 'Gacha',
         empty: 'Bu davrda kampaniyalarning xarajati, oʻtishlari va yangi mijozlari yoʻq.',
@@ -149,8 +147,7 @@ export const marketingSpendMessages = defineMessages(
           red: 'Oqlanmadi',
           none: 'Xarajat yoʻq',
         },
-        overall:
-          'Jami sarflandi {total}, shundan umumiy marketing {general}. Yangi mijozlar {customers}, mijoz narxi {cac}.',
+        overall: 'Sarf {total} (umumiy {general}) · mijoz {customers} · narxi {cac}',
         loadFailed: 'Hisoblab boʻlmadi. Sanalarni tekshiring.',
         counting: 'hali hisoblanmoqda',
         export: 'Excelda yuklab olish',
@@ -204,8 +201,7 @@ export const marketingSpendMessages = defineMessages(
         archived: 'Arxivga olish',
         save: 'Saqlash',
         cancel: 'Bekor qilish',
-        failed:
-          'Saqlanmadi. Sanalar, havolalar va promokodni tekshiring: ular boshqa kampaniyaniki boʻlmasligi kerak.',
+        failed: 'Saqlanmadi. Sana, havola va promokodni tekshiring.',
       },
       expenses: 'Xarajatlar',
       noExpenses: 'Hozircha xarajat yoʻq.',
@@ -239,6 +235,8 @@ export const marketingSpendMessages = defineMessages(
         qty: 'Dona',
         give: 'Berish',
         failed: 'Boʻlmadi. Hidning moy narxini tekshiring: usiz tannarx yoʻq.',
+        short: 'Boʻsh qoldiq yetmaydi: moyning bir qismi buyurtmalar uchun band.',
+        done: 'Berildi. Xarajat yozildi.',
         lines: '{name} {ml} ml × {qty}',
       },
     },

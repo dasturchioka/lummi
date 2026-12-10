@@ -497,11 +497,32 @@ const describers: Record<string, Describer> = {
   },
   'notifications.text_reset': () => [],
   // holiday campaigns (ADR 0056): the campaign's name; the launch adds how many codes it gave
-  'marketing.campaign_created': (c) => [str(c.p.name) ?? '—'],
-  'marketing.campaign_updated': (c) => [str(c.p.name) ?? '—'],
-  'marketing.expense_created': (c) => [`${int(c.p.amount) ?? '—'}`],
-  'marketing.expense_deleted': (c) => [`${int(c.p.amount) ?? '—'}`],
-  'marketing.gift_given': (c) => [`${int(c.p.amount) ?? '—'}`],
+  'marketing.campaign_created': (c) => {
+    c.take('name', 'channel', 'plannedBudget');
+    return [str(c.p.name) ?? '—', String(int(c.p.plannedBudget) ?? '')];
+  },
+  'marketing.campaign_updated': (c) => {
+    c.take('name', 'plannedBudget', 'archived');
+    const [was, now] = Array.isArray(c.p.plannedBudget) ? c.p.plannedBudget : [];
+    return [str(c.p.name) ?? '—', was === now ? null : `${int(was) ?? '—'} → ${int(now) ?? '—'}`];
+  },
+  'marketing.expense_created': (c) => {
+    c.take('amount', 'type', 'campaign');
+    return [String(int(c.p.amount) ?? '—'), str(c.p.campaign)];
+  },
+  'marketing.expense_deleted': (c) => {
+    c.take('amount', 'type', 'spentOn');
+    return [String(int(c.p.amount) ?? '—'), str(c.p.spentOn)];
+  },
+  'marketing.gift_given': (c) => {
+    c.take('amount', 'lines', 'campaign');
+    const lines = Array.isArray(c.p.lines) ? c.p.lines.filter(isRecord) : [];
+    return [
+      String(int(c.p.amount) ?? '—'),
+      ...lines.map((l) => `${str(l.name) ?? '—'} ${int(l.ml) ?? ''} ml × ${int(l.qty) ?? ''}`),
+      str(c.p.campaign),
+    ];
+  },
   'holiday.created': (c) => {
     c.take('name', 'startsOn', 'endsOn');
     return [fill(c.t.audit.detail.holiday, { name: str(c.p.name) ?? '—' })];
