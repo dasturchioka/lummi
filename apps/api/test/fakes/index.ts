@@ -7,6 +7,7 @@ import type {
   OutboundMessage,
   PickerAi,
   PickerAiInput,
+  PickerChatInput,
   ReceiptJudge,
   ReceiptJudgeInput,
   ReceiptJudgement,
@@ -205,6 +206,16 @@ export class FakePickerAi implements PickerAi {
   hang = false;
   /** Replace the answer; gets the input. */
   respond?: (input: PickerAiInput) => unknown;
+  readonly chats: PickerChatInput[] = [];
+  /** The next chat turns, in order; when empty, a turn that asks and knows nothing. */
+  turns: Record<string, unknown>[] = [];
+  async chat(input: PickerChatInput): Promise<unknown> {
+    this.chats.push(structuredClone(input));
+    if (this.hang) return new Promise(() => undefined);
+    if (this.fail) throw new Error('provider down');
+    return this.turns.shift() ?? { reply: null, intent: 'pick', ready: false, tastes: [] };
+  }
+
   async write(input: PickerAiInput): Promise<unknown> {
     this.calls.push(input);
     if (this.hang) return new Promise(() => undefined);

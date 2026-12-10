@@ -2951,3 +2951,23 @@ export const pickerSessions = pgTable(
   ],
 );
 export type PickerSessionRow = typeof pickerSessions.$inferSelect;
+
+/** What the bot's chat remembers about one customer (ADR 0066, «In the bot's chat»). */
+export interface PickerChatState {
+  /** The last turns of the current search; phone-like parts are removed before they are kept. */
+  history: { role: 'user' | 'bot'; text: string }[];
+  /** The survey answers understood so far. */
+  slots: Partial<PickerAnswers>;
+  /** The pick on screen; null before the first one of this search. */
+  sessionId: number | null;
+  /** One entry per AI call of this month: the daily message limit and the spend. */
+  log: { at: string; cost: number }[];
+}
+
+export const pickerChats = pgTable('picker_chats', {
+  customerId: bigint('customer_id', { mode: 'number' })
+    .primaryKey()
+    .references(() => customers.id),
+  state: jsonb('state').$type<PickerChatState>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

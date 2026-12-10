@@ -56,6 +56,7 @@ import { PickerAdminController, PickerController } from './picker/picker.control
 import { PickerAdminService } from './picker/picker-admin.service';
 import { PickerService } from './picker/picker.service';
 import { PickerBot } from './bot/picker-bot';
+import { PickerChat } from './bot/picker-chat';
 import { ClubService } from './club/club.service';
 import { CertificateCodesBot } from './club/certificate-codes';
 import { ClubNotices } from './club/club-notices';
@@ -291,6 +292,7 @@ export class AppModule {
         ReferralsService,
         PickerService,
         PickerBot,
+        PickerChat,
         PickerAdminService,
         UpgradeRightReminders,
         CatalogAdminService,

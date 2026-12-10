@@ -30,7 +30,7 @@ const escape = (s: string) =>
 
 /**
  * «Подобрать аромат» inside the bot's chat: the Mini App's five questions as inline buttons, then
- * the same server pick (ADR 0066) shown as a rich message with the photos. The answers travel in
+ * the same server pick (ADR 0066) shown as one rich card per fragrance. The answers travel in
  * the callback data, so a half-filled survey needs no table.
  */
 @Injectable()
@@ -120,16 +120,21 @@ export class PickerBot {
     return null;
   }
 
-  private async pick(
+  /** «Думает…» while we work; only a preview, so a failure is nothing. */
+  async thinking(chatId: number, lang: Language): Promise<void> {
+    const text = dictionaries[lang].picker.loading.title;
+    await this.edges.telegram
+      .draftRich(chatId, Date.now() % 2_147_483_647 || 1, `<tg-thinking>${text}</tg-thinking>`)
+      .catch(() => undefined);
+  }
+
+  /** Runs a pick and shows it, or says why there is none. Returns the shown pick's id. */
+  async pick(
     chatId: number,
     lang: Language,
     run: () => Promise<{ ok: true; body: PickerResultDto } | PickerFailure>,
-  ): Promise<void> {
-    // «думает…» while the server picks and the AI writes; only a preview, so a failure is nothing
-    const thinking = dictionaries[lang].picker.loading.title;
-    await this.edges.telegram
-      .draftRich(chatId, Date.now() % 2_147_483_647 || 1, `<tg-thinking>${thinking}</tg-thinking>`)
-      .catch(() => undefined);
+  ): Promise<number | null> {
+    await this.thinking(chatId, lang);
     const res = await run();
     if (!res.ok) {
       const e = dictionaries[lang].picker.errors;
@@ -142,9 +147,10 @@ export class PickerBot {
         text_required: e.invalid,
       }[res.code];
       await this.send(chatId, text, []);
-      return;
+      return null;
     }
     await this.show(chatId, lang, res.body);
+    return res.body.picks.length > 0 ? res.body.id : null;
   }
 
   private async show(chatId: number, lang: Language, result: PickerResultDto): Promise<void> {
@@ -156,51 +162,42 @@ export class PickerBot {
     }
     const brands = await this.brandsOf(result.picks.map((p) => p.fragrance.slug));
     const inspired = dictionaries[lang].bot.picker.inspired;
-    const cards = result.picks.map(({ fragrance: f, why }) => {
-      const brand = brands.get(f.slug) ?? '';
+    const disclaimer = `<footer>${escape(dictionaries[lang].card.disclaimer)}</footer>`;
+    let head = `<h3>${escape(result.fewMatches ? t.titleFew : t.title)}</h3>`;
+    // one card a message, as in a direct-message catalogue: its photo, price and button together
+    for (const { fragrance: f, why } of result.picks) {
       const price = f.from
         ? `${formatMoney(f.from.price, lang)} · ${f.from.ml} ${dictionaries[lang].card.ml}`
         : '';
-      return {
-        photo: f.photo ? `${base}/api/media/public/${f.photo}-800.webp` : null,
-        name: f.name,
-        text: [
-          `<p>${escape(fill(inspired, { brand }).toUpperCase())}</p>`,
-          `<h4><i>${escape(f.name)}</i></h4>`,
-          why ? `<p>${escape(why)}</p>` : '',
-          price ? `<p><b>${escape(price)}</b></p>` : '',
-          `<tg-button-row><tg-button type="web_app" style="primary" url="${escape(`${base}/p/${f.slug}`)}">${escape(t.open)}</tg-button></tg-button-row>`,
-        ].join(''),
-      };
-    });
-    const photos = cards.flatMap((c) =>
-      c.photo
-        ? [
-            `<figure><img src="${escape(c.photo)}"/><figcaption>${escape(c.name)}</figcaption></figure>`,
-          ]
-        : [],
-    );
-    const head = `<h3>${escape(result.fewMatches ? t.titleFew : t.title)}</h3>`;
-    const body = cards.map((c) => c.text).join('<hr/>');
-    const foot = `<footer>${escape(dictionaries[lang].card.disclaimer)}</footer>`;
-    const slideshow = photos.length ? `<tg-slideshow>${photos.join('')}</tg-slideshow>` : '';
-    const keyboard: Button[][] =
-      result.clarificationsLeft > 0
-        ? [
-            (['f', 'c', 'm'] as const).map((k) => ({
-              text: t[REFINEMENTS[k]],
-              callback_data: `pk:r:${result.id}:${k}`,
-            })),
-          ]
-        : [];
-    const options = keyboard.length ? { reply_markup: { inline_keyboard: keyboard } } : {};
-    try {
-      await this.edges.telegram.sendRich(chatId, head + slideshow + body + foot, options);
-    } catch (e) {
-      // Telegram could not fetch a photo, say: the three still reach the customer, without pictures
-      this.log.warn(`picker result with photos refused: ${describeError(e)}`);
-      await this.edges.telegram.sendRich(chatId, head + body + foot, options);
+      // the bottle of the volume the price belongs to
+      const hash = f.volumes.find((v) => v.ml === f.from?.ml)?.photo ?? f.photo;
+      const photo = hash
+        ? `<figure><img src="${escape(`${base}/api/media/public/${hash}-800.webp`)}"/></figure>`
+        : '';
+      const body = [
+        `<p>${escape(fill(inspired, { brand: brands.get(f.slug) ?? '' }).toUpperCase())}</p>`,
+        `<h4><i>${escape(f.name)}</i></h4>`,
+        why ? `<p>${escape(why)}</p>` : '',
+        price ? `<p><b>${escape(price)}</b></p>` : '',
+        `<tg-button-row><tg-button type="web_app" style="primary" url="${escape(`${base}/p/${f.slug}`)}">${escape(t.open)}</tg-button></tg-button-row>`,
+        disclaimer,
+      ].join('');
+      try {
+        await this.edges.telegram.sendRich(chatId, head + photo + body);
+      } catch (e) {
+        // Telegram could not fetch the photo, say: the card still reaches the customer without it
+        this.log.warn(`picker card with a photo refused: ${describeError(e)}`);
+        await this.edges.telegram.sendRich(chatId, head + body);
+      }
+      head = '';
     }
+    if (result.clarificationsLeft > 0)
+      await this.send(chatId, dictionaries[lang].bot.picker.after, [
+        (['f', 'c', 'm'] as const).map((k) => ({
+          text: t[REFINEMENTS[k]],
+          callback_data: `pk:r:${result.id}:${k}`,
+        })),
+      ]);
   }
 
   private async brandsOf(slugs: string[]): Promise<Map<string, string>> {
@@ -211,7 +208,7 @@ export class PickerBot {
     return new Map(rows.map((r) => [r.slug, r.brand]));
   }
 
-  private async languageOf(customerId: number): Promise<Language> {
+  async languageOf(customerId: number): Promise<Language> {
     const [c] = await this.db
       .select({ language: customers.language })
       .from(customers)
@@ -219,7 +216,7 @@ export class PickerBot {
     return c?.language ?? 'ru';
   }
 
-  private async send(chatId: number, text: string, keyboard: Button[][]): Promise<void> {
+  async send(chatId: number, text: string, keyboard: Button[][]): Promise<void> {
     await this.edges.telegram.send({
       chatId,
       text,
