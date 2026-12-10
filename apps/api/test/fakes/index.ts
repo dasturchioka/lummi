@@ -82,6 +82,15 @@ export class FakeTelegramSender implements TelegramSender {
   async profilePhotoFileId(telegramId: number): Promise<string | null> {
     return this.profilePhotos.get(telegramId) ?? null;
   }
+  /** Rich messages and their drafts, in order. */
+  readonly rich: { chatId: number; html: string; options?: Record<string, unknown> }[] = [];
+  readonly drafts: { chatId: number; html: string }[] = [];
+  async sendRich(chatId: number, html: string, options?: Record<string, unknown>): Promise<void> {
+    this.rich.push({ chatId, html, ...(options ? { options } : {}) });
+  }
+  async draftRich(chatId: number, _draftId: number, html: string): Promise<void> {
+    this.drafts.push({ chatId, html });
+  }
   async answerCallback(callbackQueryId: string, text?: string): Promise<void> {
     this.answered.push(callbackQueryId);
     this.answers.push({ id: callbackQueryId, ...(text === undefined ? {} : { text }) });
@@ -145,6 +154,8 @@ export class FakeTelegramSender implements TelegramSender {
   /** Forget everything sent (between tests). */
   reset(): void {
     this.sent.length = 0;
+    this.rich.length = 0;
+    this.drafts.length = 0;
     this.messages.clear();
     this.edited.length = 0;
     this.answered.length = 0;
