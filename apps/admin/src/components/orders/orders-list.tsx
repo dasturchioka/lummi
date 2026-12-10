@@ -41,6 +41,7 @@ export function OrdersList({ t, language, items, total, page, pageSize, filters 
   const number = (it: AdminOrderListItemDto) => (
     <Link
       href={`/orders/${it.number}`}
+      scroll={false}
       className="rounded-sm font-semibold whitespace-nowrap tabular-nums underline-offset-[3px] after:absolute after:inset-0 hover:underline"
     >
       {fill(o.number, { number: String(it.number) })}

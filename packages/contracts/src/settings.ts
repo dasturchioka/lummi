@@ -2078,6 +2078,16 @@ export const settingDefinitions = {
       uz: 'Boshlash va har bir aniqlashtirish hisoblanadi; sutka Toshkent boʻyicha.',
     },
   },
+  'picker.chat.enabled': {
+    schema: z.boolean(),
+    default: false,
+    area: 'ai',
+    label: { ru: 'Бот отвечает на сообщения (ИИ)', uz: 'Bot xabarlarga javob beradi (SI)' },
+    hint: {
+      ru: 'Включено: текст, написанный боту, уходит в OpenAI. Выключено: только кнопки.',
+      uz: 'Yoqilsa: botga yozilgan matn OpenAIʼga yuboriladi. Oʻchiq: faqat tugmalar.',
+    },
+  },
   'picker.chat.dailyMessages': {
     schema: z.number().int().min(1).max(1000),
     default: 30,

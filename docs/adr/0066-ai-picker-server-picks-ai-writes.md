@@ -30,3 +30,4 @@ The same pick also runs inside the chat: a button under the /start greeting (onl
 - Cards appear once the audience and a taste are known and the AI says ready, or after three messages. Later words change the pick; another person, season or budget makes a new one.
 - `picker.chat.dailyMessages` (30) limits the turns a customer may use a day; each turn costs `picker.costPerCallSom` against `picker.monthlyBudget`. Over either, on a timeout or a provider error the bot offers the five-question buttons.
 - State is one row per customer (`picker_chats`), reset by /start.
+- The talk has its own switch, `picker.chat.enabled`, off by default (2026-12-11): the customer's free text leaves for OpenAI, and redaction cannot remove names or addresses. With it off the bot offers the buttons only.

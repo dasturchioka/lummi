@@ -2017,6 +2017,32 @@ export const screens: Screen[] = [
     act: boardLoaded,
   },
   {
+    id: 'orders-board-popup',
+    path: '/orders',
+    as: 'owner',
+    ...boardOn,
+    fullPage: false,
+    act: async ({ page }) => {
+      await boardLoaded({ page } as ScreenContext);
+      await (await boardCard(page, SHOT_ORDER.checking)).locator('a').click();
+      await page.locator('[role="tablist"]').waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
+    id: 'orders-board-popup-assembling',
+    path: '/orders',
+    as: 'owner',
+    ...boardOn,
+    fullPage: false,
+    act: async ({ page }) => {
+      await boardLoaded({ page } as ScreenContext);
+      await (await boardCard(page, SHOT_ORDER.assembling)).locator('a').click();
+      await page.locator('[role="tablist"]').waitFor();
+      await page.waitForTimeout(600);
+    },
+  },
+  {
     id: 'orders-board-drag',
     path: '/orders',
     as: 'manager',

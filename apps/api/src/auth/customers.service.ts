@@ -273,6 +273,7 @@ export async function moveCustomerData(
   now: Date,
 ): Promise<void> {
   await moveCartData(tx, fromId, toId, now);
+  await moveTraces(tx, fromId, toId);
   // Favourites (#45): the older record keeps its own; the rest join it, a repeat counts once.
   await tx.execute(sql`
     insert into favourites (customer_id, kind, fragrance_id, created_at)
@@ -288,6 +289,39 @@ export async function moveCustomerData(
     on conflict (broadcast_id, customer_id) do nothing
   `);
   await tx.delete(broadcastDeliveries).where(eq(broadcastDeliveries.customerId, fromId));
+}
+
+/**
+ * What a record without a phone already leaves behind: the bot's talk and picks, campaign opens, a
+ * referral link. Each blocks the delete of the merged record, so each moves or goes here.
+ */
+async function moveTraces(tx: DbOrTx, fromId: number, toId: number): Promise<void> {
+  await tx.execute(
+    sql`update picker_sessions set customer_id = ${toId} where customer_id = ${fromId}`,
+  );
+  await tx.execute(sql`delete from picker_chats where customer_id = ${fromId}`);
+  await tx.execute(
+    sql`update campaign_opens set customer_id = ${toId} where customer_id = ${fromId}`,
+  );
+  await tx.execute(sql`
+    insert into aroma_profile (customer_id, fragrance_id, source, chosen_at)
+    select ${toId}, fragrance_id, source, chosen_at from aroma_profile where customer_id = ${fromId}
+    on conflict do nothing
+  `);
+  await tx.execute(sql`delete from aroma_profile where customer_id = ${fromId}`);
+  await tx.execute(sql`delete from marketing_messages where customer_id = ${fromId}`);
+  // the older record is no new friend of anyone: the merged record's invitation ends with it
+  await tx.execute(sql`delete from referrals where invitee_id = ${fromId}`);
+  await tx.execute(
+    sql`delete from referrals where inviter_id = ${fromId} and invitee_id = ${toId}`,
+  );
+  await tx.execute(sql`update referrals set inviter_id = ${toId} where inviter_id = ${fromId}`);
+  await tx.execute(
+    sql`update referral_attempts set inviter_id = ${toId} where inviter_id = ${fromId}`,
+  );
+  await tx.execute(
+    sql`update referral_attempts set invitee_id = ${toId} where invitee_id = ${fromId}`,
+  );
 }
 
 /** A lost race on the phone's unique index, or a deadlock between two relinks: run the transaction again. */

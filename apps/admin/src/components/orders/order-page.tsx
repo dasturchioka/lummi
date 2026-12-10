@@ -10,7 +10,8 @@ import {
   type FulfilAction,
 } from '@lummi/contracts';
 import { formatMoney, type Language } from '@lummi/i18n';
-import { ArrowLeft } from 'lucide-react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { ArrowLeft, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -48,6 +49,7 @@ import {
   ReceiptsSection,
 } from './order-sections';
 import { OrderProfitSection } from './order-profit';
+import { OrderTabs, type Tab } from './order-tabs';
 
 type Dialog =
   | { kind: 'reject'; receipt: AdminReceiptDto; key: number }
@@ -104,12 +106,15 @@ export function OrderPage({
   costs,
   t,
   language,
+  modal = false,
 }: {
   initial: AdminOrderDto;
   /** The order's profit (#77): the owner's only; null on a manager's page. */
   costs?: AdminOrderCostsDto | null;
   t: AdminMessages;
   language: Language;
+  /** Shown in the popup over the board: short header, tabs instead of one long column. */
+  modal?: boolean;
 }) {
   const o = t.orders;
   const d = o.detail;
@@ -127,15 +132,19 @@ export function OrderPage({
     idle.current = dialog === null && busy === null;
   });
   // live: another manager's or the bot's move shows here within ~10 s and on return to the tab
-  useVisiblePoll(async (signal) => {
-    if (!idle.current) return;
-    const seen = writes.current;
-    const res = await browserApi.orders.get({ params: { number }, fetchOptions: { signal } });
-    if (signal.aborted || seen !== writes.current || !idle.current) return;
-    if (res.status === 401) return router.replace('/login');
-    if (res.status !== 200) return;
-    setPage((was) => (JSON.stringify(was) === JSON.stringify(res.body) ? was : res.body));
-  });
+  useVisiblePoll(
+    async (signal) => {
+      if (!idle.current) return;
+      const seen = writes.current;
+      const res = await browserApi.orders.get({ params: { number }, fetchOptions: { signal } });
+      if (signal.aborted || seen !== writes.current || !idle.current) return;
+      if (res.status === 401) return router.replace('/login');
+      if (res.status !== 200) return;
+      setPage((was) => (JSON.stringify(was) === JSON.stringify(res.body) ? was : res.body));
+      // Back and Forward bring the page as it was loaded: read it again at once
+    },
+    { immediate: true },
+  );
 
   /** Applies a move's answer; returns what failed for the dialog, or null when it is done. */
   const apply = (res: MoveResponse | null, reason?: string): Failure | null => {
@@ -197,153 +206,146 @@ export function OrderPage({
   const refundIsNext = canRefund && money.owed > 0;
   const openRefund = () => setDialog({ kind: 'refund', key: Date.now() });
 
-  return (
+  const badges = (
     <>
-      <PageHeader
-        title={fill(d.title, { number: String(number) })}
-        description={fill(d.created, { at: formatTashkent(page.order.createdAt) })}
-        actions={
-          <Button variant="outline" asChild>
-            <Link href="/orders">
-              <ArrowLeft strokeWidth={1.5} aria-hidden />
-              {d.back}
-            </Link>
-          </Button>
-        }
-      />
-
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
-        <div className="grid min-w-0 gap-4">
-          <Card className="grid gap-4 p-4 sm:p-6" data-status>
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={status} language={language} />
-              {paymentWorthShowing(status, page.payment) && (
-                <PaymentBadge payment={page.payment} t={t} />
-              )}
-              {money.refunded > 0 && (
-                <RefundBadge amount={money.refunded} t={t} language={language} />
-              )}
-            </div>
-            {cancellation ? (
-              <div className="grid gap-1 text-sm">
-                <p className="font-medium">{o.cancelReasons[cancellation.reason]}</p>
-                <p className="text-small text-muted-foreground tabular-nums">
-                  {fill(o.cancelledAt, { at: formatTashkent(cancellation.at) })}
-                </p>
-                <OwedLine page={page} t={t} language={language} />
-              </div>
-            ) : returned ? (
-              <div className="grid gap-1 text-sm" data-returned>
-                <p className="font-medium text-pretty [overflow-wrap:anywhere]">
-                  {returned.reason}
-                </p>
-                <p className="text-small text-muted-foreground tabular-nums">
-                  {fill(o.ret.returnedBy, {
-                    at: formatTashkent(returned.at),
-                    name: returned.by.name ?? d.actor.removed,
-                  })}
-                </p>
-                <OwedLine page={page} t={t} language={language} />
-              </div>
-            ) : (
-              hint && <p className="text-sm text-pretty text-muted-foreground">{hint}</p>
-            )}
-            {notice && <Notice title={notice} />}
-            {(next || status === 'awaiting_payment' || refundIsNext) && (
-              <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                {next && (
-                  <Button onClick={() => void step(next)} loading={busy === next} data-next={next}>
-                    {o.step[next]}
-                  </Button>
-                )}
-                {refundIsNext && (
-                  <Button onClick={openRefund} data-refund>
-                    {o.refund.action}
-                  </Button>
-                )}
-                {/* a credit that came with no receipt (TZ §4): money on the card is what counts */}
-                {status === 'awaiting_payment' && (
-                  <Button
-                    onClick={() => setDialog({ kind: 'confirm', receiptId: null, key: Date.now() })}
-                    data-confirm-payment
-                  >
-                    {d.confirm}
-                  </Button>
-                )}
-              </div>
-            )}
-            {/* cancelling, returning and refunding are never beside the routine step: quiet
+      <StatusBadge status={status} language={language} />
+      {paymentWorthShowing(status, page.payment) && <PaymentBadge payment={page.payment} t={t} />}
+      {money.refunded > 0 && <RefundBadge amount={money.refunded} t={t} language={language} />}
+    </>
+  );
+  // the popup drops the one-line hint: the button says the same
+  const state = (
+    <>
+      {cancellation ? (
+        <div className="grid gap-1 text-sm">
+          <p className="font-medium">{o.cancelReasons[cancellation.reason]}</p>
+          <p className="text-small text-muted-foreground tabular-nums">
+            {fill(o.cancelledAt, { at: formatTashkent(cancellation.at) })}
+          </p>
+          <OwedLine page={page} t={t} language={language} />
+        </div>
+      ) : returned ? (
+        <div className="grid gap-1 text-sm" data-returned>
+          <p className="font-medium text-pretty [overflow-wrap:anywhere]">{returned.reason}</p>
+          <p className="text-small text-muted-foreground tabular-nums">
+            {fill(o.ret.returnedBy, {
+              at: formatTashkent(returned.at),
+              name: returned.by.name ?? d.actor.removed,
+            })}
+          </p>
+          <OwedLine page={page} t={t} language={language} />
+        </div>
+      ) : (
+        !modal && hint && <p className="text-sm text-pretty text-muted-foreground">{hint}</p>
+      )}
+      {notice && <Notice title={notice} />}
+    </>
+  );
+  const primary = (
+    <>
+      {(next || status === 'awaiting_payment' || refundIsNext) && (
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {next && (
+            <Button onClick={() => void step(next)} loading={busy === next} data-next={next}>
+              {o.step[next]}
+            </Button>
+          )}
+          {refundIsNext && (
+            <Button onClick={openRefund} data-refund>
+              {o.refund.action}
+            </Button>
+          )}
+          {/* a credit that came with no receipt (TZ §4): money on the card is what counts */}
+          {status === 'awaiting_payment' && (
+            <Button
+              onClick={() => setDialog({ kind: 'confirm', receiptId: null, key: Date.now() })}
+              data-confirm-payment
+            >
+              {d.confirm}
+            </Button>
+          )}
+        </div>
+      )}
+    </>
+  );
+  const quiet = (
+    <>
+      {/* cancelling, returning and refunding are never beside the routine step: quiet
                 actions under a hairline */}
-            {(canCancel || canReturn || (canRefund && !refundIsNext)) && (
-              <div className="-mx-4 -mb-1 border-t border-border px-4 pt-2 sm:-mx-6 sm:px-6">
-                {/* the first label lines up with the card's text; each keeps its own tap area */}
-                <div className="-ml-3 flex flex-wrap gap-x-1">
-                  {canReturn && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={QUIET_ACTION}
-                      onClick={() => setDialog({ kind: 'return', key: Date.now() })}
-                      disabled={busy !== null}
-                      data-return
-                    >
-                      {o.ret.action}
-                    </Button>
-                  )}
-                  {canRefund && !refundIsNext && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={QUIET_ACTION}
-                      onClick={openRefund}
-                      disabled={busy !== null}
-                      data-refund
-                    >
-                      {o.refund.action}
-                    </Button>
-                  )}
-                  {canCancel && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className={QUIET_ACTION}
-                      onClick={() => setDialog({ kind: 'cancel', key: Date.now() })}
-                      disabled={busy !== null}
-                      data-cancel
-                    >
-                      {o.step.cancel}
-                    </Button>
-                  )}
-                </div>
-              </div>
+      {(canCancel || canReturn || (canRefund && !refundIsNext)) && (
+        <div
+          className={modal ? '' : '-mx-4 -mb-1 border-t border-border px-4 pt-2 sm:-mx-6 sm:px-6'}
+        >
+          {/* the first label lines up with the card's text; each keeps its own tap area */}
+          <div className="-ml-3 flex flex-wrap gap-x-1">
+            {canReturn && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={QUIET_ACTION}
+                onClick={() => setDialog({ kind: 'return', key: Date.now() })}
+                disabled={busy !== null}
+                data-return
+              >
+                {o.ret.action}
+              </Button>
             )}
-          </Card>
-          <ReceiptsSection
-            page={page}
-            t={t}
-            language={language}
-            onReject={(receipt) => setDialog({ kind: 'reject', receipt, key: Date.now() })}
-            onConfirm={(receipt) =>
-              setDialog({ kind: 'confirm', receiptId: receipt.id, key: Date.now() })
-            }
-          />
-          <LinesSection page={page} t={t} language={language} />
+            {canRefund && !refundIsNext && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={QUIET_ACTION}
+                onClick={openRefund}
+                disabled={busy !== null}
+                data-refund
+              >
+                {o.refund.action}
+              </Button>
+            )}
+            {canCancel && (
+              <Button
+                variant="ghost"
+                size="sm"
+                // ending an order is the one press that warns (Alert, DESIGN.md)
+                className="font-medium text-alert hover:text-alert"
+                onClick={() => setDialog({ kind: 'cancel', key: Date.now() })}
+                disabled={busy !== null}
+                data-cancel
+              >
+                {o.step.cancel}
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="grid min-w-0 gap-4">
-          <CustomerSection page={page} t={t} language={language} />
-          <DeliverySection page={page} t={t} language={language} />
-          <PaymentSection page={page} t={t} language={language} />
-          {costs && <OrderProfitSection page={page} initial={costs} t={t} language={language} />}
-          <CommentSection page={page} t={t} language={language} />
-          <GiftSection page={page} t={t} language={language} />
-          <OrderReviewSection review={page.review} t={t} />
-        </div>
-      </div>
-      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
-        <HistorySection page={page} t={t} language={language} />
-        <AuditSection page={page} t={t} language={language} />
-      </div>
-
+      )}
+    </>
+  );
+  const props = { page, t, language };
+  const receipts = (
+    <ReceiptsSection
+      {...props}
+      onReject={(receipt) => setDialog({ kind: 'reject', receipt, key: Date.now() })}
+      onConfirm={(receipt) =>
+        setDialog({ kind: 'confirm', receiptId: receipt.id, key: Date.now() })
+      }
+    />
+  );
+  const profit = costs ? <OrderProfitSection {...props} initial={costs} /> : null;
+  const who = (
+    <>
+      <CustomerSection {...props} />
+      <DeliverySection {...props} short={modal} />
+    </>
+  );
+  const extras = (
+    <>
+      <CommentSection {...props} />
+      <GiftSection {...props} />
+      <OrderReviewSection review={page.review} t={t} />
+    </>
+  );
+  const dialogs = (
+    <>
       {dialog?.kind === 'reject' && (
         <RejectDialog
           key={dialog.key}
@@ -443,6 +445,119 @@ export function OrderPage({
           }
         />
       )}
+    </>
+  );
+
+  if (modal) {
+    const tabs: Tab[] = [
+      {
+        id: 'pay',
+        label: d.tabs.payment,
+        content: (
+          <>
+            {receipts}
+            <PaymentSection {...props} />
+          </>
+        ),
+      },
+      { id: 'lines', label: d.tabs.lines, content: <LinesSection {...props} /> },
+      {
+        id: 'history',
+        label: d.history,
+        content: (
+          <>
+            <HistorySection {...props} />
+            <AuditSection {...props} />
+          </>
+        ),
+      },
+      ...(profit ? [{ id: 'profit', label: d.tabs.profit, content: profit }] : []),
+    ];
+    const paying = status === 'awaiting_payment' || status === 'receipt_review';
+    return (
+      <>
+        <header className="grid shrink-0 gap-3 bg-card p-4 sm:px-6" data-status>
+          <div className="flex items-start justify-between gap-3">
+            <div className="grid min-w-0 gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                <DialogPrimitive.Title className="text-[20px] leading-tight font-semibold tabular-nums">
+                  {fill(o.number, { number: String(number) })}
+                </DialogPrimitive.Title>
+                {badges}
+              </div>
+              <p className="text-small text-muted-foreground tabular-nums">
+                <span className="font-semibold text-foreground">
+                  {formatMoney(page.order.total, language)}
+                </span>
+                {' · '}
+                {formatTashkent(page.order.createdAt)}
+              </p>
+            </div>
+            <DialogPrimitive.Close
+              aria-label={d.close}
+              className="-mt-1 -mr-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-button text-muted-foreground transition-colors hover:bg-field hover:text-foreground"
+            >
+              <X className="size-5" strokeWidth={1.5} aria-hidden />
+            </DialogPrimitive.Close>
+          </div>
+          {state}
+          <div className="flex flex-wrap items-center justify-between gap-2 empty:hidden">
+            {primary}
+            {quiet}
+          </div>
+        </header>
+        <div className="grid min-h-0 flex-1 content-start items-start gap-3 overflow-y-auto overscroll-contain p-3 sm:p-4 md:grid-cols-[18rem_minmax(0,1fr)]">
+          {/* phones read the tabs first: the receipt and the lines are what is worked on */}
+          <div className="grid min-w-0 gap-3 max-md:order-2">
+            {who}
+            {extras}
+          </div>
+          <OrderTabs tabs={tabs} initial={paying ? 'pay' : 'lines'} />
+        </div>
+        {dialogs}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={fill(d.title, { number: String(number) })}
+        description={fill(d.created, { at: formatTashkent(page.order.createdAt) })}
+        actions={
+          <Button variant="outline" asChild>
+            <Link href="/orders">
+              <ArrowLeft strokeWidth={1.5} aria-hidden />
+              {d.back}
+            </Link>
+          </Button>
+        }
+      />
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+        <div className="grid min-w-0 gap-4">
+          <Card className="grid gap-4 p-4 sm:p-6" data-status>
+            <div className="flex flex-wrap items-center gap-2">{badges}</div>
+            {state}
+            {primary}
+            {/* cancelling, returning and refunding are never beside the routine step */}
+            {quiet}
+          </Card>
+          {receipts}
+          <LinesSection {...props} />
+        </div>
+        <div className="grid min-w-0 gap-4">
+          {who}
+          <PaymentSection {...props} />
+          {profit}
+          {extras}
+        </div>
+      </div>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
+        <HistorySection {...props} />
+        <AuditSection {...props} />
+      </div>
+      {dialogs}
     </>
   );
 }

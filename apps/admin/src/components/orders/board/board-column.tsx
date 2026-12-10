@@ -138,7 +138,7 @@ export function BoardColumn({
         </span>
       </header>
       <div className="relative flex min-h-0 flex-1 flex-col">
-        <ol className="board-list flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overscroll-x-contain px-1.5 pb-1.5">
+        <ol className="board-list flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-1.5 pb-1.5">
           {empty}
           {children}
           {more > 0 && (

@@ -277,6 +277,8 @@ export function BoardCard({
         ref={setActivatorNodeRef}
         href={`/orders/${card.number}`}
         draggable={false}
+        // the order opens as a popup over the board: the page behind stays where it was
+        scroll={false}
         // the carrying instructions only where the card can be carried
         aria-describedby={movable ? attributes['aria-describedby'] : undefined}
         className="absolute inset-0 rounded-card [-webkit-touch-callout:none] focus-visible:outline-offset-0"

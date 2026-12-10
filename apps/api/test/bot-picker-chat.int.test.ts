@@ -28,6 +28,7 @@ beforeEach(async () => {
   await t.db.update(fragrances).set({ concentrateMg: 20 * FILL_MG[50] });
   await t.db.update(volumes).set({ photoHash: '0123456789abcdef' });
   await setting('picker.enabled', true);
+  await setting('picker.chat.enabled', true);
 });
 
 async function setting(key: string, value: unknown) {

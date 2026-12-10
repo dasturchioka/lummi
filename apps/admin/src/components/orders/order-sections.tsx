@@ -11,7 +11,6 @@ import {
 } from '@lummi/contracts';
 import {
   formatCalendarDate,
-  formatDecimal,
   formatMoney,
   formatPhone,
   formatTiyin,
@@ -37,16 +36,6 @@ const receiptFile = (id: number, variant: 'original' | 'normalized') =>
   `/api/admin/receipts/${id}/file?variant=${variant}`;
 
 const minus = (amount: number, language: Language) => `−${formatMoney(amount, language)}`;
-
-/** A size in KB or MB in the panel's words and the language's notation («74 КБ», «1,2 МБ»). */
-function fileSize(bytes: number, t: AdminMessages, language: Language) {
-  const d = t.orders.detail;
-  const text =
-    bytes >= 1_000_000
-      ? fill(d.sizeMb, { n: formatDecimal(bytes / 1_000_000, 1, language) })
-      : fill(d.sizeKb, { n: formatDecimal(Math.max(1, Math.round(bytes / 1000)), 0, language) });
-  return text.replace(' ', '\u00a0');
-}
 
 /** A label: value row of a side card (Muted Ink label above, the value under it). */
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -135,27 +124,17 @@ export function ReceiptsSection({
                         {at}
                       </time>,
                       d.source[r.source],
-                      r.fileName && (
-                        <span key="name" className="[overflow-wrap:anywhere]">
-                          {r.fileName}
-                        </span>
-                      ),
-                      <span key="size" className="whitespace-nowrap">
-                        {fileSize(r.size, t, language)}
-                      </span>,
                     ]}
                   />
                   {r.reviewReason && WAITING_RECEIPT_VERDICTS.includes(r.verdict) && (
                     <Mark>{d.reviewReason[r.reviewReason]}</Mark>
                   )}
-                  {r.confirmation && (
+                  {r.confirmation && r.confirmation.by.type !== 'ai' && (
                     <p className="text-small text-muted-foreground">
-                      {r.confirmation.by.type === 'ai'
-                        ? fill(d.confirmedByAi, { at: formatTashkent(r.confirmation.at) })
-                        : fill(d.confirmedBy, {
-                            name: r.confirmation.by.name ?? d.actor.removed,
-                            at: formatTashkent(r.confirmation.at),
-                          })}
+                      {fill(d.confirmedBy, {
+                        name: r.confirmation.by.name ?? d.actor.removed,
+                        at: formatTashkent(r.confirmation.at),
+                      })}
                     </p>
                   )}
                   {r.rejection && (
@@ -233,7 +212,7 @@ function Checks({ checks, t }: { checks: AdminReceiptDto['checks']; t: AdminMess
   const d = t.orders.detail;
   const ai = t.orders.ai;
   return (
-    <details className="group mt-1 text-[13px]" open={checks.length === 1} data-checks>
+    <details className="group mt-1 text-[13px]" data-checks>
       <summary
         className={cn(
           'inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-sm select-none [&::-webkit-details-marker]:hidden',
@@ -435,7 +414,7 @@ export function CustomerSection({ page, t }: Props) {
 }
 
 /** Who collects it and where: the Recipient, the BTS point as frozen (or the typed address), the tracking number. */
-export function DeliverySection({ page, t, language }: Props) {
+export function DeliverySection({ page, t, language, short }: Props & { short?: boolean }) {
   const d = t.orders.detail;
   const o = page.order;
   const point = o.delivery.point;
@@ -455,9 +434,10 @@ export function DeliverySection({ page, t, language }: Props) {
               <span className="block">
                 {point.city}, {point.address}
               </span>
+              {/* the popup keeps the code alone: it is what staff give BTS */}
               <MetaLine
                 className="text-small text-muted-foreground"
-                parts={[point.code, point.landmark, point.hours]}
+                parts={short ? [point.code] : [point.code, point.landmark, point.hours]}
               />
             </>
           ) : (
