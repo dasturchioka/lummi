@@ -16,6 +16,10 @@ import { BannerSlider } from './home/BannerSlider';
 /** Below the fold: its own chunk, so the first screen carries less code. */
 const Popular = lazy(() => import('./home/Popular'));
 const Novelties = lazy(() => import('./home/Novelties'));
+/** «Подобрать аромат»: its query, strings and icon stay out of the first screen's chunk (ADR 0030 budget). */
+const PickerEntry = lazy(() =>
+  import('../picker/PickerEntry').then((m) => ({ default: m.PickerEntry })),
+);
 
 /**
  * The fabric photos of the top block (approved variant 2), one per theme: files in `public/home/`,
@@ -188,6 +192,9 @@ export function Home() {
           </div>
         </HomeHeader>
         <div className="mt-[calc(var(--section)-12px)] flex flex-col gap-[var(--section)] pb-4">
+          <Suspense fallback={null}>
+            <PickerEntry variant="card" />
+          </Suspense>
           <BannerSlider />
           <Suspense fallback={<PopularSkeleton />}>
             <Popular />

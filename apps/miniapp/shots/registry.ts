@@ -1580,6 +1580,80 @@ const worstShortcutScreens: ScreenDef[] = [
   },
 ];
 
+
+/** «Подобрать аромат» (ADR 0066): the picker is switched on for these shots and off again after. */
+function pickerStates(): ScreenDef[] {
+  const on = async ({ db }: { db: ShotDb }) => {
+    await db.query(
+      `insert into settings (key, value) values ('picker.enabled', 'true'::jsonb)
+       on conflict (key) do update set value = 'true'::jsonb`,
+    );
+  };
+  const off = async ({ db }: { db: ShotDb }) => {
+    await db.query(`delete from settings where key = 'picker.enabled'`);
+    await db.query(`delete from picker_sessions`);
+  };
+  const pick = (page: Page, id: string) => page.getByTestId(`choice-${id}`).click();
+  const toQuestion = async (page: Page) => {
+    await pick(page, 'femme');
+    await pick(page, 'warm');
+    await pick(page, 'fresh');
+    await pick(page, 'floral');
+    await page.getByTestId('picker-next').click();
+    await pick(page, 'medium');
+    await pick(page, 'any');
+    await page.getByTestId('picker-question').waitFor();
+  };
+  const toResult = async (page: Page) => {
+    await toQuestion(page);
+    await page.getByTestId('picker-skip').click();
+    await page.getByTestId('picker-result').waitFor();
+    await page.waitForTimeout(600);
+  };
+  return [
+    { id: 'picker-home', path: '/', setup: on, teardown: off },
+    { id: 'picker-step-audience', path: '/picker', setup: on, teardown: off },
+    {
+      id: 'picker-step-tastes',
+      path: '/picker',
+      setup: on,
+      teardown: off,
+      act: async ({ page }) => {
+        await pick(page, 'femme');
+        await pick(page, 'warm');
+        await pick(page, 'fresh');
+      },
+    },
+    {
+      id: 'picker-question',
+      path: '/picker',
+      setup: on,
+      teardown: off,
+      act: async ({ page }) => toQuestion(page),
+    },
+    {
+      id: 'picker-result',
+      path: '/picker',
+      setup: on,
+      teardown: off,
+      fullPage: true,
+      act: async ({ page }) => toResult(page),
+    },
+    {
+      id: 'picker-profile',
+      path: '/profile',
+      setup: on,
+      teardown: off,
+      fullPage: true,
+      act: async ({ page }) => {
+        await page.goto(page.url().replace('/profile', '/picker'));
+        await toResult(page);
+        await page.goBack();
+      },
+    },
+  ];
+}
+
 export const screens: ScreenDef[] = [
   {
     id: 'home',
@@ -3555,6 +3629,7 @@ export const screens: ScreenDef[] = [
   { id: 'ui-sheet', path: '/dev/sheet' },
   // The registration step (contact + write access); its dev trigger is in the gallery.
   ...registrationStates,
+  ...pickerStates(),
   ...shortcutScreens,
   ...polishScreens,
   ...worstShortcutScreens,

@@ -5,6 +5,8 @@ import type {
   Edges,
   FileStore,
   OutboundMessage,
+  PickerAi,
+  PickerAiInput,
   ReceiptJudge,
   ReceiptJudgeInput,
   ReceiptJudgement,
@@ -179,6 +181,37 @@ export class FakeReceiptJudge implements ReceiptJudge {
   }
 }
 
+/**
+ * The picker's AI: records every call (the exact payload the provider would get) and answers
+ * with a sentence per candidate unless scripted. `fail`/`hang` simulate a down or slow provider.
+ */
+export class FakePickerAi implements PickerAi {
+  configured = true;
+  readonly calls: PickerAiInput[] = [];
+  /** Throw on the next calls (a provider error). */
+  fail = false;
+  /** Never answer (the service's timeout must cut it). */
+  hang = false;
+  /** Replace the answer; gets the input. */
+  respond?: (input: PickerAiInput) => unknown;
+  async write(input: PickerAiInput): Promise<unknown> {
+    this.calls.push(input);
+    if (this.hang) return new Promise(() => undefined);
+    if (this.fail) throw new Error('provider down');
+    if (this.respond) return this.respond(input);
+    return {
+      why: Object.fromEntries(
+        input.candidates.map((c) => [
+          String(c.id),
+          input.lang === 'ru'
+            ? `Тёплый и спокойный аромат по мотивам ${c.brand}: подойдёт вам на каждый день.`
+            : `${c.brand} asosidagi iliq va sokin hid: siz uchun har kuni mos.`,
+        ]),
+      ),
+    };
+  }
+}
+
 export class FakeFileStore implements FileStore {
   readonly files = new Map<string, Uint8Array>();
   async put(key: string, data: Uint8Array): Promise<void> {
@@ -219,6 +252,7 @@ export interface FakeEdges extends Edges {
   clock: FakeClock;
   telegram: FakeTelegramSender;
   receiptJudge: FakeReceiptJudge;
+  pickerAi: FakePickerAi;
   files: FakeFileStore;
   telegramFiles: FakeTelegramFiles;
 }
@@ -228,6 +262,7 @@ export function createFakeEdges(): FakeEdges {
     clock: new FakeClock(),
     telegram: new FakeTelegramSender(),
     receiptJudge: new FakeReceiptJudge(),
+    pickerAi: new FakePickerAi(),
     files: new FakeFileStore(),
     telegramFiles: new FakeTelegramFiles(),
   };

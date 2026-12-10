@@ -43,6 +43,7 @@ function Shell() {
     pathname !== '/search' &&
     pathname !== '/dev/fragrance' &&
     pathname !== '/checkout' &&
+    pathname !== '/picker' &&
     !PAY_PATH.test(pathname);
   const cartCount = useCartCount();
   const keyboardOpen = useKeyboardOpen();
@@ -190,6 +191,10 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     ...at('/profile'),
     component: lazyRouteComponent(() => import('../screens/Profile'), 'Profile'),
+  }),
+  createRoute({
+    ...at('/picker'),
+    component: lazyRouteComponent(() => import('../screens/Picker'), 'Picker'),
   }),
   createRoute({
     ...at('/favourites'),

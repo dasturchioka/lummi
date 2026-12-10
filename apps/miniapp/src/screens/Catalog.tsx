@@ -15,6 +15,7 @@ import { FragranceGrid } from '../ui/FragranceGrid';
 import { GridSkeleton } from '../ui/GridSkeleton';
 import { ChevronIcon, GridIcon, SearchIcon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { PickerEntry } from '../picker/PickerEntry';
 import { SetCards } from './sets/SetCards';
 import { ScreenHeader } from '../ui/ScreenHeader';
 import { SearchField } from '../ui/SearchField';
@@ -193,6 +194,9 @@ export function Catalog() {
         </div>
       }
     >
+      <div className="mt-1 mb-2">
+        <PickerEntry variant="row" />
+      </div>
       {sets ? null : (
         <>
           <div className={`${CHIP_ROW} mt-1`}>

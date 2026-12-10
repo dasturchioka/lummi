@@ -1,4 +1,4 @@
-import type { Discount, OrderCostSnapshot } from '@lummi/contracts';
+import type { Discount, OrderCostSnapshot, PickerAnswers } from '@lummi/contracts';
 import {
   CAMPAIGN_SOURCES,
   EXPENSE_TYPES,
@@ -2904,3 +2904,50 @@ export const aromaProfile = pgTable(
 export type MarketingMessageRow = typeof marketingMessages.$inferSelect;
 export type NotificationTextRow = typeof notificationTexts.$inferSelect;
 export type AromaProfileRow = typeof aromaProfile.$inferSelect;
+
+// ---- «Подобрать аромат» (ADR 0066)
+
+/** What a session keeps beside the answers: the shown fragrances, the refinement state and the request log. */
+export interface PickerState {
+  /** The three now shown, in order, with the AI's text for each (null = none). */
+  current: { fragranceId: number; why: string | null }[];
+  /** Every fragrance ever shown in this session: none is shown twice. */
+  shown: number[];
+  /** What the refinements asked for so far. */
+  mods: { fresher: number; cheaper: number; text: string | null };
+  /** The AI wrote the texts of `current`. */
+  aiUsed: boolean;
+  fewMatches: boolean;
+  /** One entry per request (start or refine): when, whether the AI was called, and its estimated so'm. */
+  log: { at: string; ai: boolean; cost: number }[];
+}
+
+/**
+ * One pick of the AI picker: the five answers, the free question, the three fragrances and what the
+ * AI cost. The «Ароматический профиль» is the customer's last row. Holds the customer id and the
+ * text the customer typed (≤ 300 characters); read by the owner only (ADR 0066).
+ */
+export const pickerSessions = pgTable(
+  'picker_sessions',
+  {
+    id: id(),
+    customerId: bigint('customer_id', { mode: 'number' })
+      .notNull()
+      .references(() => customers.id),
+    answers: jsonb('answers').$type<PickerAnswers>().notNull(),
+    question: text('question'),
+    picks: jsonb('picks').$type<PickerState>().notNull(),
+    aiCalls: integer('ai_calls').notNull().default(0),
+    /** Estimated so'm: calls × the cost per call at the time of each call. */
+    aiCostSom: integer('ai_cost_som').notNull().default(0),
+    refinements: integer('refinements').notNull().default(0),
+    lang: languageEnum('lang').notNull(),
+    createdAt: createdAt(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('picker_sessions_customer_idx').on(t.customerId, t.id),
+    index('picker_sessions_updated_idx').on(t.updatedAt),
+  ],
+);
+export type PickerSessionRow = typeof pickerSessions.$inferSelect;
