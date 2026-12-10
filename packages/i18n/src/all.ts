@@ -10,6 +10,7 @@ import { marketingSpendMessages } from './marketing-spend';
 import { marketingMessages } from './marketing';
 import { miniappMessages } from './miniapp';
 import { ordersMessages } from './orders';
+import { pickerAdminMessages } from './picker-admin';
 import { setsMessages } from './sets';
 import { reviewsMessages } from './reviews';
 import { sharedMessages } from './shared';
@@ -24,6 +25,7 @@ export const dictionaries = {
     ...botMessages.ru,
     ...miniappMessages.ru,
     ...ordersMessages.ru,
+    ...pickerAdminMessages.ru,
     ...setsMessages.ru,
     ...discountsMessages.ru,
     ...clubMessages.ru,
@@ -40,6 +42,7 @@ export const dictionaries = {
     ...botMessages.uz,
     ...miniappMessages.uz,
     ...ordersMessages.uz,
+    ...pickerAdminMessages.uz,
     ...setsMessages.uz,
     ...discountsMessages.uz,
     ...clubMessages.uz,
