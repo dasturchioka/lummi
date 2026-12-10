@@ -2,6 +2,15 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { myClubSchema } from './club';
 import {
+  adminPickerQuerySchema,
+  adminPickerSchema,
+  myPickerSchema,
+  pickerErrorSchema,
+  pickerResultSchema,
+  refinePickerBodySchema,
+  startPickerBodySchema,
+} from './picker';
+import {
   myMarketingSchema,
   notificationErrorSchema,
   notificationsOverviewSchema,
@@ -454,6 +463,44 @@ export const contract = c.router({
       responses: { 200: myMarketingSchema, 401: notificationErrorSchema },
       summary:
         'Profile: switch marketing messages off or back on; order messages are never affected',
+    },
+    picker: {
+      method: 'GET',
+      path: '/me/picker',
+      responses: { 200: myPickerSchema, 401: pickerErrorSchema },
+      summary:
+        '«Подобрать аромат»: whether it is on, requests left today and the aroma profile (last result)',
+    },
+    startPicker: {
+      method: 'POST',
+      path: '/me/picker',
+      body: startPickerBodySchema,
+      responses: {
+        200: pickerResultSchema,
+        401: pickerErrorSchema,
+        403: pickerErrorSchema,
+        422: pickerErrorSchema,
+        429: pickerErrorSchema,
+      },
+      summary:
+        'Five answers and an optional question: three fragrances in stock, the AI writes the why. 403 disabled, 429 daily_limit',
+    },
+    refinePicker: {
+      method: 'POST',
+      path: '/me/picker/:id/refine',
+      body: refinePickerBodySchema,
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      responses: {
+        200: pickerResultSchema,
+        401: pickerErrorSchema,
+        403: pickerErrorSchema,
+        404: pickerErrorSchema,
+        409: pickerErrorSchema,
+        422: pickerErrorSchema,
+        429: pickerErrorSchema,
+      },
+      summary:
+        'Refine a pick («свежее», «дешевле», «ещё», or a text): up to 5 times per pick; 409 clarifications_exhausted',
     },
     referral: {
       method: 'GET',
@@ -1951,6 +1998,24 @@ const adminReferrals = c.router({
   },
 });
 
+/** «AI-подбор» in the panel (ADR 0066): the history, the share with a purchase and the AI spend. Owner only. */
+const adminPicker = c.router({
+  adminPicker: {
+    get: {
+      method: 'GET',
+      path: '/admin/picker',
+      query: adminPickerQuerySchema,
+      responses: {
+        200: adminPickerSchema,
+        401: pickerErrorSchema,
+        403: pickerErrorSchema,
+      },
+      summary:
+        'Owner: AI picker on/off state, the key configured, this month spend against the budget, the share of picks with a purchase and the history, newest first',
+    },
+  },
+});
+
 /** The owner's money (ADR 0057): the Home «Деньги» block. Owner only. */
 const adminFinance = c.router({
   finance: {
@@ -2811,6 +2876,7 @@ export const adminContract = c.router({
   ...adminBirthdayCoupons,
   ...adminClub,
   ...adminReferrals,
+  ...adminPicker,
   ...adminNotifications,
   ...adminHolidays,
   ...adminFinance,

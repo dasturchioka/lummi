@@ -40,6 +40,7 @@ export * from './holidays';
 export * from './marketing-campaigns';
 export * from './notifications';
 export * from './referral';
+export * from './picker';
 export * from './admin-club';
 export * from './customer-card';
 export * from './upgrade-rights';
