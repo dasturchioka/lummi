@@ -108,6 +108,6 @@ export const giftBodySchema = z.object({
 export type GiftBody = z.infer<typeof giftBodySchema>;
 
 export const marketingFailureSchema = z.object({
-  code: z.enum(['not_found', 'invalid', 'no_cost', 'link_taken', 'promo_taken']),
+  code: z.enum(['not_found', 'invalid', 'no_cost', 'stock_short', 'link_taken', 'promo_taken']),
   fields: z.array(z.string()).optional(),
 });

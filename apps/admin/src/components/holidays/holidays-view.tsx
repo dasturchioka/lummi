@@ -15,6 +15,7 @@ import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { browserApi } from '@/lib/api';
 import { num } from '@/lib/setting-copy';
+import { useSyncedState } from '@/lib/use-synced-state';
 
 type Draft = {
   name: string;
@@ -85,7 +86,7 @@ const bodyOf = (d: Draft): HolidayBody => ({
  */
 export function HolidaysView({ initial, language }: { initial: HolidayDto[]; language: Language }) {
   const m = holidaysMessages[language].holidays;
-  const [items, setItems] = useState(initial);
+  const [items, setItems] = useSyncedState(initial);
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null);
 
   const reload = async () => {

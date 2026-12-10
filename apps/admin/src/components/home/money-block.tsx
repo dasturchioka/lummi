@@ -3,16 +3,18 @@
 import type { MoneyFigures, MoneyPeriod, MoneyReport } from '@lummi/contracts';
 import { fill, formatMoney, type Language } from '@lummi/i18n';
 import { financeMessages } from '@lummi/i18n/finance';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { DateRange } from '@/components/ui/date-input';
 import { browserApi } from '@/lib/api';
 import { change } from '@/lib/home-format';
 import { cn } from '@/lib/utils';
+import { useVisiblePoll } from '@/lib/use-visible-poll';
 
 const NBSP = String.fromCharCode(0xa0);
-const PERIODS: MoneyPeriod[] = ['today', '7d', 'month', 'custom'];
+const NO_RANGE = { from: '', to: '' };
 
 /** `0,086` as `8,6 %`: one decimal, a comma, a non-breaking space before the sign. */
 function percent(share: number | null): string {
@@ -25,80 +27,87 @@ function percent(share: number | null): string {
  * away as bonuses for a period, each against the same-length period before it, then what is owed
  * to customers now. The server computes every figure; this only shows them.
  */
-export function MoneyBlock({ language }: { language: Language }) {
+export function MoneyBlock({
+  language,
+  controlsSlot,
+}: {
+  language: Language;
+  /** Where the period picker is drawn (the page header); in place when there is none. */
+  controlsSlot?: HTMLElement | null;
+}) {
   const m = financeMessages[language].finance.money;
   const [period, setPeriod] = useState<MoneyPeriod>('today');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [range, setRange] = useState(NO_RANGE);
   const [report, setReport] = useState<MoneyReport | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error' | 'range'>('loading');
 
-  const load = useCallback(async (p: MoneyPeriod, f: string, t: string) => {
-    if (p === 'custom' && (!f || !t || f > t)) {
-      setState('range');
-      return;
-    }
-    setState('loading');
+  // only the latest answer lands: a refresh in flight must not overwrite a newer period
+  const asked = useRef(0);
+
+  /** `quiet` is the timed refresh: no dimming, and a failure keeps what is shown. */
+  const load = useCallback(async (p: MoneyPeriod, f: string, t: string, quiet = false) => {
+    const mine = ++asked.current;
+    if (!quiet) setState('loading');
     try {
       const res = await browserApi.finance.money({
         query: p === 'custom' ? { period: p, from: f, to: t } : { period: p },
       });
+      if (mine !== asked.current) return;
       if (res.status === 200) {
         setReport(res.body);
         setState('ready');
-      } else setState(res.status === 400 ? 'range' : 'error');
+      } else if (!quiet) setState(res.status === 400 ? 'range' : 'error');
     } catch {
-      setState('error');
+      if (!quiet && mine === asked.current) setState('error');
     }
   }, []);
 
+  const { from, to } = range;
   useEffect(() => {
-    if (period !== 'custom') void load(period, '', '');
-  }, [period, load]);
+    void load(period, from, to);
+  }, [period, from, to, load]);
+  // a custom range is a finished question: only today moves
+  useVisiblePoll(() => (period === 'custom' ? undefined : load(period, '', '', true)));
 
   const money = (n: number) => formatMoney(n, language);
-  const delta = (now: number | null, before: number | null): string => {
+  const delta = (now: number | null, before: number | null): string | null => {
     const d = change(now, before);
-    return d ? fill(m.vsPrevious, { delta: d }) : m.noBase;
+    return d ? fill(m.vsPrevious, { delta: d }) : null;
   };
 
   const cur = report?.current;
   const prev = report?.previous;
 
+  const controls = (
+    <div role="group" aria-label={m.title} className="flex flex-wrap items-center gap-2">
+      <Button
+        size="sm"
+        variant={period === 'today' ? 'default' : 'outline'}
+        aria-pressed={period === 'today'}
+        className="h-10 rounded-full px-4"
+        onClick={() => {
+          setPeriod('today');
+          setRange(NO_RANGE);
+        }}
+      >
+        {m.periods.today}
+      </Button>
+      <DateRange
+        from={range.from}
+        to={range.to}
+        placeholder={m.periods.custom}
+        onChange={(from, to) => {
+          setRange({ from, to });
+          setPeriod(from ? 'custom' : 'today');
+        }}
+      />
+    </div>
+  );
+
   return (
     <section aria-label={m.title} className="mb-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-[15px] uppercase tracking-[0.2em]">{m.title}</h2>
-        <div role="group" aria-label={m.title} className="flex flex-wrap gap-1.5">
-          {PERIODS.map((p) => (
-            <Button
-              key={p}
-              size="sm"
-              variant={period === p ? 'default' : 'outline'}
-              aria-pressed={period === p}
-              onClick={() => setPeriod(p)}
-            >
-              {m.periods[p]}
-            </Button>
-          ))}
-        </div>
-      </div>
-
-      {period === 'custom' && (
-        <div className="mb-3 flex flex-wrap items-end gap-2">
-          <label className="text-[13px] text-muted-foreground">
-            {m.from}
-            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <label className="text-[13px] text-muted-foreground">
-            {m.to}
-            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-          </label>
-          <Button size="sm" onClick={() => void load('custom', from, to)}>
-            {m.apply}
-          </Button>
-        </div>
-      )}
+      {controlsSlot ? createPortal(controls, controlsSlot) : <div className="mb-3">{controls}</div>}
+      <h2 className="mb-3 font-display text-[15px] uppercase tracking-[0.2em]">{m.title}</h2>
 
       {state === 'range' && (
         <p role="alert" className="text-[14px] text-muted-foreground">
@@ -148,7 +157,6 @@ export function MoneyBlock({ language }: { language: Language }) {
               note={fill(m.ordersSplit, {
                 new: String(cur.orders.new),
                 repeat: String(cur.orders.repeat),
-                average: cur.orders.averageCheck === null ? '—' : money(cur.orders.averageCheck),
               })}
               delta={delta(cur.orders.count, prev.orders.count)}
             />
@@ -166,16 +174,18 @@ export function MoneyBlock({ language }: { language: Language }) {
               <BonusRows figures={cur} language={language} />
             </Card>
             <Card className="p-4">
-              <h3 className="mb-2 text-[13px] text-muted-foreground">
-                {m.debt} · {m.asOfNow}
-              </h3>
+              <h3 className="mb-2 text-[13px] text-muted-foreground">{m.debt}</h3>
               <dl className="space-y-2 text-[14px]">
                 <Row
                   label={m.pointsBalance}
                   value={money(report.debt.points.balance)}
-                  note={fill(m.pointsExpiring, {
-                    amount: money(report.debt.points.expiringIn30Days),
-                  })}
+                  note={
+                    report.debt.points.expiringIn30Days
+                      ? fill(m.pointsExpiring, {
+                          amount: money(report.debt.points.expiringIn30Days),
+                        })
+                      : undefined
+                  }
                 />
                 <Row
                   label={m.pointsComing}
@@ -188,9 +198,13 @@ export function MoneyBlock({ language }: { language: Language }) {
                     n: String(report.debt.certificates.active),
                     amount: money(report.debt.certificates.amount),
                   })}
-                  note={fill(m.certificatesExpiring, {
-                    n: String(report.debt.certificates.expiringIn7Days),
-                  })}
+                  note={
+                    report.debt.certificates.expiringIn7Days
+                      ? fill(m.certificatesExpiring, {
+                          n: String(report.debt.certificates.expiringIn7Days),
+                        })
+                      : undefined
+                  }
                 />
               </dl>
             </Card>
@@ -210,26 +224,26 @@ function Figure({
   label: string;
   value: string;
   note: string;
-  delta: string;
+  delta: string | null;
 }) {
   return (
     <Card className="p-4">
       <div className="text-[13px] text-muted-foreground">{label}</div>
       <div className="mt-1 font-semibold text-[22px] tabular-nums">{value}</div>
       <div className="mt-1 text-[13px] text-muted-foreground">{note}</div>
-      <div className="mt-0.5 text-[13px] text-sage">{delta}</div>
+      {delta && <div className="mt-0.5 text-[13px] text-sage">{delta}</div>}
     </Card>
   );
 }
 
-function Row({ label, value, note }: { label: string; value: string; note: string }) {
+function Row({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <dt>{label}</dt>
         <dd className="font-semibold tabular-nums">{value}</dd>
       </div>
-      <div className="text-[13px] text-muted-foreground">{note}</div>
+      {note && <div className="text-[13px] text-muted-foreground">{note}</div>}
     </div>
   );
 }

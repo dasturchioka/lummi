@@ -32,6 +32,7 @@ import {
 import type { AdminMessages } from '@/lib/i18n';
 import { num } from '@/lib/setting-copy';
 import { fill } from '@/lib/utils';
+import { useSyncedState } from '@/lib/use-synced-state';
 
 /**
  * The owner's «LUMMI Club» panel on a customer's page (TZ Etap 2 §4, ADR 0050): the same read the
@@ -50,7 +51,7 @@ export function CustomerClub({
   t: AdminMessages;
 }) {
   const c = t.club;
-  const [data, setData] = useState(initial);
+  const [data, setData] = useSyncedState(initial);
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const { club, lots } = data;

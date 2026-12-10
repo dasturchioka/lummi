@@ -155,6 +155,6 @@ describe('FinanceReportView', () => {
     expect(screen.getByText('За этот период платежей нет')).toBeTruthy();
     // the loyalty tables are the period's too: points burn without a payment
     expect(screen.getByRole('heading', { name: 'Баллы' })).toBeTruthy();
-    expect(screen.getAllByText(/Показаны последние 30 дней/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Показаны 30 дней/).length).toBeGreaterThan(0);
   });
 });
