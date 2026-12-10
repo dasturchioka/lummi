@@ -4,7 +4,7 @@ import type { BroadcastDto } from '@lummi/contracts';
 import type { Language } from '@lummi/i18n';
 import { ArrowLeft, ImageIcon } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,7 @@ import { cn, fill } from '@/lib/utils';
 import { CountTiles } from './counts';
 import { countOf, formatWhen } from './format';
 import { TelegramPreview } from './telegram-preview';
+import { useSyncedState } from '@/lib/use-synced-state';
 
 const POLL_MS = 2000;
 
@@ -40,7 +41,7 @@ export function BroadcastDetail({
   language: Language;
   t: AdminMessages;
 }) {
-  const [b, setB] = useState(initial);
+  const [b, setB] = useSyncedState(initial);
   const sending = b.status === 'sending';
   useEffect(() => {
     if (!sending) return;

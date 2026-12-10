@@ -54,28 +54,33 @@ describe('MoneyBlock', () => {
     await screen.findByText('Оборот');
     expect(screen.getAllByText(/200\s?000/).length).toBeGreaterThan(0);
     // turnover doubled, profit +60 %
-    expect(screen.getByText(/\+100\s?% к прошлому периоду/)).toBeTruthy();
-    expect(screen.getByText(/\+60\s?% к прошлому периоду/)).toBeTruthy();
+    expect(screen.getByText(/\+100\s?% к прошлому/)).toBeTruthy();
+    expect(screen.getByText(/\+60\s?% к прошлому/)).toBeTruthy();
     expect(screen.getAllByText(/60\s?000/).length).toBeGreaterThan(0); // points on accounts
     expect(money).toHaveBeenCalledWith({ query: { period: 'today' } });
   });
 
-  it('asks again for another period', async () => {
+  it('takes a range from one calendar, and the cross goes back to today', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-02-15T09:00:00Z'));
+    HTMLElement.prototype.showPopover = vi.fn();
+    HTMLElement.prototype.hidePopover = vi.fn();
     money.mockResolvedValue({ status: 200, body: REPORT });
     render(<MoneyBlock language="ru" />);
     await screen.findByText('Оборот');
-    fireEvent.click(screen.getByRole('button', { name: '7 дней' }));
-    await waitFor(() => expect(money).toHaveBeenLastCalledWith({ query: { period: '7d' } }));
-  });
-
-  it('does not ask for a custom period that is not complete, and says so', async () => {
-    money.mockResolvedValue({ status: 200, body: REPORT });
-    render(<MoneyBlock language="ru" />);
-    await screen.findByText('Оборот');
+    const day = (name: string) => screen.getByRole('button', { name, hidden: true });
     fireEvent.click(screen.getByRole('button', { name: 'Свой период' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Показать' }));
-    expect(await screen.findByText(/Укажите период/)).toBeTruthy();
-    expect(money).toHaveBeenCalledTimes(1);
+    fireEvent.click(day('10.02.2026'));
+    expect(money).toHaveBeenCalledTimes(1); // one day is not a period yet
+    fireEvent.click(day('01.02.2026'));
+    await waitFor(() =>
+      expect(money).toHaveBeenLastCalledWith({
+        query: { period: 'custom', from: '2026-02-01', to: '2026-02-10' },
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Очистить' }));
+    await waitFor(() => expect(money).toHaveBeenLastCalledWith({ query: { period: 'today' } }));
+    vi.useRealTimers();
   });
 
   it('offers a retry when the server fails', async () => {

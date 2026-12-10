@@ -5,7 +5,7 @@ import type { Language } from '@lummi/i18n';
 import { ImageIcon, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -18,6 +18,7 @@ import type { AdminMessages } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { SageThread, settled } from './counts';
 import { countOf, formatWhen, num } from './format';
+import { useSyncedState } from '@/lib/use-synced-state';
 
 const POLL_MS = 3000;
 const COUNTS = ['sent', 'blocked', 'failed', 'pending'] as const;
@@ -37,7 +38,7 @@ export function BroadcastList({
   t: AdminMessages;
 }) {
   const router = useRouter();
-  const [items, setItems] = useState(initial);
+  const [items, setItems] = useSyncedState(initial);
   const running = items.some((b) => b.status === 'sending');
   useEffect(() => {
     if (!running) return;

@@ -659,6 +659,39 @@ describe('marketing campaigns', () => {
     expect(await t.db.select().from(marketingExpenses)).toHaveLength(1);
   });
 
+  it('a gift never takes more than the free liquid: nothing leaves, nothing is booked', async () => {
+    const [f] = await t.db.select().from(fragrances).orderBy(fragrances.id).limit(1);
+    await t.db
+      .update(fragrances)
+      .set({ oilPrice: 40_000, concentrateMg: 1_000 })
+      .where(eq(fragrances.id, f!.id));
+    const res = await owner.client.admin.marketing.gift({
+      body: {
+        spentOn: '2026-11-05',
+        campaignId: null,
+        items: [{ fragranceId: f!.id, ml: 50, qty: 1 }],
+        comment: null,
+      },
+    });
+    expect(res.status === 409 && res.body.code).toBe('stock_short');
+    expect(await t.db.select().from(marketingExpenses)).toHaveLength(0);
+    expect(
+      await t.db.select().from(stockMoves).where(eq(stockMoves.reason, 'blogger_gift')),
+    ).toHaveLength(0);
+  });
+
+  it('a code only a campaign points at can still be deleted: the campaign stays without it', async () => {
+    const code = await createPromo({ code: 'MASHA10' });
+    const c = await campaign({ promoCodeId: code.id });
+    const del = await owner.client.admin.promoCodes.remove({ params: { id: code.id } });
+    expect(del.status).toBe(200);
+    const list = await owner.client.admin.marketing.campaigns();
+    expect(list.status === 200 && list.body.items[0]).toMatchObject({
+      id: c.id,
+      promoCodeId: null,
+    });
+  });
+
   it('a gift of a fragrance with no oil price is refused: there is no cost to book', async () => {
     const [f] = await t.db.select().from(fragrances).orderBy(fragrances.id).limit(1);
     await t.db.update(fragrances).set({ oilPrice: null }).where(eq(fragrances.id, f!.id));

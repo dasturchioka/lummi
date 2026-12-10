@@ -26,6 +26,10 @@ import { formatLocalDate, parseLocalDate, tashkentDay, tashkentDayStart } from '
 import { readSettings } from '../settings/settings.service';
 import type { TashkentRange } from '../reports/report-range';
 
+/** Money counts once the payment is confirmed (ADR 0057): an order still waiting is no sale. */
+const paidOrder = sql`exists (
+  select 1 from order_events e where e.order_id = ${orders.id} and e.action = 'confirm_payment')`;
+
 const DAY = 86_400_000;
 
 const daysBetween = (from: string, to: string): number => {
@@ -83,7 +87,7 @@ export async function marketingRanking(
       firstAt: sql<Date>`min(${orders.createdAt})`.as('first_at'),
     })
     .from(orders)
-    .where(sql`${orders.status} <> 'cancelled'`)
+    .where(and(sql`${orders.status} <> 'cancelled'`, paidOrder))
     .groupBy(orders.customerId)
     .having(
       and(
@@ -115,6 +119,7 @@ export async function marketingRanking(
           and(
             inArray(orders.customerId, ids),
             notInArray(orders.status, ['cancelled', 'returned']),
+            paidOrder,
           ),
         )
     : [];

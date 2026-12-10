@@ -35,6 +35,7 @@ import {
 import type { AdminMessages } from '@/lib/i18n';
 import { num } from '@/lib/setting-copy';
 import { fill } from '@/lib/utils';
+import { useSyncedState } from '@/lib/use-synced-state';
 
 /**
  * The owner's Uzum card codes (TZ Etap 2 §2.3, ADR 0050): one table, one form for a new code and
@@ -51,7 +52,7 @@ export function ClubCodes({
 }) {
   const m = t.clubCodes;
   const router = useRouter();
-  const [items, setItems] = useState(initial);
+  const [items, setItems] = useSyncedState(initial);
   // `null`: closed; `'new'`: a new code; a row: editing it
   const [editing, setEditing] = useState<CertificateCodeDto | 'new' | null>(null);
 

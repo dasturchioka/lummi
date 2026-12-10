@@ -1,6 +1,7 @@
 'use client';
 
 import type { StaffDto } from '@lummi/contracts';
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -10,14 +11,17 @@ import { ThemeToggle } from '@/components/prefs-switches';
 import { SignOutButton } from '@/components/sign-out-button';
 import type { AdminMessages } from '@/lib/i18n';
 import type { Theme } from '@/lib/theme';
-import { isActive, navFor } from '@/lib/nav';
+import { GROUP_ICONS, isCurrent, navFor, type NavItem } from '@/lib/nav';
 import { cn } from '@/lib/utils';
 
+type GroupKey = keyof typeof GROUP_ICONS;
+
 /**
- * The panel menu: sections grouped by job, the active one in a Graphite fill (as a selected chip
- * in the Mini App). Sections a later ticket has not built yet stay listed in Muted Ink with a
- * «скоро» tag and are not links, so the panel's shape is clear from day one (a hover title alone
- * would say nothing on touch).
+ * The panel menu: sections grouped by job in collapsible groups, the active one in a Graphite
+ * fill (as a selected chip in the Mini App). Captioned groups are plain rows. One group is open at a time: the one that owns the
+ * current page opens by itself, and opening another closes it. Sections a later ticket has not built yet stay listed in Muted Ink with a «скоро»
+ * tag and are not links, so the panel's shape is clear from day one (a hover title alone would
+ * say nothing on touch).
  */
 export function PanelNav({
   role,
@@ -30,67 +34,127 @@ export function PanelNav({
 }) {
   const pathname = usePathname();
   const ref = useRef<HTMLElement>(null);
-  // the owner's 14 sections can overflow a short phone: keep the current one in view on open
+  const groups = navFor(role);
+  const current = groups.find((g) => !g.caption && g.items.some((i) => isCurrent(i, pathname)))
+    ?.key as GroupKey | undefined;
+  const [open, setOpen] = useState<GroupKey | null>(current ?? null);
+  // moving to another group's page opens that group (state adjusted during render, not in an effect)
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    setSeen(current);
+    setOpen(current ?? null);
+  }
+  // an open group can overflow a short phone: keep the current section in view
   useEffect(() => {
     ref.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
   }, [pathname]);
-  return (
-    <nav ref={ref} aria-label={t.nav.label} className="grid gap-2.5 lg:gap-4">
-      {navFor(role).map((group) => (
-        <div key={group.key ?? 'top'}>
-          {group.key && (
-            <p className="px-3 pb-1 text-xs leading-4 font-medium text-muted-foreground">
-              {t.nav.groups[group.key]}
-            </p>
+
+  // 40 px rows in the sheet, 36 px in the desktop sidebar
+  const row =
+    'flex h-10 w-full items-center gap-2.5 rounded-button px-3 text-sm select-none lg:h-9';
+
+  const caption =
+    'px-3 pb-1 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase';
+
+  const item = (entry: NavItem) => {
+    const { key, icon: Icon, href } = entry;
+    const label = t.nav[key];
+    const icon = <Icon className="size-[18px] shrink-0" strokeWidth={1.5} aria-hidden />;
+    if (!href) {
+      return (
+        <li key={key}>
+          <span
+            aria-disabled="true"
+            title={t.nav.soon}
+            className={cn(row, 'cursor-default text-muted-foreground')}
+          >
+            {icon}
+            <span className="min-w-0 truncate">{label}</span>
+            <span className="ml-auto shrink-0 text-xs text-muted-foreground">{t.nav.soonTag}</span>
+          </span>
+        </li>
+      );
+    }
+    const active = isCurrent(entry, pathname);
+    return (
+      <li key={key}>
+        <Link
+          href={href}
+          onClick={onNavigate}
+          aria-current={active ? 'page' : undefined}
+          className={cn(
+            row,
+            'font-medium transition-colors duration-150',
+            active
+              ? 'bg-primary font-semibold text-primary-foreground'
+              : 'text-foreground hover:bg-field active:bg-field',
           )}
-          <ul className="grid gap-0.5">
-            {group.items.map(({ key, icon: Icon, href }) => {
-              const label = t.nav[key];
-              // 40 px rows in the sheet, 32 px in the desktop sidebar (14 sections fit 768 px)
-              const base =
-                'flex h-10 items-center gap-2.5 rounded-button px-3 text-sm select-none lg:h-8';
-              const icon = <Icon className="size-[18px] shrink-0" strokeWidth={1.5} aria-hidden />;
-              if (!href) {
-                return (
-                  <li key={key}>
-                    <span
-                      aria-disabled="true"
-                      title={t.nav.soon}
-                      className={cn(base, 'cursor-default text-muted-foreground')}
-                    >
-                      {icon}
-                      <span className="min-w-0 truncate">{label}</span>
-                      <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                        {t.nav.soonTag}
-                      </span>
-                    </span>
-                  </li>
-                );
-              }
-              const active = isActive(href, pathname);
-              return (
-                <li key={key}>
-                  <Link
-                    href={href}
-                    onClick={onNavigate}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      base,
-                      'font-medium transition-colors duration-150',
-                      active
-                        ? 'bg-primary font-semibold text-primary-foreground'
-                        : 'text-foreground hover:bg-field active:bg-field',
-                    )}
-                  >
-                    {icon}
-                    <span className="min-w-0 truncate">{label}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+        >
+          {icon}
+          <span className="min-w-0 truncate">{label}</span>
+        </Link>
+      </li>
+    );
+  };
+
+  return (
+    <nav ref={ref} aria-label={t.nav.label} className="grid gap-0.5">
+      {groups.map((group, index) => {
+        const { key, items } = group;
+        const gap = index > 0 && 'mt-4';
+        if (group.caption) {
+          return (
+            <div key={key} className={cn(gap)}>
+              <p className={caption}>{t.nav.groups[key]}</p>
+              <ul className="grid gap-0.5">{items.map(item)}</ul>
+            </div>
+          );
+        }
+        const id = `nav-group-${key}`;
+        const groupKey = key as GroupKey;
+        const Icon = GROUP_ICONS[groupKey];
+        const isOpen = open === groupKey;
+        return (
+          <div key={key} className={cn(group.heading && gap)}>
+            {group.heading && <p className={caption}>{t.nav.groups[group.heading]}</p>}
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-controls={id}
+              onClick={() => setOpen(isOpen ? null : groupKey)}
+              className={cn(
+                row,
+                'cursor-pointer font-medium transition-colors duration-150 hover:bg-field active:bg-field',
+              )}
+            >
+              <Icon className="size-[18px] shrink-0" strokeWidth={1.5} aria-hidden />
+              <span className="min-w-0 truncate">{t.nav.groups[key]}</span>
+              <ChevronDown
+                className={cn(
+                  'ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-200',
+                  isOpen && 'rotate-180',
+                )}
+                strokeWidth={1.5}
+                aria-hidden
+              />
+            </button>
+            <div
+              id={id}
+              inert={!isOpen}
+              className={cn(
+                'grid transition-[grid-template-rows] duration-200 motion-reduce:transition-none',
+                isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
+              )}
+            >
+              <div className="overflow-hidden">
+                <ul className="my-1 ml-[21px] grid gap-0.5 border-l border-border pl-2">
+                  {items.map(item)}
+                </ul>
+              </div>
+            </div>
+          </div>
+        );
+      })}
     </nav>
   );
 }

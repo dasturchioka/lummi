@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { DateInput } from './date-input';
 import { cn } from '@/lib/utils';
 
 /**
@@ -7,6 +8,8 @@ import { cn } from '@/lib/utils';
  * 16 px text on touch stops iOS zoom.
  */
 export function Input({ className, ...props }: React.ComponentProps<'input'>) {
+  // the panel draws its own calendar
+  if (props.type === 'date') return <DateInput className={className} {...props} />;
   return (
     <input
       className={cn(

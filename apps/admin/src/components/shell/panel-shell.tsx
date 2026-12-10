@@ -1,7 +1,9 @@
 import type { StaffDto } from '@lummi/contracts';
 import type { AdminMessages } from '@/lib/i18n';
 import { getTheme } from '@/lib/theme';
+import { AutoRefresh } from './auto-refresh';
 import { MobileBar } from './mobile-bar';
+import { SettingsTabs } from './settings-tabs';
 import { Sidebar } from './sidebar';
 
 /**
@@ -27,6 +29,8 @@ export async function PanelShell({
       <div className="min-w-0">
         <MobileBar member={member} language={language} theme={theme} t={t} />
         <main className="mx-auto w-full max-w-[1120px] has-[[data-wide]]:max-w-[1680px] px-4 pt-6 pb-16 sm:px-6 lg:px-10 lg:pt-10">
+          <AutoRefresh />
+          <SettingsTabs role={member.role} t={t} />
           {children}
         </main>
       </div>

@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
 import { browserApi } from '@/lib/api';
+import { useSyncedState } from '@/lib/use-synced-state';
 
 type Ref = { id: number; code: string };
 type Draft = {
@@ -85,8 +86,8 @@ export function MarketingSpendView(props: {
 }) {
   const { language } = props;
   const m = marketingSpendMessages[language].marketingSpend;
-  const [campaigns, setCampaigns] = useState(props.initialCampaigns);
-  const [expenses, setExpenses] = useState(props.initialExpenses);
+  const [campaigns, setCampaigns] = useSyncedState(props.initialCampaigns);
+  const [expenses, setExpenses] = useSyncedState(props.initialExpenses);
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null);
   const money = (n: number) => formatMoney(n, language);
 
@@ -311,7 +312,9 @@ function ExpenseSection({
   const [comment, setComment] = useState('');
   const [failed, setFailed] = useState(false);
   const money = (n: number) => formatMoney(n, language);
+  const [busy, setBusy] = useState(false);
   const add = async () => {
+    setBusy(true);
     setFailed(false);
     const res = await browserApi.marketing.createExpense({
       body: {
@@ -327,6 +330,7 @@ function ExpenseSection({
       setComment('');
       await onChanged();
     } else setFailed(true);
+    setBusy(false);
   };
   return (
     <>
@@ -368,7 +372,7 @@ function ExpenseSection({
         </Field>
         {failed && <Notice title={e.failed} icon="alert" />}
         <div>
-          <Button onClick={add} disabled={!(Number(amount) >= 1)}>
+          <Button onClick={add} disabled={busy || !(Number(amount) >= 1)}>
             {e.add}
           </Button>
         </div>
@@ -436,9 +440,9 @@ function GiftSection({
   const [ml, setMl] = useState<'10' | '30' | '50'>('30');
   const [qty, setQty] = useState('1');
   const [campaign, setCampaign] = useState('');
-  const [state, setState] = useState<'idle' | 'failed'>('idle');
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed' | 'short'>('idle');
   const give = async () => {
-    setState('idle');
+    setState('busy');
     const res = await browserApi.marketing.gift({
       body: {
         spentOn: today(),
@@ -449,8 +453,11 @@ function GiftSection({
         comment: null,
       },
     });
-    if (res.status === 201) await onChanged();
-    else setState('failed');
+    if (res.status === 201) {
+      setQty('1');
+      await onChanged();
+      setState('done');
+    } else setState(res.status === 409 && res.body.code === 'stock_short' ? 'short' : 'failed');
   };
   return (
     <>
@@ -493,8 +500,17 @@ function GiftSection({
           </Field>
         </div>
         {state === 'failed' && <Notice title={g.failed} icon="alert" />}
+        {state === 'short' && <Notice title={g.short} icon="alert" />}
+        {state === 'done' && (
+          <p role="status" className="text-sm font-medium">
+            {g.done}
+          </p>
+        )}
         <div>
-          <Button onClick={give} disabled={fragrance === '' || !(Number(qty) >= 1)}>
+          <Button
+            onClick={give}
+            disabled={state === 'busy' || fragrance === '' || !(Number(qty) >= 1)}
+          >
             {g.give}
           </Button>
         </div>

@@ -25,6 +25,7 @@ import {
 } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { readLiquidStock } from '../catalog/catalog.service';
 import { readCostSettings } from '../cost/cost-settings';
 import { bottleCost } from '../cost/unit-cost';
 import { DB } from '../tokens';
@@ -34,7 +35,7 @@ import type { Edges } from '../edges';
 
 export type Failure = {
   ok: false;
-  reason: 'not_found' | 'invalid' | 'no_cost' | 'link_taken' | 'promo_taken';
+  reason: 'not_found' | 'invalid' | 'no_cost' | 'stock_short' | 'link_taken' | 'promo_taken';
   fields?: string[];
 };
 export type Result<T> = { ok: true; value: T } | Failure;
@@ -325,6 +326,14 @@ export class SpendService {
         boxed: true,
       }));
       const locked = await lockStock(tx, { fragranceIds: ids, links: linksOf(fills) });
+      // like an Uzum sale: the liquid reserved for customers' orders is not ours to give away
+      const stock = await readLiquidStock(tx, ids);
+      for (const id of ids) {
+        const need = body.items
+          .filter((i) => i.fragranceId === id)
+          .reduce((mg, i) => mg + stock.fill(id, i.ml) * i.qty, 0);
+        if (need > stock.free(id)) return fail('stock_short', ['items']);
+      }
       await applyStock(tx, locked, {
         fills,
         sign: -1,
