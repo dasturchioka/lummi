@@ -28,6 +28,9 @@ x-api-env: &api-env
   # «Подобрать аромат» (ADR 0066): optional; without a key the picks come back without the AI's text
   OPENAI_PICKER_API_KEY: ${OPENAI_PICKER_API_KEY:-}
   OPENAI_PICKER_MODEL: ${OPENAI_PICKER_MODEL:-gpt-6-luna}
+  # the picker's real bill in the admin panel; without both the spend is the calls × cost estimate
+  OPENAI_ADMIN_KEY: ${OPENAI_ADMIN_KEY:-}
+  OPENAI_PICKER_PROJECT_ID: ${OPENAI_PICKER_PROJECT_ID:-}
   INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?set INTERNAL_API_SECRET}
   # Only the userbot's network (ADR 0031, 0035): nothing on `lummi`, Caddy included, passes the check.
   INTERNAL_ALLOWED_CIDRS: 127.0.0.0/8,::1/128,${USERBOT_SUBNET:-172.28.1.0/24}

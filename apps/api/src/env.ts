@@ -109,6 +109,9 @@ export const envSchema = z
     /** «Подобрать аромат» (ADR 0066): optional everywhere. Its own key, else `OPENAI_API_KEY`; with neither the picks come back without the AI's text. */
     OPENAI_PICKER_API_KEY: z.string().min(1).optional(),
     OPENAI_PICKER_MODEL: z.string().min(1).default('gpt-6-luna'),
+    /** The picker's real bill (ADR 0066 §6): an organisation Admin key and the picker's project; both optional. */
+    OPENAI_ADMIN_KEY: z.string().min(1).optional(),
+    OPENAI_PICKER_PROJECT_ID: z.string().min(1).optional(),
     REDIS_URL: z.string().min(1).default('redis://127.0.0.1:6379'),
     /** Shared secret of the internal endpoints the userbot calls (ADR 0031); unset = they answer 404. */
     INTERNAL_API_SECRET: z

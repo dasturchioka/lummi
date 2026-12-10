@@ -51,6 +51,8 @@ export interface PickerAi {
   write(input: PickerAiInput, timeoutMs: number): Promise<unknown>;
   /** The next chat turn: parsed JSON, unchecked (`sanitizeChat` validates it), or a throw. */
   chat(input: PickerChatInput, timeoutMs: number): Promise<unknown>;
+  /** What the provider billed since `since`, in US dollars; null when we may not ask. */
+  costUsd(since: Date, timeoutMs: number): Promise<number | null>;
 }
 
 export class UnconfiguredPickerAi implements PickerAi {
@@ -60,6 +62,9 @@ export class UnconfiguredPickerAi implements PickerAi {
   }
   chat(): Promise<unknown> {
     return Promise.reject(new Error('PickerAi is not configured'));
+  }
+  costUsd(): Promise<null> {
+    return Promise.resolve(null);
   }
 }
 
@@ -158,6 +163,8 @@ export interface OpenAiPickerOptions {
   model: string;
   baseUrl?: string;
   fetch?: typeof fetch;
+  /** Both, or the costs are not asked: the key reads the whole organisation's bill. */
+  billing?: { adminKey: string; projectId: string } | undefined;
 }
 
 /**
@@ -240,6 +247,41 @@ export class OpenAiPickerAi implements PickerAi {
     return this.ask(this.buildChatRequest(input), timeoutMs);
   }
 
+  /** `GET /v1/organization/costs`, daily buckets, only our project's lines counted. */
+  async costUsd(since: Date, timeoutMs: number): Promise<number | null> {
+    const billing = this.opts.billing;
+    if (!billing) return null;
+    const base = (this.opts.baseUrl ?? 'https://api.openai.com').replace(/\/$/, '');
+    let total = 0;
+    let page: string | null = null;
+    do {
+      const query = new URLSearchParams({
+        start_time: String(Math.floor(since.getTime() / 1000)),
+        limit: '31',
+        project_ids: billing.projectId,
+        group_by: 'project_id',
+        ...(page ? { page } : {}),
+      });
+      const res = await (this.opts.fetch ?? fetch)(`${base}/v1/organization/costs?${query}`, {
+        headers: { authorization: `Bearer ${billing.adminKey}` },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!res.ok) throw new Error(`OpenAI costs answered ${res.status}`);
+      const body = (await res.json()) as {
+        data?: { results?: { project_id?: string | null; amount?: { value?: unknown } }[] }[];
+        has_more?: boolean;
+        next_page?: string | null;
+      };
+      if (!body.data) throw new Error('OpenAI costs answered without data');
+      for (const r of body.data.flatMap((b) => b.results ?? [])) {
+        // counted by us too: a filter ignored by the provider must not add other projects
+        if (r.project_id === billing.projectId) total += Number(r.amount?.value) || 0;
+      }
+      page = body.has_more ? (body.next_page ?? null) : null;
+    } while (page);
+    return total;
+  }
+
   private async ask(request: object, timeoutMs: number): Promise<unknown> {
     const base = (this.opts.baseUrl ?? 'https://api.openai.com').replace(/\/$/, '');
     const res = await (this.opts.fetch ?? fetch)(`${base}/v1/responses`, {
@@ -279,9 +321,17 @@ export function createPickerAi(env: {
   OPENAI_API_KEY?: string | undefined;
   OPENAI_PICKER_MODEL: string;
   OPENAI_BASE_URL: string;
+  OPENAI_ADMIN_KEY?: string | undefined;
+  OPENAI_PICKER_PROJECT_ID?: string | undefined;
 }): PickerAi {
+  const { OPENAI_ADMIN_KEY: adminKey, OPENAI_PICKER_PROJECT_ID: projectId } = env;
   const apiKey = env.OPENAI_PICKER_API_KEY ?? env.OPENAI_API_KEY;
   return apiKey
-    ? new OpenAiPickerAi({ apiKey, model: env.OPENAI_PICKER_MODEL, baseUrl: env.OPENAI_BASE_URL })
+    ? new OpenAiPickerAi({
+        apiKey,
+        model: env.OPENAI_PICKER_MODEL,
+        baseUrl: env.OPENAI_BASE_URL,
+        billing: adminKey && projectId ? { adminKey, projectId } : undefined,
+      })
     : new UnconfiguredPickerAi();
 }

@@ -407,6 +407,7 @@ describe('the AI is optional', () => {
       budgetReached: true,
       spentThisMonth: 120,
       callsThisMonth: 2,
+      billed: null,
       monthlyBudget: 100,
     });
     // the 1st of the next month in Tashkent

@@ -58,6 +58,8 @@ interface Loaded {
   name: string;
 }
 
+const BILL_FOR_MS = 10 * 60_000;
+
 const lockOf = (customerId: number) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${`picker:${customerId}`}, 0))`;
 
@@ -184,6 +186,30 @@ export class PickerService {
     return { spent: Number(row?.spent ?? 0), calls: Number(row?.calls ?? 0) };
   }
 
+  private bill: { month: number; at: number; usd: number | null } | null = null;
+
+  /**
+   * The provider's bill for the Tashkent month, asked at most every ten minutes. A failure keeps
+   * the last figure; null leaves the estimate alone. Never call it inside a transaction.
+   */
+  async billed(now: Date): Promise<{ usd: number; som: number } | null> {
+    const month = tashkentMonthStart(now);
+    if (this.bill?.month !== month.getTime() || now.getTime() - this.bill.at >= BILL_FOR_MS) {
+      const last = this.bill?.month === month.getTime() ? this.bill.usd : null;
+      this.bill = { month: month.getTime(), at: now.getTime(), usd: last };
+      try {
+        // OpenAI's days are UTC: ask from the UTC midnight of the month's 1st
+        const first = formatLocalDate(tashkentDay(month));
+        this.bill.usd = await this.edges.pickerAi.costUsd(new Date(`${first}T00:00:00Z`), 5000);
+      } catch (error) {
+        this.logger.warn(`picker AI costs not read: ${(error as Error).message}`);
+      }
+    }
+    if (this.bill.usd === null) return null;
+    const { 'picker.usdRate': rate } = await readSettings(this.db, ['picker.usdRate']);
+    return { usd: this.bill.usd, som: Math.round(this.bill.usd * rate) };
+  }
+
   // ---- responses
 
   private async result(
@@ -307,6 +333,7 @@ export class PickerService {
     if ((await this.usedToday(this.db, customerId, now)) >= early['picker.dailyLimit'])
       return { ok: false, status: 429, code: 'daily_limit' };
     const { loaded, price30 } = await this.load();
+    const billedSom = (await this.billed(now))?.som ?? 0;
 
     const step = await this.db.transaction(async (tx) => {
       await tx.execute(lockOf(customerId));
@@ -372,7 +399,10 @@ export class PickerService {
       // the AI part: configured, something to write about, and the month's budget not spent
       const month = await this.monthSpend(tx, now);
       const callAi =
-        ai.configured && picked.ids.length > 0 && month.spent < s['picker.monthlyBudget'];
+        ai.configured &&
+        picked.ids.length > 0 &&
+        // the bill lags by hours, so the estimate still counts
+        Math.max(month.spent, billedSom) < s['picker.monthlyBudget'];
       const cost = callAi ? s['picker.costPerCallSom'] : 0;
       const state: PickerState = {
         current: picked.ids.map((fragranceId) => ({ fragranceId, why: null })),

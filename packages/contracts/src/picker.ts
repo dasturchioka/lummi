@@ -111,6 +111,10 @@ export const adminPickerSchema = z.object({
   /** Estimated so'm spent on AI this Tashkent month, and the calls behind it. */
   spentThisMonth: z.number().int().nonnegative(),
   callsThisMonth: z.number().int().nonnegative(),
+  /** OpenAI's own bill for the picker's project this month; null without an Admin key or on error. */
+  billed: z
+    .object({ usd: z.number().nonnegative(), som: z.number().int().nonnegative() })
+    .nullable(),
   budgetReached: z.boolean(),
   sessions30d: z.number().int().nonnegative(),
   /** Sessions in the last 30 days with a purchase of a picked fragrance, and their share (0..1). */

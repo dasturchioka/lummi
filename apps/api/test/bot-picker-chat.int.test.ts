@@ -191,6 +191,17 @@ describe('the chat', () => {
     expect(t.edges.pickerAi.chats).toHaveLength(2);
   });
 
+  it('stops when OpenAI’s own bill reaches the budget', async () => {
+    await setting('picker.monthlyBudget', 200_000);
+    t.edges.pickerAi.billedUsd = 20;
+    // the bill is cached for ten minutes
+    t.edges.clock.advance(11 * 60_000);
+    await write('atir kerak');
+    t.edges.pickerAi.billedUsd = null;
+    t.edges.clock.advance(11 * 60_000);
+    expect(t.edges.pickerAi.chats).toHaveLength(0);
+  });
+
   it('stays silent without a key or while the picker is off', async () => {
     t.edges.pickerAi.configured = false;
     await write('/start');
