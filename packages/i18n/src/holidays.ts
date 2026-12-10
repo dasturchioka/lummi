@@ -8,8 +8,7 @@ export const holidaysMessages = defineMessages(
   {
     holidays: {
       title: 'Праздники',
-      description:
-        'Кампания к празднику: даты, кому, какая скидка и текст. При запуске каждый клиент из аудитории получает личный код: он работает только у него и только в даты кампании. Сообщение уходит через общую очередь уведомлений (лимит, тихие часы и отписка действуют).',
+      description: 'Личный код скидки и сообщение каждому.',
       create: 'Новая кампания',
       empty: 'Кампаний пока нет.',
       status: {
@@ -41,8 +40,7 @@ export const holidaysMessages = defineMessages(
         minOrderTotal: 'Минимальная сумма заказа, сум',
         textRu: 'Текст на русском',
         textUz: 'Текст на узбекском',
-        textHint:
-          'Напишите {code} там, где должен стоять личный код. Если не написать, код добавится отдельной строкой.',
+        textHint: 'Вместо {code} подставится личный код.',
         save: 'Сохранить черновик',
         saved: 'Сохранено',
         cancel: 'Отмена',
@@ -50,8 +48,7 @@ export const holidaysMessages = defineMessages(
       },
       audienceNow: 'Сейчас в аудитории: {total}, им можно написать: {reachable}.',
       launch: 'Запустить',
-      launchConfirm:
-        'Каждому клиенту из аудитории будет создан личный код и поставлено в очередь сообщение. Запуск один раз, потом кампанию нельзя изменить. Запустить?',
+      launchConfirm: 'Коды создадутся, сообщения уйдут. Потом изменить нельзя. Запустить?',
       launchFailed: 'Не запустилось. Возможно, последний день уже прошёл.',
       edit: 'Изменить',
       remove: 'Удалить',
@@ -75,8 +72,7 @@ export const holidaysMessages = defineMessages(
   {
     holidays: {
       title: 'Bayramlar',
-      description:
-        'Bayram kampaniyasi: sanalar, kimga, qanday chegirma va matn. Ishga tushirilganda auditoriyadagi har bir mijoz shaxsiy kod oladi: u faqat unda va faqat kampaniya sanalarida ishlaydi. Xabar umumiy bildirishnoma navbati orqali ketadi (limit, tinch soatlar va obunani bekor qilish amal qiladi).',
+      description: 'Har mijozga shaxsiy chegirma kodi va xabar.',
       create: 'Yangi kampaniya',
       empty: 'Hozircha kampaniya yoʻq.',
       status: {
@@ -108,8 +104,7 @@ export const holidaysMessages = defineMessages(
         minOrderTotal: 'Buyurtmaning eng kam summasi, soʻm',
         textRu: 'Ruscha matn',
         textUz: 'Oʻzbekcha matn',
-        textHint:
-          'Shaxsiy kod turishi kerak boʻlgan joyga {code} deb yozing. Yozilmasa, kod alohida qatorga qoʻshiladi.',
+        textHint: '{code} oʻrniga shaxsiy kod qoʻyiladi.',
         save: 'Qoralamani saqlash',
         saved: 'Saqlandi',
         cancel: 'Bekor qilish',
@@ -118,7 +113,7 @@ export const holidaysMessages = defineMessages(
       audienceNow: 'Hozir auditoriyada: {total}, yozish mumkin: {reachable}.',
       launch: 'Ishga tushirish',
       launchConfirm:
-        'Auditoriyadagi har bir mijozga shaxsiy kod yaratiladi va xabar navbatga qoʻyiladi. Ishga tushirish bir marta, keyin kampaniyani oʻzgartirib boʻlmaydi. Ishga tushiraymi?',
+        'Kodlar yaratilib, xabar yuboriladi. Keyin oʻzgartirib boʻlmaydi. Ishga tushiraymi?',
       launchFailed: 'Ishga tushmadi. Oxirgi kun oʻtib ketgan boʻlishi mumkin.',
       edit: 'Oʻzgartirish',
       remove: 'Oʻchirish',

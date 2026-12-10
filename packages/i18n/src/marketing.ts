@@ -33,10 +33,9 @@ export const marketingMessages = defineMessages(
       optedIn: 'Готово, предложения снова будут приходить.',
       admin: {
         title: 'Уведомления',
-        description:
-          'Что бот присылает клиентам сам. Включается и настраивается в настройках; здесь видно, сколько ушло, и можно заменить текст.',
+        description: 'Автоматические сообщения бота.',
         settingsLink: 'Открыть настройки',
-        limits: 'Не больше {day} в день и {week} в неделю, с {from}:00 до {to}:00 по Ташкенту.',
+        limits: 'До {day} в день и {week} в неделю, {from}:00–{to}:00.',
         optedOut: 'Отказались от предложений: {n}',
         on: 'Включено',
         off: 'Выключено',
@@ -100,11 +99,9 @@ export const marketingMessages = defineMessages(
       optedIn: 'Tayyor, takliflar yana keladi.',
       admin: {
         title: 'Bildirishnomalar',
-        description:
-          'Bot mijozlarga oʻzi yuboradigan xabarlar. Sozlamalarda yoqiladi va sozlanadi; bu yerda nechta ketgani koʻrinadi va matnni almashtirish mumkin.',
+        description: 'Botning avtomatik xabarlari.',
         settingsLink: 'Sozlamalarni ochish',
-        limits:
-          'Kuniga {day} tadan, haftasiga {week} tadan koʻp emas, Toshkent vaqti bilan {from}:00 dan {to}:00 gacha.',
+        limits: 'Kuniga {day}, haftasiga {week} tagacha, {from}:00–{to}:00.',
         optedOut: 'Takliflardan voz kechganlar: {n}',
         on: 'Yoqilgan',
         off: 'Oʻchiq',

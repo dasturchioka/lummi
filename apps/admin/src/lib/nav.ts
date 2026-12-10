@@ -2,6 +2,7 @@ import type { StaffDto } from '@lummi/contracts';
 import {
   BanknoteArrowDown,
   Bot,
+  Boxes,
   BellRing,
   PartyPopper,
   Wallet,
@@ -23,8 +24,11 @@ import {
   ShoppingBag,
   ShoppingBasket,
   SlidersHorizontal,
+  Settings,
   Store,
+  Target,
   TicketPercent,
+  TrendingUp,
   UserCog,
   UserPlus,
   Users,
@@ -37,7 +41,7 @@ import { fill } from './utils';
 type Role = StaffDto['role'];
 type NavKey = Exclude<
   keyof AdminMessages['nav'],
-  'label' | 'menu' | 'close' | 'soon' | 'soonTag' | 'signOut' | 'groups'
+  'label' | 'menu' | 'close' | 'soon' | 'soonTag' | 'signOut' | 'groups' | 'general'
 >;
 
 export type NavItem = {
@@ -46,11 +50,29 @@ export type NavItem = {
   /** `null` until the ticket that builds the section sets its route; shown as "coming later". */
   href: string | null;
   roles: readonly Role[];
+  /** Pages reached through this item's tabs; the item stays current on them. */
+  tabs?: NavItem[];
 };
-export type NavGroup = { key: keyof AdminMessages['nav']['groups'] | null; items: NavItem[] };
+type GroupKey = Exclude<keyof AdminMessages['nav']['groups'], 'departments'>;
+
+export type NavGroup = {
+  key: GroupKey;
+  items: NavItem[];
+  /** A caption over plain rows, instead of a collapsible header. */
+  caption?: boolean;
+  /** A caption over this and the collapsible groups after it. */
+  heading?: 'departments';
+};
 
 const ALL: readonly Role[] = ['owner', 'manager'];
 const OWNER: readonly Role[] = ['owner'];
+
+/** The icon on each group's collapsible header. */
+export const GROUP_ICONS: Record<'sales' | 'shop' | 'marketing', LucideIcon> = {
+  sales: TrendingUp,
+  shop: Boxes,
+  marketing: Target,
+};
 
 /**
  * The panel's sections, in menu order. Roles follow ADR 0017: managers handle orders, stock and
@@ -58,9 +80,18 @@ const OWNER: readonly Role[] = ['owner'];
  * what a role can't open. A later ticket fills its section by setting `href`.
  */
 export const NAV: NavGroup[] = [
-  { key: null, items: [{ key: 'home', icon: House, href: '/', roles: ALL }] },
+  {
+    key: 'overview',
+    caption: true,
+    items: [
+      { key: 'home', icon: House, href: '/', roles: ALL },
+      { key: 'reports', icon: ChartColumn, href: '/reports', roles: OWNER },
+      { key: 'profitability', icon: Calculator, href: '/profitability', roles: OWNER },
+    ],
+  },
   {
     key: 'sales',
+    heading: 'departments',
     items: [
       { key: 'orders', icon: ShoppingBag, href: '/orders', roles: ALL },
       { key: 'credits', icon: BanknoteArrowDown, href: '/credits', roles: ALL },
@@ -94,24 +125,36 @@ export const NAV: NavGroup[] = [
       { key: 'notifications', icon: BellRing, href: '/notifications', roles: OWNER },
     ],
   },
+  // apart from the day's work: the shop's settings, and every member's own account (ADR 0038)
   {
     key: 'manage',
+    caption: true,
     items: [
-      { key: 'reports', icon: ChartColumn, href: '/reports', roles: OWNER },
-      { key: 'profitability', icon: Calculator, href: '/profitability', roles: OWNER },
-      { key: 'shopCard', icon: CreditCard, href: '/shop-card', roles: OWNER },
-      { key: 'settings', icon: SlidersHorizontal, href: '/settings', roles: OWNER },
-      { key: 'mcp', icon: Bot, href: '/claude', roles: OWNER },
-      { key: 'audit', icon: ScrollText, href: '/audit', roles: OWNER },
-      { key: 'staff', icon: UserCog, href: '/staff', roles: OWNER },
+      {
+        key: 'settings',
+        icon: Settings,
+        href: '/settings',
+        roles: OWNER,
+        tabs: [
+          { key: 'settings', icon: SlidersHorizontal, href: '/settings', roles: OWNER },
+          { key: 'shopCard', icon: CreditCard, href: '/shop-card', roles: OWNER },
+          { key: 'staff', icon: UserCog, href: '/staff', roles: OWNER },
+          { key: 'audit', icon: ScrollText, href: '/audit', roles: OWNER },
+          { key: 'mcp', icon: Bot, href: '/claude', roles: OWNER },
+        ],
+      },
+      { key: 'profile', icon: CircleUserRound, href: '/profile', roles: ALL },
     ],
   },
-  // every member's own account: password and «Привязать Telegram» (ADR 0038)
-  {
-    key: 'account',
-    items: [{ key: 'profile', icon: CircleUserRound, href: '/profile', roles: ALL }],
-  },
 ];
+
+/** Every page of the menu, tabbed ones included (each once). */
+export const NAV_PAGES: NavItem[] = NAV.flatMap((g) => g.items).flatMap((i) => i.tabs ?? [i]);
+
+/** Whether `item` or one of its tabs owns `pathname`. */
+export function isCurrent(item: NavItem, pathname: string) {
+  return (item.tabs ?? [item]).some((i) => i.href && isActive(i.href, pathname));
+}
 
 export function navFor(role: Role): NavGroup[] {
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter(
@@ -126,9 +169,9 @@ export function navFor(role: Role): NavGroup[] {
  */
 export function opensFor(role: Role, t: AdminMessages): string {
   const keys = (r: Role) =>
-    NAV.flatMap((g) => g.items)
-      .filter((i) => i.roles.includes(r) && i.key !== 'home' && i.key !== 'profile')
-      .map((i) => i.key);
+    NAV_PAGES.filter((i) => i.roles.includes(r) && i.key !== 'home' && i.key !== 'profile').map(
+      (i) => i.key,
+    );
   if (role === 'owner') return t.staff.opensOwner;
   return fill(t.staff.opensManager, {
     sections: keys(role)

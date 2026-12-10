@@ -102,7 +102,8 @@ export function SalesStrip({
     icon: LucideIcon;
     label: string;
     value: string;
-    delta: string;
+    /** Left out when there is nothing to compare with. */
+    delta: string | undefined;
     href: string;
   }[] = [
     {
@@ -110,7 +111,7 @@ export function SalesStrip({
       icon: ShoppingBag,
       label: s.orders,
       value: String(now.orders),
-      delta: countChange(now.orders, before.orders),
+      delta: now.orders || before.orders ? countChange(now.orders, before.orders) : undefined,
       href: paidList,
     },
     {
@@ -118,7 +119,7 @@ export function SalesStrip({
       icon: BanknoteArrowDown,
       label: s.received,
       value: money(now.received),
-      delta: change(now.received, before.received) ?? s.noBase,
+      delta: change(now.received, before.received) ?? undefined,
       href: paidList,
     },
     {
@@ -126,7 +127,7 @@ export function SalesStrip({
       icon: ReceiptText,
       label: s.average,
       value: now.average === null ? '—' : money(now.average),
-      delta: change(now.average, before.average) ?? s.noBase,
+      delta: change(now.average, before.average) ?? undefined,
       href: paidList,
     },
     {
@@ -134,7 +135,7 @@ export function SalesStrip({
       icon: Wallet,
       label: s.week,
       value: money(week.net),
-      delta: weekChange ? fill(s.weekVs, { delta: weekChange }) : s.noBase,
+      delta: weekChange ? fill(s.weekVs, { delta: weekChange }) : undefined,
       href: listHref('/reports', { from: week.from, to: week.to }),
     },
   ];
@@ -197,7 +198,7 @@ export function SalesStrip({
                 <StatAmount text={f.value} />
               </Settle>
             }
-            note={<Settle value={f.delta} />}
+            note={f.delta && <Settle value={f.delta} />}
             aside={f.key === 'week' ? bars : undefined}
             href={f.href}
           />
@@ -290,11 +291,6 @@ export function QueueCard({
                 )}
               >
                 {row.label}
-              </span>
-              <span
-                className={cn('block text-small text-muted-foreground', !zero && 'max-sm:hidden')}
-              >
-                {row.hint}
               </span>
             </span>
             <span

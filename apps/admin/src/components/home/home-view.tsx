@@ -47,6 +47,7 @@ export function HomeView({
   const router = useRouter();
   const [load, setLoad] = useState<Load>({ data: null, failed: false });
   const [retrying, setRetrying] = useState(false);
+  const [periodSlot, setPeriodSlot] = useState<HTMLElement | null>(null);
   const { refresh } = useVisiblePoll(
     async (signal) => {
       try {
@@ -94,8 +95,8 @@ export function HomeView({
   if (data) {
     body = (
       <>
+        {owner && <MoneyBlock language={language} controlsSlot={periodSlot} />}
         {owner && <SalesStrip copy={copy} language={language} data={owner} />}
-        {owner && <MoneyBlock language={language} />}
         {owner && <MarketingMonthRow language={language} />}
         {data.cardMissing && data.role === 'manager' && <NoCardLine copy={copy} />}
         <NowBlock
@@ -150,6 +151,7 @@ export function HomeView({
       <PageHeader
         title={title}
         description={data ? fill(copy.updated, { date, time: data.at.time }) : date}
+        actions={role === 'owner' ? <div ref={setPeriodSlot} /> : undefined}
       />
       <div className="space-y-4" aria-busy={!data && !load.failed}>
         {body}

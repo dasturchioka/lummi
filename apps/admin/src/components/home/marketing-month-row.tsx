@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { browserApi } from '@/lib/api';
+import { useVisiblePoll } from '@/lib/use-visible-poll';
 
 /**
  * The owner's «Маркетинг за месяц» (TZ Etap 2 §2.13 п. 6, ADR 0063): what the month so far has
@@ -22,22 +23,24 @@ export function MarketingMonthRow({ language }: { language: Language }) {
   const [month, setMonth] = useState<MarketingMonth | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
-  const load = useCallback(async () => {
-    setState('loading');
+  /** `quiet` is the timed refresh: a failure keeps what is shown. */
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setState('loading');
     try {
       const res = await browserApi.finance.marketingMonth();
       if (res.status === 200) {
         setMonth(res.body);
         setState('ready');
-      } else setState('error');
+      } else if (!quiet) setState('error');
     } catch {
-      setState('error');
+      if (!quiet) setState('error');
     }
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
+  useVisiblePoll(() => load(true));
 
   const money = (n: number) => formatMoney(n, language);
   const pick = (p: MarketingMonthPick | null) =>
@@ -79,7 +82,7 @@ export function MarketingMonthRow({ language }: { language: Language }) {
           <Cell
             label={m.cac}
             value={month.overallCac === null ? '—' : money(month.overallCac)}
-            note={m.cacNote}
+            hint={m.cacNote}
           />
           <Cell label={m.best} {...pick(month.best)} />
           <Cell label={m.worst} {...pick(month.worst)} />
@@ -89,9 +92,20 @@ export function MarketingMonthRow({ language }: { language: Language }) {
   );
 }
 
-function Cell({ label, value, note }: { label: string; value: string; note?: string }) {
+function Cell({
+  label,
+  value,
+  note,
+  hint,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  /** How the figure is counted, on hover. */
+  hint?: string;
+}) {
   return (
-    <Card className="p-4">
+    <Card className="p-4" title={hint}>
       <div className="text-[13px] text-muted-foreground">{label}</div>
       <div className="mt-1 font-semibold text-[18px] tabular-nums break-words">{value}</div>
       {note ? <div className="mt-1 text-[13px] text-muted-foreground">{note}</div> : null}
