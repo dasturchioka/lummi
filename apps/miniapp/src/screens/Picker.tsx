@@ -1,3 +1,6 @@
+import { showBackButton } from '../lib/back-button';
+import { usePrefs } from '../lib/prefs';
+import { freshen, keepRequest, kept, type Phase } from '../picker/kept';
 import {
   PICKER_AUDIENCES,
   PICKER_BUDGETS,
@@ -10,14 +13,14 @@ import {
 } from '@lummi/contracts';
 import { fill } from '@lummi/i18n';
 import { useRouter } from '@tanstack/react-router';
-import { useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { goBackOrCatalog, useOpenFragrance } from '../lib/navigation';
 import { PickerResultSkeleton } from '../picker/Skeleton';
 import {
   usePickerRequests,
   usePickerText,
   useMyPicker,
-  type PickerFailure,
+  type PickerOutcome,
 } from '../picker/queries';
 import { Result } from '../picker/Result';
 import { Button } from '../ui/Button';
@@ -30,13 +33,6 @@ import { EmptyState } from '../ui/States';
 const STEPS = ['audience', 'season', 'tastes', 'intensity', 'budget'] as const;
 type StepKey = (typeof STEPS)[number];
 const TASTES_MAX = 3;
-
-type Phase =
-  | { kind: 'survey'; step: number }
-  | { kind: 'question' }
-  | { kind: 'loading' }
-  | { kind: 'result' }
-  | { kind: 'error'; failure: PickerFailure };
 
 /** One big button of a question: 56 px tall at least, the chosen one in the primary fill. */
 function Choice({
@@ -119,24 +115,66 @@ export function Picker() {
   const open = useOpenFragrance();
   const p = usePickerText();
   const mine = useMyPicker();
+  const { language } = usePrefs();
   const { start } = usePickerRequests();
-  const [phase, setPhase] = useState<Phase>({ kind: 'survey', step: 0 });
-  const [answers, setAnswers] = useState<Partial<PickerAnswers>>({});
-  const [question, setQuestion] = useState('');
-  const [result, setResult] = useState<PickerResultDto | null>(null);
-  const sending = useRef(false);
+  // «loading» comes back only while its request is still on the way
+  const [phase, setPhase] = useState<Phase>(() =>
+    kept.phase.kind === 'loading' && !kept.pending ? { kind: 'question' } : kept.phase,
+  );
+  const [answers, setAnswers] = useState<Partial<PickerAnswers>>(kept.answers);
+  const [question, setQuestion] = useState(kept.question);
+  const [result, setResult] = useState<PickerResultDto | null>(() =>
+    // the AI's texts are in one language: after a switch they are dropped, as the server does
+    kept.result && kept.language !== language
+      ? { ...kept.result, picks: kept.result.picks.map((x) => ({ ...x, why: null })) }
+      : kept.result,
+  );
+  useEffect(() => {
+    // a result already stripped keeps no text, so the new language is safe to record
+    // an error is not kept: a limit or a switched-off picker may be over by the next visit
+    Object.assign(kept, {
+      phase: phase.kind === 'error' ? { kind: 'question' } : phase,
+      answers,
+      question,
+      result,
+      language,
+    });
+  }, [phase, answers, question, result, language]);
 
-  const run = async (a: PickerAnswers, q: string) => {
-    if (sending.current) return;
-    sending.current = true;
+  // Telegram's and Android's back go one question back, not out of the survey
+  const previous: Phase | null =
+    phase.kind === 'question'
+      ? { kind: 'survey', step: STEPS.length - 1 }
+      : phase.kind === 'survey' && phase.step > 0
+        ? { kind: 'survey', step: phase.step - 1 }
+        : null;
+  const previousStep = previous?.kind === 'survey' ? previous.step : null;
+  useEffect(() => {
+    if (previousStep === null) return;
+    return showBackButton(true, () => setPhase({ kind: 'survey', step: previousStep }));
+  }, [previousStep]);
+
+  /** Shows what a request came to, if this screen is still the one waiting for it. */
+  const follow = (request: Promise<PickerOutcome>) => {
+    void request.then((out) => {
+      if (out.ok) {
+        setResult(out.result);
+        setPhase({ kind: 'result' });
+      } else setPhase({ kind: 'error', failure: out.failure });
+    });
+  };
+  // left during the wait and came back: the same request is awaited, not sent again
+  useEffect(() => {
+    if (kept.pending) follow(kept.pending);
+  }, []);
+
+  const run = (a: PickerAnswers, q: string) => {
+    if (kept.pending) return;
     setPhase({ kind: 'loading' });
     const text = q.trim();
-    const out = await start.mutateAsync({ answers: a, ...(text ? { question: text } : {}) });
-    sending.current = false;
-    if (out.ok) {
-      setResult(out.result);
-      setPhase({ kind: 'result' });
-    } else setPhase({ kind: 'error', failure: out.failure });
+    const request = start.mutateAsync({ answers: a, ...(text ? { question: text } : {}) });
+    keepRequest(request);
+    follow(request);
   };
 
   const complete = (): PickerAnswers | null => {
@@ -195,7 +233,7 @@ export function Picker() {
               </Button>
             ) : (
               <>
-                <Button block onClick={() => (a ? void run(a, question) : restart())}>
+                <Button block onClick={() => (a ? run(a, question) : restart())}>
                   {p.errors.retry}
                 </Button>
                 <Button block variant="secondary" onClick={restart}>
@@ -236,7 +274,12 @@ export function Picker() {
     return (
       <Screen tabBar={false}>
         <ScreenHeader title={p.title} />
-        <Result result={result} onChange={setResult} onRestart={restart} onOpen={open} />
+        <Result
+          result={freshen(result, mine.data?.profile, mine.isFetching)}
+          onChange={setResult}
+          onRestart={restart}
+          onOpen={open}
+        />
       </Screen>
     );
   }
@@ -269,7 +312,7 @@ export function Picker() {
             <Button
               block
               disabled={!a}
-              onClick={() => a && void run(a, question)}
+              onClick={() => a && run(a, question)}
               data-testid="picker-submit"
             >
               {p.question.submit}
@@ -278,7 +321,7 @@ export function Picker() {
               block
               variant="secondary"
               disabled={!a}
-              onClick={() => a && void run(a, '')}
+              onClick={() => a && run(a, '')}
               data-testid="picker-skip"
             >
               {p.question.skip}

@@ -1,3 +1,5 @@
+import { forgetPicker, freshen, keepRequest, kept } from './kept';
+import type { PickerOutcome } from './queries';
 import type {
   CartDto,
   FragranceListItem,
@@ -138,6 +140,7 @@ function renderIn(ui: ReactNode) {
   return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
+beforeEach(() => forgetPicker());
 beforeEach(() => {
   getPicker.mockResolvedValue(ok(mine()));
   referral.mockResolvedValue(ok({ enabled: false }));
@@ -540,5 +543,30 @@ describe('the entry and the profile', () => {
     renderIn(<PickerProfileCard />);
     fireEvent.click(await screen.findByTestId('profile-start'));
     expect(navigate).toHaveBeenCalledWith({ to: '/picker' });
+  });
+});
+
+describe('what is kept between visits', () => {
+  const result = (soldOut: boolean) =>
+    ({
+      id: 5,
+      picks: [{ why: null, fragrance: { slug: 'a', soldOut } }],
+    }) as unknown as PickerResultDto;
+
+  it('does not send a second request, and keeps the answer that came while away', async () => {
+    let done!: (o: PickerOutcome) => void;
+    keepRequest(new Promise<PickerOutcome>((r) => (done = r)));
+    expect(kept.pending).not.toBeNull();
+    done({ ok: true, result: result(false) });
+    await Promise.resolve();
+    expect(kept.pending).toBeNull();
+    expect(kept.phase).toEqual({ kind: 'result' });
+  });
+
+  it('shows today stock of a kept pick, and marks a vanished one sold out', () => {
+    const gone = { ...result(false), picks: [] };
+    expect(freshen(result(false), gone, false).picks[0]!.fragrance.soldOut).toBe(true);
+    expect(freshen(result(false), result(true), false).picks[0]!.fragrance.soldOut).toBe(true);
+    expect(freshen(result(false), gone, true).picks[0]!.fragrance.soldOut).toBe(false);
   });
 });

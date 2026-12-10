@@ -90,7 +90,7 @@ export function buildPickerPrompt(input: PickerAiInput): { system: string; user:
   return { system, user: lines.join('\n') };
 }
 
-export interface GeminiOptions {
+export interface OpenAiPickerOptions {
   apiKey: string;
   model: string;
   baseUrl?: string;
@@ -98,78 +98,92 @@ export interface GeminiOptions {
 }
 
 /**
- * Gemini over REST: `POST /v1beta/models/<model>:generateContent`, key in `x-goog-api-key`, a
- * system instruction, one user turn and JSON structured output (`responseMimeType` +
- * `responseJsonSchema`, one required string per candidate id).
+ * OpenAI over REST: `POST /v1/responses` with a strict JSON schema (one required string per
+ * candidate id), the system and user turns as input items.
  */
-export class GeminiPickerAi implements PickerAi {
+export class OpenAiPickerAi implements PickerAi {
   readonly configured = true;
-  constructor(private readonly opts: GeminiOptions) {}
+  constructor(private readonly opts: OpenAiPickerOptions) {}
 
   buildRequest(input: PickerAiInput) {
     const { system, user } = buildPickerPrompt(input);
-    const properties = Object.fromEntries(
-      input.candidates.map((c) => [String(c.id), { type: 'string' }]),
-    );
+    const ids = input.candidates.map((c) => String(c.id));
     return {
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
-      generationConfig: {
-        responseMimeType: 'application/json',
-        responseJsonSchema: {
-          type: 'object',
-          properties: {
-            why: {
-              type: 'object',
-              properties,
-              required: input.candidates.map((c) => String(c.id)),
+      model: this.opts.model,
+      input: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      // three short texts need no thinking; the limit still leaves room if a model does think
+      reasoning: { effort: 'none' },
+      max_output_tokens: 4096,
+      // nothing of a customer's request is kept at the provider
+      store: false,
+      text: {
+        format: {
+          type: 'json_schema',
+          name: 'picker_why',
+          strict: true,
+          schema: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['why'],
+            properties: {
+              why: {
+                type: 'object',
+                additionalProperties: false,
+                required: ids,
+                properties: Object.fromEntries(ids.map((id) => [id, { type: 'string' }])),
+              },
             },
           },
-          required: ['why'],
         },
-        temperature: 0.7,
-        maxOutputTokens: 1024,
       },
     };
   }
 
   async write(input: PickerAiInput, timeoutMs: number): Promise<unknown> {
-    const base = (this.opts.baseUrl ?? 'https://generativelanguage.googleapis.com').replace(
-      /\/$/,
-      '',
-    );
-    const res = await (this.opts.fetch ?? fetch)(
-      `${base}/v1beta/models/${encodeURIComponent(this.opts.model)}:generateContent`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': this.opts.apiKey },
-        body: JSON.stringify(this.buildRequest(input)),
-        signal: AbortSignal.timeout(timeoutMs),
+    const base = (this.opts.baseUrl ?? 'https://api.openai.com').replace(/\/$/, '');
+    const res = await (this.opts.fetch ?? fetch)(`${base}/v1/responses`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${this.opts.apiKey}`,
       },
-    );
-    if (!res.ok) throw new Error(`Gemini answered ${res.status}`);
+      body: JSON.stringify(this.buildRequest(input)),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!res.ok) throw new Error(`OpenAI answered ${res.status}`);
     const body = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
+      status?: string;
+      incomplete_details?: { reason?: string } | null;
+      output?: { type?: string; content?: { type?: string; text?: string }[] }[];
     };
-    const text = body.candidates?.[0]?.content?.parts?.find(
-      (p) => typeof p.text === 'string',
-    )?.text;
-    if (!text) throw new Error('Gemini answered without text');
+    if (body.status !== 'completed')
+      throw new Error(
+        `OpenAI answer not completed (${body.incomplete_details?.reason ?? body.status ?? 'no status'})`,
+      );
+    const parts =
+      body.output?.flatMap((o) => (o.type === 'message' ? (o.content ?? []) : [])) ?? [];
+    if (parts.some((p) => p.type === 'refusal')) throw new Error('OpenAI refused');
+    const text = parts.find((p) => p.type === 'output_text')?.text;
+    if (!text) throw new Error('OpenAI answered without text');
     return JSON.parse(text);
   }
 }
 
-/** Production wiring: Gemini when `GEMINI_API_KEY` is set, otherwise the picker runs without text. */
+/**
+ * Production wiring: OpenAI when a key is set, otherwise the picker runs without text. Its own key
+ * (`OPENAI_PICKER_API_KEY`) keeps its spend limit apart from the receipt check's.
+ */
 export function createPickerAi(env: {
-  GEMINI_API_KEY?: string | undefined;
-  GEMINI_MODEL: string;
-  GEMINI_BASE_URL: string;
+  OPENAI_PICKER_API_KEY?: string | undefined;
+  OPENAI_API_KEY?: string | undefined;
+  OPENAI_PICKER_MODEL: string;
+  OPENAI_BASE_URL: string;
 }): PickerAi {
-  return env.GEMINI_API_KEY
-    ? new GeminiPickerAi({
-        apiKey: env.GEMINI_API_KEY,
-        model: env.GEMINI_MODEL,
-        baseUrl: env.GEMINI_BASE_URL,
-      })
+  const apiKey = env.OPENAI_PICKER_API_KEY ?? env.OPENAI_API_KEY;
+  return apiKey
+    ? new OpenAiPickerAi({ apiKey, model: env.OPENAI_PICKER_MODEL, baseUrl: env.OPENAI_BASE_URL })
     : new UnconfiguredPickerAi();
 }

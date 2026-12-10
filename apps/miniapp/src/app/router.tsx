@@ -49,7 +49,10 @@ function Shell() {
   const keyboardOpen = useKeyboardOpen();
 
   // Telegram's native back button: visible on screens deeper than a tab root.
-  useEffect(() => showBackButton(!isRoot, () => goBackOrCatalog(router)), [isRoot, router]);
+  useEffect(
+    () => showBackButton(!isRoot, () => goBackOrCatalog(router), 'shell'),
+    [isRoot, router],
+  );
 
   return (
     <>

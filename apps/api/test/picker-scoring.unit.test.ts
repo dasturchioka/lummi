@@ -8,13 +8,14 @@ import {
   TASTE_MAP,
   pickFragrances,
   refine,
+  splitNegated,
   tasteScore,
   textScore,
   type ScoringCandidate,
   type TasteGroup,
 } from '../src/picker/scoring';
 import { hasBannedWord, sanitizeWhy } from '../src/picker/why';
-import { GeminiPickerAi, buildPickerPrompt, redactFreeText } from '../src/edges';
+import { OpenAiPickerAi, buildPickerPrompt, redactFreeText } from '../src/edges';
 
 const BUDGET = { lowMax: 120_000, midMax: 200_000 };
 const answers = (over: Partial<PickerAnswers> = {}): PickerAnswers => ({
@@ -271,7 +272,7 @@ describe('the AI text check', () => {
   });
 });
 
-describe('the prompt and the Gemini request', () => {
+describe('the prompt and the OpenAI request', () => {
   const input = {
     lang: 'ru' as const,
     answers: answers({ tastes: ['sweet', 'woody'] }),
@@ -303,38 +304,112 @@ describe('the prompt and the Gemini request', () => {
     expect(buildPickerPrompt({ ...input, lang: 'uz' }).system).toContain('«siz»');
   });
 
-  it('builds a generateContent request with structured output and parses the answer', async () => {
-    let seen: { url: string; init: RequestInit } | undefined;
-    const ai = new GeminiPickerAi({
+  const answer = (over: object = {}) =>
+    new Response(
+      JSON.stringify({
+        status: 'completed',
+        output: [
+          { type: 'reasoning' },
+          {
+            type: 'message',
+            content: [{ type: 'output_text', text: '{"why":{"7":"Тёплый аромат."}}' }],
+          },
+        ],
+        ...over,
+      }),
+    );
+  const aiFor = (res: Response, seen?: (url: string, init: RequestInit) => void) =>
+    new OpenAiPickerAi({
       apiKey: 'test-key',
-      model: 'gemini-test',
-      baseUrl: 'https://gemini.test.invalid',
+      model: 'model-test',
+      baseUrl: 'https://openai.test.invalid',
       fetch: (async (url: string, init: RequestInit) => {
-        seen = { url, init };
-        return new Response(
-          JSON.stringify({
-            candidates: [{ content: { parts: [{ text: '{"why":{"7":"Тёплый аромат."}}' }] } }],
-          }),
-        );
+        seen?.(url, init);
+        return res;
       }) as unknown as typeof fetch,
     });
-    const out = await ai.write(input, 1000);
+
+  it('builds a Responses request with a strict schema and parses the answer', async () => {
+    let seen: { url: string; init: RequestInit } | undefined;
+    const out = await aiFor(answer(), (url, init) => (seen = { url, init })).write(input, 1000);
     expect(out).toEqual({ why: { '7': 'Тёплый аромат.' } });
-    expect(seen?.url).toBe('https://gemini.test.invalid/v1beta/models/gemini-test:generateContent');
-    expect((seen?.init.headers as Record<string, string>)['x-goog-api-key']).toBe('test-key');
+    expect(seen?.url).toBe('https://openai.test.invalid/v1/responses');
+    expect((seen?.init.headers as Record<string, string>).authorization).toBe('Bearer test-key');
     const body = JSON.parse(seen?.init.body as string);
-    expect(body.generationConfig.responseMimeType).toBe('application/json');
-    expect(body.generationConfig.responseJsonSchema.properties.why.required).toEqual(['7']);
+    expect(body).toMatchObject({ model: 'model-test', store: false });
+    expect(body.text.format).toMatchObject({ type: 'json_schema', strict: true });
+    expect(body.text.format.schema.properties.why.required).toEqual(['7']);
   });
 
-  it('fails on a provider error or an empty answer', async () => {
-    const make = (res: Response) =>
-      new GeminiPickerAi({
-        apiKey: 'k',
-        model: 'm',
-        fetch: (async () => res) as unknown as typeof fetch,
-      });
-    await expect(make(new Response('{}', { status: 500 })).write(input, 1000)).rejects.toThrow();
-    await expect(make(new Response('{"candidates":[]}')).write(input, 1000)).rejects.toThrow();
+  it('fails on a provider error, a cut-off answer, a refusal or no text', async () => {
+    const fails = (res: Response, why: string) =>
+      expect(aiFor(res).write(input, 1000)).rejects.toThrow(why);
+    await fails(new Response('{}', { status: 429 }), '429');
+    await fails(
+      answer({ status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }),
+      'max_output_tokens',
+    );
+    await fails(
+      answer({ output: [{ type: 'message', content: [{ type: 'refusal' }] }] }),
+      'refused',
+    );
+    await fails(answer({ output: [] }), 'without text');
+  });
+});
+
+describe('review findings', () => {
+  const woody = (over: Partial<ScoringCandidate> = {}) =>
+    cand({ notesRu: ['кедр'], notesUz: ['kedr'], ...over });
+
+  it('reads a negation as «not this», in both languages', () => {
+    expect(splitNegated('без ванили').unwanted).toContain('ванили');
+    expect(splitNegated('не слишком сладкий').unwanted).toContain('сладкий');
+    expect(splitNegated('vanilsiz, shirin boʻlmasin').unwanted).toMatch(/vanil.*shirin/);
+    const vanilla = woody({ notesRu: ['кедр', 'ваниль'], notesUz: ['kedr', 'vanil'] });
+    for (const text of ['без ванили', 'vanilsiz', 'vanil kerak emas'])
+      expect(textScore(vanilla, text)).toBeLessThan(0);
+    expect(textScore(vanilla, 'с ванилью')).toBeGreaterThan(0);
+    for (const text of [
+      'не хочу ваниль',
+      'не люблю ваниль',
+      'ваниль не нужна',
+      'без кокоса и ванили',
+      'vanil hidi kerak emas',
+      'vanilni yoqtirmayman',
+    ])
+      expect(textScore(vanilla, text), text).toBeLessThan(0);
+    expect(textScore(vanilla, 'не сладкий, но с ванилью')).toBeGreaterThan(0);
+  });
+
+  it('treats every apostrophe as the Uzbek ʻ', () => {
+    const rose = woody({ notesUz: ['atirgul', 'oʻrmon yongʻogʻi'] });
+    for (const text of ["o'rmon yong'og'i", 'o’rmon yong’og’i', 'o‘rmon yong‘og‘i'])
+      expect(textScore(rose, text)).toBeGreaterThan(0);
+  });
+
+  it('«дешевле» shows only cheaper ones, whatever the other criteria say', () => {
+    const dear = woody({ price30: 260_000 });
+    const same = woody({ price30: 200_000 });
+    const less = woody({ price30: 180_000 });
+    const r = pickFragrances([dear, same, less], {
+      answers: answers({ budget: 'high' }),
+      mods: { ...refine(NO_MODS, 'cheaper'), below: 200_000 },
+      question: null,
+      shown: [],
+      budget: BUDGET,
+    });
+    expect(r.ids).toEqual([less.id]);
+  });
+
+  it('drops every form of the banned words', () => {
+    for (const bad of [
+      'Масляная основа',
+      'на масляной основе',
+      'Много копий',
+      'yogʻli atir',
+      "yog'li atir",
+    ])
+      expect(hasBannedWord(bad)).toBe(true);
+    expect(hasBannedWord('Тёплый древесный аромат для вечера')).toBe(false);
   });
 });

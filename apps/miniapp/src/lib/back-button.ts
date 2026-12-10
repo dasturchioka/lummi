@@ -31,13 +31,19 @@ function sync(): void {
 }
 
 /** Show Telegram's back button while `visible`; returns the cleanup. A no-op outside Telegram. */
-export function showBackButton(visible: boolean, onBack: () => void): () => void {
+export function showBackButton(
+  visible: boolean,
+  onBack: () => void,
+  /** The shell's «go back»: below whatever the screen itself registers, whenever it mounts. */
+  layer: 'shell' | 'screen' = 'screen',
+): () => void {
   if (!visible) {
     sync();
     return () => undefined;
   }
   const entry = () => onBack();
-  stack.push(entry);
+  if (layer === 'shell') stack.unshift(entry);
+  else stack.push(entry);
   sync();
   return () => {
     const at = stack.lastIndexOf(entry);

@@ -80,6 +80,8 @@ export const pickerErrorSchema = z.object({
     'disabled',
     'daily_limit',
     'clarifications_exhausted',
+    /** A refinement found nothing new: the cards stay and nothing is spent. */
+    'no_more',
     'not_found',
     'text_required',
     'invalid',
@@ -103,7 +105,7 @@ export const adminPickerSessionSchema = z.object({
 
 export const adminPickerSchema = z.object({
   enabled: z.boolean(),
-  /** The AI key is set on the server (`GEMINI_API_KEY`); false: only the survey result works. */
+  /** The AI key is set on the server (`OPENAI_PICKER_API_KEY` or `OPENAI_API_KEY`); false: only the survey result works. */
   aiConfigured: z.boolean(),
   monthlyBudget: z.number().int().nonnegative(),
   /** Estimated so'm spent on AI this Tashkent month, and the calls behind it. */

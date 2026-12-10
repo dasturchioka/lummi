@@ -2914,7 +2914,7 @@ export interface PickerState {
   /** Every fragrance ever shown in this session: none is shown twice. */
   shown: number[];
   /** What the refinements asked for so far. */
-  mods: { fresher: number; cheaper: number; text: string | null };
+  mods: { fresher: number; cheaper: number; text: string | null; below?: number | null };
   /** The AI wrote the texts of `current`. */
   aiUsed: boolean;
   fewMatches: boolean;

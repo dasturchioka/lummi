@@ -44,6 +44,8 @@ export interface PickerMods {
   cheaper: number;
   /** The last free text (a «text» refinement); read by the server too. */
   text: string | null;
+  /** Set by «дешевле»: only fragrances below this 30 ml price, the cheapest one shown then. */
+  below?: number | null;
 }
 
 export const NO_MODS: PickerMods = { fresher: 0, cheaper: 0, text: null };
@@ -64,9 +66,14 @@ export interface PickResult {
   fewMatches: boolean;
 }
 
-/** Folded case: lower case, «ё» as «е», single spaces. */
+/** Folded case: lower case, «ё» as «е», every apostrophe as ʻ (Uzbek oʻ, gʻ), single spaces. */
 export function fold(text: string): string {
-  return text.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  return text
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/['’‘`´ʼ]/g, 'ʻ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 // ---- taste groups -> families and notes
@@ -290,16 +297,56 @@ function stemOf(name: string): string {
 
 function nameInText(name: string, text: string): boolean {
   const words = fold(name).split(' ');
-  const textWords = text.split(/[^\p{L}\p{N}ʻ'’]+/u).filter(Boolean);
+  const textWords = text.split(/[^\p{L}\p{N}ʻ]+/u).filter(Boolean);
   return words.every((w) =>
     textWords.some((t) => (w.length >= 4 ? t.startsWith(stemOf(w)) : t === w)),
   );
 }
 
+/** Russian «not this»: it covers what follows, to the end of its clause. */
+const NEGATORS = new Set(['без', 'не', 'менее', 'меньше']);
+/** Said after the thing («ваниль не нужна»): the whole clause is a «not this». */
+const AFTER_THE_THING = /^(нужн|надо|нрав|подход|хоч|люб)/;
+/** Uzbek «not this» comes last and covers its clause («vanil hidi kerak emas»). */
+const UZ_AFTER = /^(boʻlmasin|kerakmas|emas|(yoq|yoqtir|xohla|hohla|ista)may\p{L}*)$/u;
+/** Where a clause ends: punctuation, «but», «with». */
+const CLAUSE_END = /[,.;:!?\n]+|(?<![\p{L}ʻ])(?:но|а|с|со|lekin|ammo|biroq)(?![\p{L}ʻ])/u;
+
+/** The text split into what the customer asks for and what they ask to leave out. */
+export function splitNegated(text: string): { wanted: string; unwanted: string } {
+  const wanted: string[] = [];
+  const unwanted: string[] = [];
+  for (const clause of fold(text).split(CLAUSE_END)) {
+    const words = clause.split(/[^\p{L}\p{N}ʻ-]+/u).filter(Boolean);
+    const at = words.findIndex((w) => NEGATORS.has(w));
+    let from = words.length;
+    if (words.some((w) => UZ_AFTER.test(w))) from = 0;
+    else if (at >= 0) {
+      const last = words.slice(at + 1);
+      from = at > 0 && last.length === 1 && AFTER_THE_THING.test(last[0]!) ? 0 : at;
+    } else {
+      const less = words.indexOf('kamroq');
+      if (less >= 0) from = less;
+    }
+    words.forEach((word, i) => {
+      if (i >= from) unwanted.push(word);
+      else if (word.length > 5 && word.endsWith('siz'))
+        unwanted.push(word.slice(0, -3).replace(/-$/, ''));
+      else wanted.push(word);
+    });
+  }
+  return { wanted: wanted.join(' '), unwanted: unwanted.join(' ') };
+}
+
 /** Family and note names (both languages) the text mentions, folded; used to rank and passed on to nobody else. */
 export function textScore(c: ScoringCandidate, rawText: string | null): number {
   if (!rawText) return 0;
-  const text = fold(rawText);
+  const { wanted, unwanted } = splitNegated(rawText);
+  // a left-out note weighs more than a wanted one, so it sinks below plain matches
+  return mentions(c, wanted) - 2 * mentions(c, unwanted);
+}
+
+function mentions(c: ScoringCandidate, text: string): number {
   if (text === '') return 0;
   const family = [c.familyRu, c.familyUz].filter((f): f is string => !!f);
   const textWords = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -403,7 +450,8 @@ function scoreOf(c: ScoringCandidate, input: PickInput): number | null {
   const cap = effectiveCap(answers, mods, input.budget);
   if (c.price30 !== null) {
     if (c.price30 <= cap) score += 1.5;
-    if (answers.budget === 'high' && c.price30 > input.budget.midMax) score += 1;
+    if (answers.budget === 'high' && mods.cheaper === 0 && c.price30 > input.budget.midMax)
+      score += 1;
     if (mods.cheaper > 0) score -= (c.price30 / 50_000) * mods.cheaper;
   }
   if (mods.fresher > 0) score += mods.fresher * 2 * tasteScore(c, 'fresh');
@@ -413,6 +461,9 @@ function scoreOf(c: ScoringCandidate, input: PickInput): number | null {
 
 function passes(c: ScoringCandidate, level: Level, input: PickInput): boolean {
   if (level.season === 'strict' && seasonFit(c, input.answers.season) === null) return false;
+  // «дешевле» is a promise about the screen: no level relaxes it
+  const below = input.mods.below ?? null;
+  if (below !== null && (c.price30 === null || c.price30 >= below)) return false;
   if (c.price30 === null || level.budget === 'none') return true;
   const cap =
     level.budget === 'original'

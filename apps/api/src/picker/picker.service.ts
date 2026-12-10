@@ -23,7 +23,7 @@ import {
   type PickerSessionRow,
   type PickerState,
 } from '@lummi/db';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Edges } from '../edges';
 import { redactFreeText, type PickerAiCandidate } from '../edges';
 import { CatalogService } from '../catalog/catalog.service';
@@ -39,7 +39,7 @@ type Lang = 'ru' | 'uz';
 export type PickerFailure =
   | { ok: false; status: 403; code: 'disabled' }
   | { ok: false; status: 404; code: 'not_found' }
-  | { ok: false; status: 409; code: 'clarifications_exhausted' }
+  | { ok: false; status: 409; code: 'clarifications_exhausted' | 'no_more' }
   | { ok: false; status: 422; code: 'text_required' }
   | { ok: false; status: 429; code: 'daily_limit' };
 
@@ -69,6 +69,8 @@ const lockOf = (customerId: number) =>
  */
 @Injectable()
 export class PickerService {
+  private readonly logger = new Logger(PickerService.name);
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(EDGES) private readonly edges: Edges,
@@ -78,7 +80,7 @@ export class PickerService {
   // ---- candidates
 
   /** Every visible fragrance with something available in a sold volume, with its card. */
-  private async load(): Promise<Loaded[]> {
+  private async load(): Promise<{ loaded: Loaded[]; price30: Map<number, number> }> {
     const rows = await this.db
       .select({
         id: fragrances.id,
@@ -104,15 +106,20 @@ export class PickerService {
         position: fragranceNotes.position,
       })
       .from(fragranceNotes)
-      .innerJoin(notes, eq(notes.id, fragranceNotes.noteId));
+      .innerJoin(notes, eq(notes.id, fragranceNotes.noteId))
+      .orderBy(fragranceNotes.fragranceId, fragranceNotes.level, fragranceNotes.position);
     const notesOf = new Map<number, { ru: string; uz: string }[]>();
     for (const n of noteRows)
       notesOf.set(n.fragranceId, [...(notesOf.get(n.fragranceId) ?? []), { ru: n.ru, uz: n.uz }]);
     const items = await this.catalog.listItems(rows.map((r) => r.id));
     const bySlug = new Map(items.map((i) => [i.slug, i]));
     const out: Loaded[] = [];
+    // also of what has sold out since it was shown: «дешевле» compares with the cards on screen
+    const price30 = new Map<number, number>();
     for (const r of rows) {
       const item = bySlug.get(r.slug);
+      const price = item?.volumes.find((v) => v.ml === 30)?.effectivePrice ?? item?.from?.price;
+      if (price !== undefined) price30.set(r.id, price);
       // available = on hand − reserve in at least one sold volume (ADR 0010, 0043)
       if (!item || item.soldOut) continue;
       const v30 = item.volumes.find((v) => v.ml === 30);
@@ -134,7 +141,7 @@ export class PickerService {
         },
       });
     }
-    return out;
+    return { loaded: out, price30 };
   }
 
   // ---- limits
@@ -290,7 +297,7 @@ export class PickerService {
     if (!early['picker.enabled']) return { ok: false, status: 403, code: 'disabled' };
     if ((await this.usedToday(this.db, customerId, now)) >= early['picker.dailyLimit'])
       return { ok: false, status: 429, code: 'daily_limit' };
-    const loaded = await this.load();
+    const { loaded, price30 } = await this.load();
 
     const step = await this.db.transaction(async (tx) => {
       await tx.execute(lockOf(customerId));
@@ -327,11 +334,15 @@ export class PickerService {
       const answers = session ? session.answers : (req as { answers: PickerAnswers }).answers;
       const question = session ? session.question : (req as { question: string | null }).question;
       const prev: PickerState | null = session ? session.picks : null;
-      const mods: PickerMods = prev
+      let mods: PickerMods = prev
         ? req.kind === 'refine'
           ? refine(prev.mods, req.refinement, req.text ?? undefined)
           : prev.mods
         : NO_MODS;
+      if (prev && req.kind === 'refine' && req.refinement === 'cheaper') {
+        const prices = prev.current.flatMap((p) => price30.get(p.fragranceId) ?? []);
+        if (prices.length) mods = { ...mods, below: Math.min(...prices) };
+      }
 
       const picked = pickFragrances(
         loaded.map((l) => l.scoring),
@@ -343,6 +354,9 @@ export class PickerService {
           budget: { lowMax: s['picker.budget.lowMax'], midMax: s['picker.budget.midMax'] },
         },
       );
+      // nothing new to show: the cards stay, and neither a refinement nor a request is spent
+      if (session && picked.ids.length === 0)
+        return { ok: false, status: 409, code: 'no_more' } as const;
       const byId = new Map(loaded.map((l) => [l.scoring.id, l]));
 
       // the AI part: configured, something to write about, and the month's budget not spent
@@ -469,7 +483,9 @@ export class PickerService {
           timer = setTimeout(() => reject(new Error('picker AI timed out')), timeoutMs);
         }),
       ]);
-    } catch {
+    } catch (error) {
+      // no personal data in it: a status, a timeout or a cut-off answer
+      this.logger.warn(`picker AI gave no text: ${(error as Error).message}`);
       return row;
     } finally {
       if (timer) clearTimeout(timer);

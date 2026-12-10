@@ -5,12 +5,12 @@
 
 /** Brand-law words (CLAUDE.md): copy, replica, original, oil perfume, fragrance numbers, concentration. */
 const BANNED: RegExp[] = [
-  /копи[яиюе]/i,
+  /копи[яийюе]/i,
   /реплик/i,
   /оригинал/i,
   /oil\s*perfume/i,
-  /масл[яоеи]ны/i,
-  /масляны/i,
+  /маслян/i,
+  /yog.?li\s*atir/i,
   /nusxa/i,
   /replika/i,
   /original/i,

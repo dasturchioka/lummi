@@ -39,7 +39,7 @@ export const pickerAdminMessages = defineMessages(
           'Это оценка: обращения × цена обращения. Сравните со счётом провайдера и поправьте цену обращения.',
         settings: 'Лимит, цена обращения и другие пределы — в настройках',
         settingsLink: 'Открыть настройки',
-        noBudget: 'Лимит не задан',
+        noBudget: 'Лимит 0: AI тексты не пишет',
       },
       stats: {
         title: 'За 30 дней',
@@ -131,7 +131,7 @@ export const pickerAdminMessages = defineMessages(
           'Bu taxmin: chaqiruvlar × chaqiruv narxi. Provayder hisobi bilan solishtiring va chaqiruv narxini tuzating.',
         settings: 'Limit, chaqiruv narxi va boshqa chegaralar sozlamalarda',
         settingsLink: 'Sozlamalarni ochish',
-        noBudget: 'Limit belgilanmagan',
+        noBudget: 'Limit 0: AI matn yozmaydi',
       },
       stats: {
         title: '30 kun ichida',

@@ -299,14 +299,41 @@ describe('limits', () => {
     const other = await signIn(uzUser);
     const first = await start(c, answers({ budget: 'high', tastes: ['woody'] }));
     const f = await refine(c, first.id, 'fresher');
-    const ch = await refine(c, first.id, 'cheaper');
+    // the seed prices every fragrance alike: nothing is cheaper, and that is said, not faked
+    const same = await refine(c, first.id, 'cheaper');
+    expect([same.status, same.body]).toEqual([409, { code: 'no_more' }]);
     const tx = await refine(c, first.id, 'text', 'хочу что-нибудь с ванилью');
-    expect([f.status, ch.status, tx.status]).toEqual([200, 200, 200]);
+    expect([f.status, tx.status]).toEqual([200, 200]);
     expect((await refine(c, first.id, 'text')).status).toBe(422);
     expect((await refine(c, 999_999, 'more')).status).toBe(404);
     expect((await refine(other, first.id, 'more')).status).toBe(404);
     // the free text went to the AI, a refinement made a new call
     expect(t.edges.pickerAi.calls.at(-1)!.freeText).toContain('ванилью');
+  });
+});
+
+describe('a refinement with nothing new', () => {
+  it('keeps the three cards and charges neither a clarification nor a request', async () => {
+    const c = await signIn(ruUser);
+    const first = await start(c);
+    // only the three shown stay in the shop: there is nothing else to offer
+    const keep = new Set(slugsOf(first));
+    const rows = await t.db.select({ slug: fragrances.slug }).from(fragrances);
+    for (const r of rows.filter((x) => !keep.has(x.slug)))
+      await t.db.update(fragrances).set({ hidden: true }).where(eq(fragrances.slug, r.slug));
+    const before = first;
+    const res = await refine(c, first.id, 'more');
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ code: 'no_more' });
+    const calls = t.edges.pickerAi.calls.length;
+    const again = await refine(c, first.id, 'more');
+    expect(again.status).toBe(409);
+    expect(t.edges.pickerAi.calls).toHaveLength(calls);
+    const me = await c.me.picker();
+    expect(me.status === 200 && me.body.profile?.picks.map((p) => p.fragrance.slug)).toEqual(
+      slugsOf(before),
+    );
+    expect(me.status === 200 && me.body.requestsLeftToday).toBe(before.requestsLeftToday);
   });
 });
 
@@ -516,9 +543,18 @@ describe("the owner's view", () => {
       const r1 = await start(c, answers({ tastes: ['woody'] }));
       expect((await adminGet()).bought30d).toBe(0);
       const number = await order(c, r1.picks[0]!.fragrance.slug);
+      // placed but not paid: not a purchase
+      expect((await adminGet()).bought30d).toBe(0);
+      await t.db
+        .update(orders)
+        .set({ status: 'payment_confirmed' })
+        .where(eq(orders.number, number));
       let a = await adminGet();
       expect(a).toMatchObject({ sessions30d: 1, bought30d: 1, boughtShare: 1 });
       expect(a.history[0]!.bought).toBe(true);
+
+      await t.db.update(orders).set({ status: 'returned' }).where(eq(orders.number, number));
+      expect((await adminGet()).bought30d).toBe(0);
 
       // cancelled: not a purchase
       await t.db.update(orders).set({ status: 'cancelled' }).where(eq(orders.number, number));
