@@ -6,7 +6,7 @@ import { SettingsService } from '../settings/settings.service';
 import { clientAddress } from '../staff/client-address';
 import { ENV } from '../tokens';
 import { authorizePage, badRequestPage, pageLang, type PageError } from './authorize-page';
-import { connectRefusal, McpOAuth, MCP_SCOPE, OAuthError } from './oauth.service';
+import { allowedRedirect, connectRefusal, McpOAuth, MCP_SCOPE, OAuthError } from './oauth.service';
 
 /** The MCP endpoint's path; the protected resource is `<PUBLIC_API_URL>/mcp`. */
 export const MCP_PATH = '/mcp';
@@ -149,7 +149,13 @@ export class McpOAuthController {
       str(p, 'redirect_uri') ??
       (client?.redirectUris.length === 1 ? client.redirectUris[0] : undefined);
     // an unknown client or a redirect it never registered: never redirect, say so on our page
-    if (!client || !redirectUri || !client.redirectUris.includes(redirectUri)) {
+    if (
+      !client ||
+      !redirectUri ||
+      !client.redirectUris.includes(redirectUri) ||
+      // a client registered before the host rule is held to it as well
+      !allowedRedirect(redirectUri)
+    ) {
       res.status(400).type('html').send(badRequestPage(lang));
       return;
     }
@@ -195,7 +201,16 @@ export class McpOAuthController {
       res
         .status(status)
         .type('html')
-        .send(authorizePage({ lang, clientName, hidden, login: credentials?.login, ...extra }));
+        .send(
+          authorizePage({
+            lang,
+            clientName,
+            returnHost: new URL(redirectUri).host,
+            hidden,
+            login: credentials?.login,
+            ...extra,
+          }),
+        );
 
     if (!(await this.settings.get('mcp.enabled'))) {
       page(403, { error: 'disabled' });

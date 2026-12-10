@@ -71,16 +71,23 @@ function sameString(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-/** https anywhere, plain http only to this machine (a desktop client's loopback listener). */
-function allowedRedirect(uri: string): boolean {
+/** Where Claude on the web and in its apps takes the answer back. */
+const CLAUDE_HOSTS = ['claude.ai', 'claude.com'];
+
+/**
+ * Only Claude's own https hosts, or plain http to this machine (a desktop client's loopback
+ * listener). Anyone may register a client, so another host here would let a stranger send the
+ * owner a link to our own sign-in page and receive the owner's access.
+ */
+export function allowedRedirect(uri: string): boolean {
   let url: URL;
   try {
     url = new URL(uri);
   } catch {
     return false;
   }
-  if (url.hash) return false;
-  if (url.protocol === 'https:') return true;
+  if (url.hash || url.username || url.password) return false;
+  if (url.protocol === 'https:') return CLAUDE_HOSTS.includes(url.hostname) && url.port === '';
   return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
 }
 
@@ -123,7 +130,7 @@ export class McpOAuth {
     ) {
       throw new OAuthError(
         'invalid_redirect_uri',
-        'redirect_uris: 1-10 https (or loopback http) URLs',
+        'redirect_uris: 1-10 URLs on claude.ai, claude.com or loopback http',
       );
     }
     const requested = meta.token_endpoint_auth_method ?? 'none';
@@ -394,6 +401,10 @@ export class McpOAuth {
     clientId: string,
     family: string,
   ): Promise<TokenResponse> {
+    // the owner's switch stops new tokens too; throwing rolls the code or refresh token back
+    if (!(await this.settings.get('mcp.enabled'))) {
+      throw new OAuthError('invalid_grant', 'MCP access is switched off in the shop settings');
+    }
     const ttlSeconds = await this.settings.get('mcp.accessTokenTtlSeconds');
     const refreshDays = await this.settings.get('mcp.refreshTokenTtlDays');
     const access = await this.sessions.issue(

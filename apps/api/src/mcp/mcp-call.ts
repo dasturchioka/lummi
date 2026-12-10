@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { replayHeaders } from '../staff/mcp-replay';
 import { STAFF_COOKIE } from '../staff/staff-session.service';
 import type { AdminTool } from './mcp-tools';
 
@@ -41,7 +42,7 @@ export async function callAdminRoute(
     }
     path = path.replace(`:${name}`, encodeURIComponent(String(value)));
   }
-  const headers: Record<string, string> = { cookie: `${STAFF_COOKIE}=${ctx.token}` };
+  const headers = replayHeaders(STAFF_COOKIE, ctx.token);
   let body: string | undefined;
   if (tool.hasBody && args.body !== undefined) {
     headers['content-type'] = 'application/json';

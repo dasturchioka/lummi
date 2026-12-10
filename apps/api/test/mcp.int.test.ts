@@ -232,14 +232,14 @@ describe('MCP over OAuth (ADR 0045)', () => {
     expect(me.isError).toBeFalsy();
     expect(JSON.parse(text(me))).toMatchObject({ id: fayzali.id, role: 'owner' });
 
-    const args = { key: 'mcp.refreshTokenTtlDays', body: { value: 14 } };
+    const args = { key: 'receipts.maxUploadMb', body: { value: 7 } };
     const done = await client.callTool({ name: 'settings_update', arguments: args });
     expect(done.isError).toBeFalsy();
     const [row] = await t.db
       .select()
       .from(settings)
-      .where(eq(settings.key, 'mcp.refreshTokenTtlDays'));
-    expect(row?.value).toBe(14);
+      .where(eq(settings.key, 'receipts.maxUploadMb'));
+    expect(row?.value).toBe(7);
     const [entry] = await t.db
       .select()
       .from(auditLog)
@@ -356,6 +356,71 @@ describe('MCP over OAuth (ADR 0045)', () => {
     expect(live.every((s) => s.revokedAt !== null)).toBe(true);
   });
 
+  it('registers only Claude and loopback redirects', async () => {
+    const tryUri = async (uri: string) =>
+      (
+        await fetch(url('/oauth/register'), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ client_name: 'Claude', redirect_uris: [uri] }),
+        })
+      ).status;
+    expect(await tryUri('https://evil.example/cb')).toBe(400);
+    expect(await tryUri('https://claude.ai.evil.example/cb')).toBe(400);
+    expect(await tryUri('https://claude.ai@evil.example/cb')).toBe(400);
+    expect(await tryUri('https://claude.com/api/mcp/auth_callback')).toBe(201);
+    expect(await tryUri('http://localhost:3334/callback')).toBe(201);
+  });
+
+  it("Claude's token opens no panel route by itself, and the switch stops new tokens", async () => {
+    const owner = await t.ownerSession();
+    await member(owner, 'fayzali', 'owner');
+    const tokens = await connect();
+    const asPanel = t.withCookie(`lummi_admin=${tokens.access_token}`);
+    expect((await asPanel.admin.me()).status).toBe(401);
+    expect((await asPanel.admin.telegramLink()).status).toBe(401);
+
+    const refresh = () =>
+      token({
+        grant_type: 'refresh_token',
+        client_id: tokens.clientId,
+        refresh_token: tokens.refresh_token as string,
+      });
+    await t.db.insert(settings).values({ key: 'mcp.enabled', value: false });
+    expect((await refresh()).body.error).toBe('invalid_grant');
+    await t.db.delete(settings).where(eq(settings.key, 'mcp.enabled'));
+    // the refusal did not use the token up
+    expect((await refresh()).status).toBe(200);
+  });
+
+  it('has no tool for the shop card or staff accounts, and keeps sign-in rules in the panel', async () => {
+    const owner = await t.ownerSession();
+    await member(owner, 'fayzali', 'owner');
+    const tokens = await connect();
+    const client = await mcpClient(tokens.access_token as string);
+    const { tools } = await client.listTools();
+    const names = tools.map((x) => x.name);
+    for (const gone of [
+      'shop_card_set',
+      'shop_card_clear',
+      'staff_create',
+      'staff_set_role',
+      'staff_reset_password',
+    ]) {
+      expect(names).not.toContain(gone);
+    }
+    expect(names).toContain('shop_card_get');
+    const launch = tools.find((x) => x.name === 'holidays_launch');
+    expect(launch?.annotations).toMatchObject({ destructiveHint: true, openWorldHint: true });
+    const out = await client.callTool({
+      name: 'settings_update',
+      arguments: { key: 'mcp.refreshTokenTtlDays', body: { value: 300 } },
+    });
+    expect(out.isError).toBe(true);
+    expect(text(out)).toContain('panel_only_setting');
+    await client.close();
+  });
+
   it("the owner's Claude page lists live connections and ends one", async () => {
     const owner = await t.ownerSession();
     await member(owner, 'fayzali', 'owner');
@@ -468,14 +533,20 @@ describe('files over MCP: one-time links (ADR 0045)', () => {
     expect(file.status).toBe(200);
     expect(file.headers.get('content-disposition')).toContain('.xlsx');
     expect((await file.arrayBuffer()).byteLength).toBeGreaterThan(100);
-
-    await t.db.insert(settings).values({ key: 'mcp.enabled', value: false });
+    // one download per link
     expect((await fetch(page)).status).toBe(404);
+
+    const second = json(
+      await client.callTool({ name: 'download_link', arguments: { target: 'catalog_template' } }),
+    );
+    const next = String(second.url).replace(PUBLIC, t.baseUrl);
+    await t.db.insert(settings).values({ key: 'mcp.enabled', value: false });
+    expect((await fetch(next)).status).toBe(404);
     await t.db.delete(settings).where(eq(settings.key, 'mcp.enabled'));
-    expect((await fetch(page)).status).toBe(200);
+    expect((await fetch(next)).status).toBe(200);
 
     await t.db.update(mcpFileLinks).set({ expiresAt: new Date(0) });
-    expect((await fetch(page)).status).toBe(404);
+    expect((await fetch(next)).status).toBe(404);
     expect((await fetch(`${t.baseUrl}/mcp/files/not-a-secret`)).status).toBe(404);
     await client.close();
   });

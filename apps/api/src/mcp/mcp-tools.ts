@@ -44,6 +44,16 @@ const EXCLUDED = new Set([
   // the connector's own page: Claude doesn't manage its own connection
   'mcp.get',
   'mcp.disconnect',
+  // who gets the money and who runs the shop: only a person in the panel. Text that customers
+  // write reaches Claude, so a tool that could do these must not exist
+  'shopCard.set',
+  'shopCard.clear',
+  'staff.create',
+  'staff.update',
+  'staff.setRole',
+  'staff.resetPassword',
+  'staff.remove',
+  'staff.unlinkTelegram',
 ]);
 
 /**
@@ -52,12 +62,7 @@ const EXCLUDED = new Set([
  * client shows its own approval prompt. The server asks nothing more (the owner's call, 2026-12-02).
  */
 const DESTRUCTIVE = new Set([
-  'staff.create',
-  'staff.update',
-  'staff.setRole',
-  'staff.resetPassword',
   'settings.update',
-  'shopCard.set',
   'catalog.fragrances.update',
   'customers.setBirthDate',
   'orders.fulfil',
@@ -72,10 +77,23 @@ const DESTRUCTIVE = new Set([
   'warehouse.correctOilReceipt',
   'warehouse.voidOilReceipt',
   'uzum.void',
+  'holidays.launch',
+  'club.adjust',
+  'club.createCode',
+  'club.updateCode',
+  'promoCodes.create',
+  'promoCodes.update',
+  'notifications.setText',
+  'notifications.resetText',
+  'marketing.gift',
+  'sets.setOnHand',
+  'warehouse.countOil',
+  'warehouse.countConcentrate',
+  'consumables.count',
 ]);
 
 /** Reaches outside the shop's own data: Telegram messages to customers. */
-const OPEN_WORLD = new Set(['broadcasts.create', 'broadcasts.test']);
+const OPEN_WORLD = new Set(['broadcasts.create', 'broadcasts.test', 'holidays.launch']);
 
 /** `orders.confirmPayment` → `orders_confirm_payment` (MCP names: [A-Za-z0-9_-], ≤ 64). */
 export function toolName(key: string): string {
