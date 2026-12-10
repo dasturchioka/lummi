@@ -67,7 +67,7 @@ const data = (over: Partial<AdminPickerDto> = {}): AdminPickerDto => ({
 });
 
 const view = (d: AdminPickerDto, lang: 'ru' | 'uz' = 'ru') =>
-  render(<PickerView t={adminMessages[lang].admin} language={lang} initial={d} />);
+  render(<PickerView t={adminMessages[lang].admin} language={lang} initial={d} pageSize={30} />);
 
 describe('PickerView', () => {
   it('shows the state, the spend against the budget, the stats and the history row', () => {

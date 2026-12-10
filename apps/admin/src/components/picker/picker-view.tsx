@@ -24,7 +24,6 @@ import { cn } from '@/lib/utils';
 export type AdminPickerDto = z.infer<typeof adminPickerSchema>;
 type Session = z.infer<typeof adminPickerSessionSchema>;
 
-export const PICKER_PAGE_SIZE = 30;
 const ENABLED_KEY = 'picker.enabled';
 
 /** The share as «34 %»; «—» while there is no pick to count (null). */
@@ -300,10 +299,13 @@ export function PickerView({
   t,
   language,
   initial,
+  pageSize,
 }: {
   t: AdminMessages;
   language: Language;
   initial: AdminPickerDto;
+  /** The page size the server loaded the first page with; «Показать ещё» asks for the same. */
+  pageSize: number;
 }) {
   const [enabled, setEnabled] = useState(initial.enabled);
   const [items, setItems] = useState(initial.history);
@@ -316,7 +318,7 @@ export function PickerView({
     setLoading(true);
     setFailed(false);
     const res = await browserApi.adminPicker
-      .get({ query: { cursor, limit: PICKER_PAGE_SIZE } })
+      .get({ query: { cursor, limit: pageSize } })
       .catch(() => null);
     setLoading(false);
     if (res?.status === 200) {
