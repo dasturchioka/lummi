@@ -102,6 +102,15 @@ describe('the chat picker', () => {
     }
   });
 
+  it('does not ask to write when there is no AI to read it', async () => {
+    t.edges.pickerAi.configured = false;
+    await tap('pk:s');
+    await tap('pk:q:2.2.4.k.1.3');
+    t.edges.pickerAi.configured = true;
+    expect(t.edges.telegram.sent.at(-1)?.text).toContain('нажмите кнопку');
+    expect(t.edges.telegram.sent.at(-1)?.text).not.toContain('Напишите');
+  });
+
   it('ignores forged answers', async () => {
     await tap('pk:s');
     await tap('pk:q:9.9.0.k.9.9');

@@ -191,13 +191,16 @@ export class PickerBot {
       }
       head = '';
     }
-    if (result.clarificationsLeft > 0)
-      await this.send(chatId, dictionaries[lang].bot.picker.after, [
+    if (result.clarificationsLeft > 0) {
+      const words = dictionaries[lang].bot.picker;
+      // «write to me» only when someone reads it: without an AI key there is no talk
+      await this.send(chatId, this.edges.pickerAi.configured ? words.after : words.afterButtons, [
         (['f', 'c', 'm'] as const).map((k) => ({
           text: t[REFINEMENTS[k]],
           callback_data: `pk:r:${result.id}:${k}`,
         })),
       ]);
+    }
   }
 
   private async brandsOf(slugs: string[]): Promise<Map<string, string>> {

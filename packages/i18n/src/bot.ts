@@ -15,6 +15,7 @@ export const botMessages = defineMessages(
           'Здравствуйте! Я помогу выбрать аромат LUMMI. Ответьте на пять вопросов, и я покажу три подходящих.',
         inspired: 'по мотивам {brand}',
         after: 'Понравилось что-нибудь? Напишите, что изменить, или нажмите кнопку.',
+        afterButtons: 'Понравилось что-нибудь? Если хотите другое, нажмите кнопку.',
         chatGreeting:
           'Здравствуйте! Добро пожаловать в LUMMI 🤍\nРасскажите, какой аромат вы ищете: себе или в подарок?',
         manager: 'С этим поможет менеджер: {manager}',
@@ -309,6 +310,7 @@ export const botMessages = defineMessages(
           'Assalomu alaykum! LUMMI atirini tanlashga yordam beraman. Beshta savolga javob bering, sizga mos uchtasini koʻrsataman.',
         inspired: '{brand} asosida',
         after: 'Birortasi yoqdimi? Nimani oʻzgartirishni yozing yoki tugmani bosing.',
+        afterButtons: 'Birortasi yoqdimi? Boshqasini koʻrish uchun tugmani bosing.',
         chatGreeting:
           'Assalomu alaykum! LUMMI ga xush kelibsiz 🤍\nQanday atir qidiryapsiz: oʻzingizgami yoki sovgʻagami?',
         manager: 'Bu boʻyicha menejerimiz yordam beradi: {manager}',
