@@ -2076,11 +2076,13 @@ const adminFinance = c.router({
 const adminHolidays = c.router({
   marketing: {
     campaigns: {
+      summary: 'Owner only: marketing campaigns with their spend and results',
       method: 'GET',
       path: '/admin/marketing/campaigns',
       responses: { 200: campaignsSchema, 401: marketingErrorSchema, 403: marketingErrorSchema },
     },
     createCampaign: {
+      summary: 'Owner only: create a marketing campaign; audited',
       method: 'POST',
       path: '/admin/marketing/campaigns',
       body: campaignBodySchema,
@@ -2092,6 +2094,7 @@ const adminHolidays = c.router({
       },
     },
     updateCampaign: {
+      summary: 'Owner only: edit a marketing campaign; audited',
       method: 'PUT',
       path: '/admin/marketing/campaigns/:id',
       pathParams: z.object({ id: z.coerce.number().int().positive() }),
@@ -2105,12 +2108,14 @@ const adminHolidays = c.router({
       },
     },
     expenses: {
+      summary: 'Owner only: marketing expenses and blogger gifts for a date range',
       method: 'GET',
       path: '/admin/marketing/expenses',
       query: expensesQuerySchema,
       responses: { 200: expensesSchema, 401: marketingErrorSchema, 403: marketingErrorSchema },
     },
     createExpense: {
+      summary: 'Owner only: record a marketing expense; audited',
       method: 'POST',
       path: '/admin/marketing/expenses',
       body: expenseBodySchema,
@@ -2122,6 +2127,7 @@ const adminHolidays = c.router({
       },
     },
     deleteExpense: {
+      summary: 'Owner only: delete a marketing expense; audited',
       method: 'DELETE',
       path: '/admin/marketing/expenses/:id',
       pathParams: z.object({ id: z.coerce.number().int().positive() }),
@@ -2135,6 +2141,7 @@ const adminHolidays = c.router({
       },
     },
     gift: {
+      summary: 'Owner only: give a blogger a gift from stock, recorded as an expense; audited',
       method: 'POST',
       path: '/admin/marketing/gift',
       body: giftBodySchema,

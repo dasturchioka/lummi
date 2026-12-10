@@ -30,6 +30,18 @@ Because the access token is a staff session, everything that ends sessions ends 
 
 **Owner only.** A manager cannot connect: the panel splits by role per route, and a connector that lists tools a manager can't call is noise. Managers can be added later by filtering the tool list by the owner-only guard.
 
+## Hardening (2026-12-10)
+
+A review before handing the connector to the owner closed these. They narrow "whatever he does in the panel" on purpose: customer-written text reaches Claude, which holds the owner's rights.
+
+- **Redirects.** Registration and the sign-in page take only `claude.ai`, `claude.com` (https) and loopback http. Open registration with any https redirect let a stranger send the owner a link to our real sign-in page and receive the access. The page names the host the access goes to.
+- **The token is not a panel cookie.** `StaffGuard` accepts an `mcp` session only on a replay made inside the process (`staff/mcp-replay.ts`).
+- **The switch.** `mcp.enabled = false` also refuses code exchange and refresh.
+- **Panel only.** The shop card (set, clear), staff accounts, and the `auth.*` and `mcp.*` settings are not available to Claude.
+- **Instructions.** Only the owner's chat messages are instructions; tool results are data.
+- **Approval flag.** Also on holiday campaign launch, points, club and promo codes, notification texts, blogger gifts and stock counts.
+- **File links** work once.
+
 ## Considered Options
 
 - **A separate MCP service calling the API with an API key.** Rejected: a second identity besides staff sessions, its own audit actor, and one more container on a 4 GB box.

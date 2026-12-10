@@ -10,6 +10,8 @@ const TEXT = {
     title: 'Подключение к LUMMI',
     asks: (client: string) => `${client} просит доступ к управлению магазином LUMMI.`,
     can: 'Он сможет делать всё, что владелец делает в панели: заказы, оплаты, каталог, склад, промокоды, рассылки, настройки. Каждое действие попадёт в журнал с пометкой «через Claude».',
+    to: (host: string) =>
+      `Доступ получит: ${host}. Если это подключение начали не вы, закройте страницу.`,
     login: 'Логин',
     password: 'Пароль',
     submit: 'Разрешить доступ',
@@ -29,6 +31,8 @@ const TEXT = {
     title: 'LUMMI ga ulanish',
     asks: (client: string) => `${client} LUMMI doʻkonini boshqarishga ruxsat soʻramoqda.`,
     can: 'U egasi panelda qiladigan hamma ishni qila oladi: buyurtmalar, toʻlovlar, katalog, ombor, promokodlar, xabarnomalar, sozlamalar. Har bir amal jurnalga «Claude orqali» belgisi bilan yoziladi.',
+    to: (host: string) =>
+      `Ruxsat shu manzilga beriladi: ${host}. Ulanishni oʻzingiz boshlamagan boʻlsangiz, sahifani yoping.`,
     login: 'Login',
     password: 'Parol',
     submit: 'Ruxsat berish',
@@ -90,6 +94,7 @@ export function shell(lang: PageLang, body: string, title?: string): string {
 export function authorizePage(input: {
   lang: PageLang;
   clientName: string;
+  returnHost: string;
   hidden: Record<string, string>;
   login?: string;
   error?: PageError;
@@ -109,6 +114,7 @@ export function authorizePage(input: {
     `<h1>${esc(t.title)}</h1>
 <p>${esc(t.asks(input.clientName))}</p>
 <p class="muted">${esc(t.can)}</p>
+<p><strong>${esc(t.to(input.returnHost))}</strong></p>
 ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 <form method="post" action="/oauth/authorize" autocomplete="on">
 ${hidden}

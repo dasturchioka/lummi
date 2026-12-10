@@ -11,6 +11,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { readCookie } from './cookie';
+import { MCP_REPLAY_HEADER, MCP_REPLAY_SECRET } from './mcp-replay';
 import { STAFF_COOKIE, StaffSessionService } from './staff-session.service';
 
 export type StaffRequest = Request & {
@@ -45,6 +46,10 @@ export class StaffGuard implements CanActivate {
     const session = token ? await this.sessions.resolveSession(token) : null;
     const member = session?.staff;
     if (!member || !token) throw new UnauthorizedException({ code: 'unauthorized' });
+    // Claude's token opens the panel's routes only through the MCP replay (ADR 0045)
+    if (session.channel === 'mcp' && req.headers[MCP_REPLAY_HEADER] !== MCP_REPLAY_SECRET) {
+      throw new UnauthorizedException({ code: 'unauthorized' });
+    }
     if (
       member.mustChangePassword &&
       !this.reflector.getAllAndOverride<boolean>(DURING_PASSWORD_CHANGE, [

@@ -1,12 +1,23 @@
 import { randomBytes } from 'node:crypto';
 import { CATALOG_IMPORT_MIME } from '@lummi/contracts';
-import { and, eq, lt, mcpFileLinks, staff, staffSessions, type Db, type StaffRow } from '@lummi/db';
+import {
+  and,
+  eq,
+  gt,
+  lt,
+  mcpFileLinks,
+  staff,
+  staffSessions,
+  type Db,
+  type StaffRow,
+} from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Edges } from '../edges';
 import type { Env } from '../env';
 import { SettingsService } from '../settings/settings.service';
 import { hashToken, STAFF_COOKIE, StaffSessionService } from '../staff/staff-session.service';
 import { DB, EDGES, ENV } from '../tokens';
+import { replayHeaders } from '../staff/mcp-replay';
 import { queryString } from './mcp-call';
 import type { ToolAnnotations } from './mcp-tools';
 import { connectRefusal } from './oauth.service';
@@ -424,7 +435,7 @@ export class McpFiles {
     }
     const res = await fetch(`${ctx.origin}${target.apply}?token=${dryRun.token}`, {
       method: 'POST',
-      headers: { cookie: `${STAFF_COOKIE}=${ctx.token}`, 'content-type': CATALOG_IMPORT_MIME },
+      headers: { ...replayHeaders(STAFF_COOKIE, ctx.token), 'content-type': CATALOG_IMPORT_MIME },
       body: new Uint8Array(link.file),
     });
     const body = parseJson(await res.text());
@@ -456,7 +467,7 @@ export class McpFiles {
     if (key === 'campaign_qr') query.format = 'png';
     const res = await fetch(
       `${ctx.origin}${routePath(target.path, args, 'id')}${queryString(query)}`,
-      { headers: { cookie: `${STAFF_COOKIE}=${ctx.token}` } },
+      { headers: replayHeaders(STAFF_COOKIE, ctx.token) },
     );
     if (!res.ok) return text(`HTTP ${res.status}: ${await res.text()}`, true);
     const mimeType = (res.headers.get('content-type') ?? '').split(';')[0]!.trim();
@@ -486,6 +497,9 @@ export class McpFiles {
     if (!row || row.link.expiresAt <= this.edges.clock.now()) return { refusal: 'gone' };
     if (connectRefusal(row.member as StaffRow)) return { refusal: 'refused' };
     if (!(await this.settings.get('mcp.enabled'))) return { refusal: 'disabled' };
+    // one file per link: after an upload that worked, the url opens nothing
+    const { uploadedAt, resultStatus } = row.link;
+    if (uploadedAt && (resultStatus ?? 500) < 400) return { refusal: 'gone' };
     return { link: row.link };
   }
 
@@ -501,7 +515,7 @@ export class McpFiles {
         ...init,
         headers: {
           ...(init.headers as Record<string, string>),
-          cookie: `${STAFF_COOKIE}=${session.token}`,
+          ...replayHeaders(STAFF_COOKIE, session.token),
         },
       });
     } finally {
@@ -551,6 +565,25 @@ export class McpFiles {
     if (!target) return null;
     const params = link.params as { id?: number; query?: Record<string, unknown> };
     const url = routePath(target.path, params, target.needs) + queryString(params.query);
-    return this.as(link, origin, url, { method: 'GET' });
+    // one download per link: claimed before the file is made, given back if it could not be
+    const now = this.edges.clock.now();
+    const claimed = await this.db
+      .update(mcpFileLinks)
+      .set({ expiresAt: now })
+      .where(and(eq(mcpFileLinks.id, link.id), gt(mcpFileLinks.expiresAt, now)))
+      .returning({ id: mcpFileLinks.id });
+    if (claimed.length === 0) return null;
+    let res: Response | null = null;
+    try {
+      res = await this.as(link, origin, url, { method: 'GET' });
+      return res;
+    } finally {
+      if (!res?.ok) {
+        await this.db
+          .update(mcpFileLinks)
+          .set({ expiresAt: link.expiresAt })
+          .where(eq(mcpFileLinks.id, link.id));
+      }
+    }
   }
 }
