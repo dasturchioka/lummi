@@ -1,7 +1,7 @@
 'use client';
 
 import { CREDIT_LINK_FILTERS, type AdminCreditDto } from '@lummi/contracts';
-import { formatTiyin, plural, type Language } from '@lummi/i18n';
+import { formatDayMonth, formatTime, formatTiyin, plural, type Language } from '@lummi/i18n';
 import { SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,10 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { MetaLine } from '@/components/ui/meta-line';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
-import { TBody, TD, TH, THead, TR, Table } from '@/components/ui/table';
 import type { AdminMessages } from '@/lib/i18n';
 import { formatTashkent, num } from '@/lib/setting-copy';
 import { TEXT_LINK } from '@/lib/ui-classes';
@@ -39,6 +37,18 @@ type Props = {
   /** The «Не для заказа» note's limit (the setting `payments.creditMarkNoteMaxLength`). */
   noteMax: number;
 };
+
+/** The credits (newest first) under their Tashkent day, `dd.mm.yyyy`. */
+function groupByDay(items: AdminCreditDto[]) {
+  const days: { key: string; items: AdminCreditDto[] }[] = [];
+  for (const it of items) {
+    const key = formatTashkent(it.occurredAt).slice(0, 10);
+    const last = days.at(-1);
+    if (last?.key === key) last.items.push(it);
+    else days.push({ key, items: [it] });
+  }
+  return days;
+}
 
 /**
  * «Поступления» (#33): every Humo credit, newest first, with the order it paid, «Не привязано»,
@@ -70,10 +80,30 @@ export function CreditsList({
   const badRange = Boolean(filters.from && filters.to && filters.from > filters.to);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const href = (p: number) => listHref('/credits', filters, p);
+  const today = formatTashkent(new Date().toISOString()).slice(0, 10);
+  const yesterday = formatTashkent(new Date(Date.now() - 86_400_000).toISOString()).slice(0, 10);
+  // A day's sum is shown only when all of it is on this page: no filter hides a row, and the
+  // day is not cut by the previous or the next page.
+  const filtered = Boolean(filters.linked || filters.amount);
+  const days = groupByDay(items).map((day, i, all) => ({
+    ...day,
+    label:
+      day.key === today
+        ? c.today
+        : day.key === yesterday
+          ? c.yesterday
+          : day.key.endsWith(today.slice(-4))
+            ? formatDayMonth(day.items[0]!.occurredAt, language)
+            : day.key,
+    total:
+      filtered || (i === 0 && page > 1) || (i === all.length - 1 && page < pages)
+        ? null
+        : day.items.reduce((sum, it) => sum + it.amountTiyin, 0),
+  }));
 
   const amount = (it: AdminCreditDto) => (
-    <span className="font-semibold whitespace-nowrap tabular-nums">
-      {formatTiyin(it.amountTiyin, language)}
+    <span className="text-[17px] font-semibold whitespace-nowrap text-income tabular-nums">
+      +{formatTiyin(it.amountTiyin, language)}
     </span>
   );
   /** Why this credit cannot pay an order by itself, if it cannot. */
@@ -268,88 +298,49 @@ export function CreditsList({
           <p className="border-b border-border px-4 py-3 text-small text-muted-foreground tabular-nums @xl:px-5">
             {fill(plural(language, total, c.total), { total: num(total) })}
           </p>
-          <ul className="divide-y divide-border @3xl:hidden">
-            {items.map((it) => (
-              <li key={it.id} className="grid gap-1.5 px-4 py-4 @xl:px-5" data-credit={it.id}>
-                <div className="flex items-baseline justify-between gap-3">
-                  {amount(it)}
-                  {status(it)}
-                </div>
-                <MetaLine
-                  className="text-small text-muted-foreground tabular-nums"
-                  parts={[
-                    <time key="at" dateTime={it.occurredAt} className="whitespace-nowrap">
-                      {formatTashkent(it.occurredAt)}
-                    </time>,
-                    <span key="card" className="whitespace-nowrap">
-                      {it.cardMask}
-                    </span>,
-                    it.counterparty && (
-                      <span key="from" className="[overflow-wrap:anywhere]">
-                        {it.counterparty}
-                      </span>
-                    ),
-                  ]}
-                />
-                {chips(it)}
-                {markInfo(it)}
-                {actions(it)}
-              </li>
-            ))}
-          </ul>
-          <div className="hidden @3xl:block">
-            <Table>
-              <THead>
-                <TR>
-                  <TH className="w-px">{c.columns.when}</TH>
-                  <TH className="w-px text-right">{c.columns.amount}</TH>
-                  <TH>{c.columns.card}</TH>
-                  <TH>{c.columns.source}</TH>
-                  <TH className="w-px">{c.columns.order}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {items.map((it) => (
-                  <TR key={it.id} className="[&>td]:py-3 [&>td]:align-top" data-credit={it.id}>
-                    <TD className="whitespace-nowrap text-muted-foreground tabular-nums">
-                      <time dateTime={it.occurredAt}>{formatTashkent(it.occurredAt)}</time>
-                    </TD>
-                    <TD className="text-right">
-                      {amount(it)}
-                      {it.amountSom === null && (
-                        <span className="mt-1 flex justify-end">
-                          <Badge>{c.withTiyin}</Badge>
-                        </span>
+          {days.map((day) => (
+            <section key={day.key} data-day={day.key}>
+              <h2 className="flex items-baseline justify-between gap-3 border-y border-border bg-field px-4 py-2 text-small @xl:px-5">
+                <span className="font-semibold">{day.label}</span>
+                {day.total !== null && (
+                  <span className="font-semibold whitespace-nowrap text-income tabular-nums">
+                    +{formatTiyin(day.total, language)}
+                  </span>
+                )}
+              </h2>
+              <ul className="divide-y divide-border">
+                {day.items.map((it) => (
+                  <li
+                    key={it.id}
+                    data-credit={it.id}
+                    className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-4 py-3 @xl:px-5 @3xl:grid-cols-[3rem_minmax(0,1fr)_minmax(0,22rem)_10rem] @3xl:gap-x-5"
+                  >
+                    <time
+                      dateTime={it.occurredAt}
+                      className="pt-0.5 text-muted-foreground tabular-nums"
+                    >
+                      {formatTime(it.occurredAt)}
+                    </time>
+                    <div className="min-w-0">
+                      <p className="[overflow-wrap:anywhere]">{it.counterparty ?? it.cardMask}</p>
+                      {it.counterparty && (
+                        <p className="text-small text-muted-foreground tabular-nums">
+                          {it.cardMask}
+                        </p>
                       )}
-                    </TD>
-                    <TD className="whitespace-nowrap">
-                      {it.cardMask}
-                      {!it.onShopCard && (
-                        <span className="mt-1 flex">
-                          <Badge>{c.otherCard}</Badge>
-                        </span>
-                      )}
-                    </TD>
-                    <TD className="min-w-[10rem] text-muted-foreground [overflow-wrap:anywhere]">
-                      {it.counterparty}
-                    </TD>
-                    <TD>
-                      <div
-                        className={cn(
-                          'grid justify-items-start gap-1.5',
-                          !it.order && 'min-w-[17rem] max-w-[22rem]',
-                        )}
-                      >
-                        {status(it)}
-                        {markInfo(it)}
-                        {actions(it)}
-                      </div>
-                    </TD>
-                  </TR>
+                      <div className="mt-1 empty:hidden">{chips(it)}</div>
+                    </div>
+                    <div className="text-right @3xl:col-start-4 @3xl:row-start-1">{amount(it)}</div>
+                    <div className="col-span-2 col-start-2 grid justify-items-start gap-1.5 @3xl:col-span-1 @3xl:col-start-3 @3xl:row-start-1">
+                      {status(it)}
+                      {markInfo(it)}
+                      {actions(it)}
+                    </div>
+                  </li>
                 ))}
-              </TBody>
-            </Table>
-          </div>
+              </ul>
+            </section>
+          ))}
         </Card>
       )}
 

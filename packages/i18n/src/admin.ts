@@ -2400,6 +2400,8 @@ export const adminMessages = defineMessages(
       credits: {
         title: 'Поступления',
         description: 'Переводы на карту.',
+        today: 'Сегодня',
+        yesterday: 'Вчера',
         toOrders: 'Заказы',
         filters: {
           linked: 'Состояние',
@@ -2452,13 +2454,6 @@ export const adminMessages = defineMessages(
         linked: 'Поступление привязано к заказу № {number}.',
         otherCard: 'Не карта магазина',
         withTiyin: 'С тийинами',
-        columns: {
-          when: 'Когда',
-          amount: 'Сумма',
-          card: 'Карта',
-          source: 'Источник',
-          order: 'Заказ',
-        },
         total: {
           one: '{total} поступление',
           few: '{total} поступления',
@@ -6100,6 +6095,8 @@ export const adminMessages = defineMessages(
       credits: {
         title: 'Tushumlar',
         description: 'Kartaga tushgan oʻtkazmalar.',
+        today: 'Bugun',
+        yesterday: 'Kecha',
         toOrders: 'Buyurtmalar',
         filters: {
           linked: 'Holati',
@@ -6152,13 +6149,6 @@ export const adminMessages = defineMessages(
         linked: 'Tushum № {number} buyurtmaga bogʻlandi.',
         otherCard: 'Doʻkon kartasi emas',
         withTiyin: 'Tiyinli',
-        columns: {
-          when: 'Qachon',
-          amount: 'Summa',
-          card: 'Karta',
-          source: 'Manba',
-          order: 'Buyurtma',
-        },
         total: {
           one: '{total} ta tushum',
           few: '{total} ta tushum',
