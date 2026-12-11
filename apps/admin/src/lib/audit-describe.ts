@@ -372,6 +372,8 @@ const describers: Record<string, Describer> = {
     ];
   },
   'staff.activated': staffOnly,
+  'staff.impersonation_started': staffOnly,
+  'staff.impersonation_ended': staffOnly,
   'staff.deactivated': staffOnly,
   'staff.owner_seeded': staffOnly,
   'staff.owner_updated': staffOnly,

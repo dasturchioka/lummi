@@ -925,6 +925,14 @@ const adminCore = c.router({
     responses: { 200: z.object({ ok: z.literal(true) }) },
     summary: 'Revoke the current staff session and clear the cookie',
   },
+  stopImpersonation: {
+    method: 'POST',
+    path: '/admin/auth/stop-impersonation',
+    body: c.noBody(),
+    responses: { 200: staffSchema, 401: adminErrorSchema },
+    summary:
+      "End «Войти как сотрудник»: the manager's session is revoked and the owner's own session comes back; 401 when the owner's session is gone (sign in again)",
+  },
   me: {
     method: 'GET',
     path: '/admin/me',
@@ -1038,6 +1046,21 @@ const adminCore = c.router({
       },
       summary:
         'Owner only: «Сбросить пароль», a new temporary password for a manager (with a login when they have none, else 409 login_required); every session of that manager ends',
+    },
+    impersonate: {
+      method: 'POST',
+      path: '/admin/staff/:id/impersonate',
+      pathParams: z.object({ id: z.coerce.number().int().positive() }),
+      body: c.noBody(),
+      responses: {
+        200: staffSchema,
+        401: adminErrorSchema,
+        403: adminErrorSchema,
+        404: adminErrorSchema,
+        409: adminErrorSchema,
+      },
+      summary:
+        "Owner only: «Войти как сотрудник», open an active manager's panel in this browser; the owner's own session is kept aside (second cookie) for the way back; 409 when the manager is inactive or still on a temporary password",
     },
     unlinkTelegram: {
       method: 'DELETE',
