@@ -341,6 +341,45 @@ export class StaffService {
   }
 
   /** Locks the row for the rest of the transaction; reset, switch-off, unlink and remove take managers only. */
+  /**
+   * «Войти как сотрудник»: the manager's session for an owner. Only an active manager with a
+   * password of their own (a temporary one would force the change on the owner). The start is
+   * audited under the owner's name; what is done inside is the manager's, as in their own panel.
+   */
+  async startImpersonation(
+    actor: StaffRow,
+    id: number,
+  ): Promise<
+    | { ok: true; staff: StaffRow; token: string; maxAgeSeconds: number }
+    | { ok: false; reason: StaffRefusal }
+  > {
+    const [target] = await this.db.select().from(staff).where(eq(staff.id, id));
+    if (!target) return { ok: false, reason: 'not_found' };
+    if (target.role !== 'manager') return { ok: false, reason: 'conflict' };
+    if (!target.active) return { ok: false, reason: 'inactive' };
+    if (target.mustChangePassword) return { ok: false, reason: 'conflict' };
+    const session = await this.sessions.issue(target.id);
+    await this.audit.record(this.db, {
+      actor: { type: 'staff', id: actor.id },
+      action: 'staff.impersonation_started',
+      targetType: 'staff',
+      targetId: target.id,
+      payload: { name: target.name },
+    });
+    return { ok: true, staff: target, token: session.token, maxAgeSeconds: session.maxAgeSeconds };
+  }
+
+  /** The way back: audited under the owner's name. */
+  async endImpersonation(owner: StaffRow, manager: StaffRow): Promise<void> {
+    await this.audit.record(this.db, {
+      actor: { type: 'staff', id: owner.id },
+      action: 'staff.impersonation_ended',
+      targetType: 'staff',
+      targetId: manager.id,
+      payload: { name: manager.name },
+    });
+  }
+
   private async lockManager(tx: DbOrTx, id: number): Promise<StaffOutcome> {
     const [target] = await tx.select().from(staff).where(eq(staff.id, id)).for('update');
     if (!target) return { ok: false, reason: 'not_found' };

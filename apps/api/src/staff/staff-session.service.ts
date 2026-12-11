@@ -19,6 +19,8 @@ import { DB, EDGES } from '../tokens';
 import type { Edges } from '../edges';
 
 export const STAFF_COOKIE = 'lummi_admin';
+/** The owner's own session while they are in a manager's panel («Войти как сотрудник»). */
+export const OWNER_COOKIE = 'lummi_admin_owner';
 
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const hash = hashToken;
@@ -43,6 +45,11 @@ export class StaffSessionService {
     @Inject(EDGES) private readonly edges: Edges,
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
+
+  /** The panel session's lifetime; the cookie of a session that comes back lives as long. */
+  ttlSeconds(): Promise<number> {
+    return this.settings.get('auth.staffSessionTtlSeconds');
+  }
 
   async issue(
     staffId: number,

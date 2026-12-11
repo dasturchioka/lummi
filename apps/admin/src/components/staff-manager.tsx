@@ -2,7 +2,16 @@
 
 import { Avatar } from '@/components/avatar';
 import { normalizeLogin, STAFF_LOGIN_PATTERN, type StaffDto } from '@lummi/contracts';
-import { ArrowLeftRight, KeyRound, Plus, Power, PowerOff, Trash2, Unlink } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  KeyRound,
+  LogIn,
+  Plus,
+  Power,
+  PowerOff,
+  Trash2,
+  Unlink,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { EmptyState } from '@/components/empty-state';
@@ -89,6 +98,17 @@ export function StaffManager({
     setConfirmOpen(true);
   };
 
+  const signInAs = async (member: StaffDto) => {
+    setBusyId(member.id);
+    const res = await browserApi.staff.impersonate({ params: { id: member.id } }).catch(() => null);
+    if (res?.status === 200) {
+      window.location.assign('/');
+      return;
+    }
+    setBusyId(null);
+    setRowError(res ? errorText(res.status) : t.errors.generic);
+  };
+
   const activate = async (member: StaffDto) => {
     setRowError(null);
     setBusyId(member.id);
@@ -122,7 +142,7 @@ export function StaffManager({
       {icon}
     </Button>
   );
-  // five fixed slots (reset, unlink, role, switch, remove): an action that does not apply leaves
+  // six fixed slots (sign in as, reset, unlink, role, switch, remove): an action that does not apply leaves
   // its slot empty, so the icons of every row stand in the same columns
   const gap = (key: string) => <span key={key} className="size-9" aria-hidden />;
   const actions = (s: StaffDto) => {
@@ -133,8 +153,20 @@ export function StaffManager({
       () => ask(s.role === 'owner' ? 'toManager' : 'toOwner', s),
     );
     // the other actions are for managers; an owner is demoted first
-    if (s.role !== 'manager') return [gap('a'), gap('b'), changeRole, gap('c'), gap('d')];
+    if (s.role !== 'manager') return [gap('i'), gap('a'), gap('b'), changeRole, gap('c'), gap('d')];
     return [
+      // a switched-off manager, or one still on a temporary password, cannot be entered
+      s.active && !s.mustChangePassword
+        ? action(
+            t.staff.impersonate,
+            <LogIn strokeWidth={1.5} aria-hidden />,
+            () => {
+              setRowError(null);
+              void signInAs(s);
+            },
+            { loading: busyId === s.id },
+          )
+        : gap('i'),
       action(t.staff.resetPassword, <KeyRound strokeWidth={1.5} aria-hidden />, () => {
         setRowError(null);
         setResetting(s);

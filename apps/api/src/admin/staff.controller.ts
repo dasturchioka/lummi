@@ -1,6 +1,11 @@
 import { adminContract } from '@lummi/contracts';
 import type { StaffRow } from '@lummi/db';
-import { Controller, Inject, UseGuards } from '@nestjs/common';
+import { Controller, Inject, Req, Res, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import type { Env } from '../env';
+import { readCookie } from '../staff/cookie';
+import { OWNER_COOKIE, STAFF_COOKIE } from '../staff/staff-session.service';
+import { ENV } from '../tokens';
 import { TsRestHandler, tsRestHandler } from '@ts-rest/nest';
 import { CurrentStaff, OwnerGuard, StaffGuard } from '../staff/staff.guard';
 import { StaffService, type StaffRefusal } from '../staff/staff.service';
@@ -18,7 +23,34 @@ function failure(reason: StaffRefusal) {
 @Controller()
 @UseGuards(StaffGuard, OwnerGuard)
 export class StaffController {
-  constructor(@Inject(StaffService) private readonly staff: StaffService) {}
+  constructor(
+    @Inject(StaffService) private readonly staff: StaffService,
+    @Inject(ENV) private readonly env: Env,
+  ) {}
+
+  /** «Войти как сотрудник»: the owner's own cookie moves aside, the manager's takes its place. */
+  @TsRestHandler(adminContract.staff.impersonate)
+  impersonate(
+    @CurrentStaff() actor: StaffRow,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    return tsRestHandler(adminContract.staff.impersonate, async ({ params }) => {
+      const ownerToken = readCookie(req.headers.cookie, STAFF_COOKIE);
+      const out = await this.staff.startImpersonation(actor, params.id);
+      if (!out.ok || !ownerToken) return failure(out.ok ? 'conflict' : out.reason);
+      const options = {
+        httpOnly: true,
+        sameSite: 'lax' as const,
+        secure: this.env.NODE_ENV === 'production',
+        path: '/',
+        maxAge: out.maxAgeSeconds * 1000,
+      };
+      res.cookie(OWNER_COOKIE, ownerToken, options);
+      res.cookie(STAFF_COOKIE, out.token, options);
+      return { status: 200 as const, body: toStaffDto(out.staff) };
+    });
+  }
 
   @TsRestHandler(adminContract.staff.list)
   list() {
