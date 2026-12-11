@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { START_TARGETS, campaignCodeOf, isStartTarget } from '@lummi/contracts/constants';
-import { routeForStartParam } from './startapp';
+import { routeForStartParam, routeParts } from './startapp';
 
 it('maps known parameters and sends everything else home', () => {
   expect(routeForStartParam('catalog')).toBe('/catalog');
@@ -46,4 +46,10 @@ it('leaves a campaign link to the API: l_<code> is Home here, never an error', (
   expect(campaignCodeOf(null)).toBeNull();
   // a link's target is a plain target, never another link
   expect(isStartTarget('l_insta-nov')).toBe(false);
+});
+
+it('the sets target opens the catalog on «Наборы», with the query as router search', () => {
+  expect(routeForStartParam('sets')).toBe('/catalog?type=sets');
+  expect(routeParts('/catalog?type=sets')).toEqual({ to: '/catalog', search: { type: 'sets' } });
+  expect(routeParts('/cart')).toEqual({ to: '/cart' });
 });

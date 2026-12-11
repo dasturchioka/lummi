@@ -5,7 +5,7 @@ import { App } from './app/App';
 import { router } from './app/router';
 import { session } from './lib/api';
 import { applyInitialTheme } from './lib/prefs';
-import { routeForStartParam } from './lib/startapp';
+import { routeForStartParam, routeParts } from './lib/startapp';
 import { bootTelegram, launchStartParam, telegramReady } from './lib/telegram';
 import './styles/index.css';
 
@@ -25,7 +25,7 @@ async function main() {
     // `l_<code>`: the API logs the open and names the target (ticket #35); loaded only for these launches
     void import('./lib/campaign').then((m) => m.openCampaignLaunch(campaign));
   } else if (start !== null && location.pathname === '/') {
-    void router.navigate({ to: routeForStartParam(start), replace: true });
+    void router.navigate({ ...routeParts(routeForStartParam(start)), replace: true });
   }
 
   // Sign in once; every request after this carries the session. The shell does not wait for it.

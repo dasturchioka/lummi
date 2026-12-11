@@ -168,6 +168,7 @@ export const SINGLE_RIGHT_ML = 10;
 export const STATIC_START_TARGETS = {
   home: '/',
   catalog: '/catalog',
+  sets: '/catalog?type=sets',
   cart: '/cart',
   orders: '/orders',
   profile: '/profile',

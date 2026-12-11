@@ -504,6 +504,7 @@ export const adminMessages = defineMessages(
         targets: {
           home: 'Главная',
           catalog: 'Каталог',
+          sets: 'Наборы',
           cart: 'Корзина',
           orders: 'Заказы',
           profile: 'Профиль',
@@ -1232,6 +1233,7 @@ export const adminMessages = defineMessages(
           targets: {
             home: 'Главная',
             catalog: 'Каталог',
+            sets: 'Наборы',
             cart: 'Корзина',
             orders: 'Заказы',
             profile: 'Профиль',
@@ -4195,6 +4197,7 @@ export const adminMessages = defineMessages(
         targets: {
           home: 'Bosh sahifa',
           catalog: 'Katalog',
+          sets: 'Toʻplamlar',
           cart: 'Savat',
           orders: 'Buyurtmalar',
           profile: 'Profil',
@@ -4931,6 +4934,7 @@ export const adminMessages = defineMessages(
           targets: {
             home: 'Bosh sahifa',
             catalog: 'Katalog',
+            sets: 'Toʻplamlar',
             cart: 'Savat',
             orders: 'Buyurtmalar',
             profile: 'Profil',

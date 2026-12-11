@@ -2,7 +2,7 @@ import type { PromoBanner as Banner } from '@lummi/contracts';
 import { keepNumbersTogether } from '@lummi/rich-text';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import { routeForStartParam } from '../../lib/startapp';
+import { routeForStartParam, routeParts } from '../../lib/startapp';
 import { photoSrcSet, photoUrl } from '../../lib/media';
 import { usePrefs } from '../../lib/prefs';
 import { ArrowRightIcon } from '../../ui/icons';
@@ -31,7 +31,7 @@ export default function PromoBanner({ banner }: { banner: Banner }) {
       draggable={false}
       onClick={(e) => {
         e.preventDefault();
-        void router.navigate({ to });
+        void router.navigate(routeParts(to));
       }}
       className="flex min-h-[140px] w-full overflow-hidden rounded-card bg-totals text-left text-totals-ink transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.99]"
     >
