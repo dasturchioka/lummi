@@ -19,3 +19,12 @@ export function routeForStartParam(param: string | null | undefined): string {
     ? STATIC_START_TARGETS[param as keyof typeof STATIC_START_TARGETS]
     : '/';
 }
+
+/**
+ * A route written as a path with an optional query (`/catalog?type=sets`) split for the router,
+ * which takes the query as `search` and does not read it out of `to`.
+ */
+export function routeParts(route: string): { to: string; search?: Record<string, string> } {
+  const [to = '/', query] = route.split('?');
+  return query ? { to, search: Object.fromEntries(new URLSearchParams(query)) } : { to };
+}
