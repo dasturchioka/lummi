@@ -15,6 +15,7 @@
   --ink-muted: #67625b;
   --ink-faint: #a39d94;
   --sage-ink: #5c6855;
+  --income: #23773f; /* money that came in, with a «+»: 5.5:1 on white */
   --hairline: rgba(42, 42, 42, 0.11);
   --hairline-strong: rgba(42, 42, 42, 0.22);
   --sage-wash: rgba(154, 165, 146, 0.18);
@@ -48,6 +49,7 @@
   --ink-muted: #cfc6b8;
   --ink-faint: #8a857c;
   --sage-ink: #aeb8a6;
+  --income: #7fd69a;
   --hairline: rgba(245, 242, 236, 0.1);
   --hairline-strong: rgba(245, 242, 236, 0.22);
   --sage-wash: rgba(154, 165, 146, 0.16);
@@ -74,6 +76,7 @@
   --color-graphite: var(--graphite);
   --color-sage: var(--sage);
   --color-sage-ink: var(--sage-ink);
+  --color-income: var(--income);
   --color-sage-wash: var(--sage-wash);
   --color-alert: var(--alert);
   --color-alert-wash: var(--alert-wash);
