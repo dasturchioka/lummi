@@ -88,6 +88,48 @@ export const pickerErrorSchema = z.object({
   ]),
 });
 
+/**
+ * The Mini App's AI advisor chat (ADR 0066, «In the bot's chat», now also in the app). The same
+ * talk as the bot's: the AI reads the customer's words, the SERVER picks and prices.
+ */
+export const ADVISOR_TEXT_MAX = PICKER_TEXT_MAX;
+export const advisorMessageSchema = z.object({
+  role: z.enum(['user', 'bot']),
+  text: z.string(),
+});
+export type AdvisorMessageDto = z.infer<typeof advisorMessageSchema>;
+
+export const advisorStateSchema = z.object({
+  /** `picker.enabled` and `picker.chat.enabled` are on and an AI key is set: else the app shows no chat. */
+  enabled: z.boolean(),
+  /** The talk so far, oldest first (the server keeps the last 8 turns). */
+  history: z.array(advisorMessageSchema),
+  /** Fragrances of the last pick, still in stock, when the talk already showed some. */
+  picks: z.array(pickerPickSchema).max(3),
+  /** The id of that pick: refinements go to `POST /me/picker/:id/refine`. */
+  sessionId: z.number().int().nullable(),
+  messagesLeftToday: z.number().int().nonnegative(),
+});
+export type AdvisorStateDto = z.infer<typeof advisorStateSchema>;
+
+export const advisorSayBodySchema = z.object({
+  text: z.string().trim().min(1).max(ADVISOR_TEXT_MAX),
+});
+
+export const advisorReplySchema = z.object({
+  /** What the advisor says; null only when it shows cards without a line. */
+  reply: z.string().nullable(),
+  /** Three fragrances when the talk produced a pick this turn, else empty. */
+  picks: z.array(pickerPickSchema).max(3),
+  sessionId: z.number().int().nullable(),
+  fewMatches: z.boolean(),
+  clarificationsLeft: z.number().int().nonnegative(),
+  /** No AI answer this turn (limit, budget, error): offer the five-question survey instead. */
+  offerSurvey: z.boolean(),
+  messagesLeftToday: z.number().int().nonnegative(),
+});
+export type AdvisorReplyDto = z.infer<typeof advisorReplySchema>;
+
 /** Admin «AI-подбор» (owner): on/off lives in the settings; this is the history and the money. */
 export const adminPickerSessionSchema = z.object({
   id: z.number().int(),

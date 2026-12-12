@@ -52,6 +52,8 @@ import { ClubAdminService } from './club/club-admin.service';
 import { ClubController } from './club/club.controller';
 import { ReferralsAdminController, ReferralsController } from './club/referrals.controller';
 import { ReferralsService } from './club/referrals.service';
+import { AdvisorController } from './picker/advisor.controller';
+import { AdvisorService } from './picker/advisor.service';
 import { PickerAdminController, PickerController } from './picker/picker.controller';
 import { PickerAdminService } from './picker/picker-admin.service';
 import { PickerService } from './picker/picker.service';
@@ -231,6 +233,7 @@ export class AppModule {
         SpendController,
         ReferralsAdminController,
         PickerController,
+        AdvisorController,
         PickerAdminController,
         ReportsController,
         ProfitabilityController,
@@ -293,6 +296,7 @@ export class AppModule {
         PickerService,
         PickerBot,
         PickerChat,
+        AdvisorService,
         PickerAdminService,
         UpgradeRightReminders,
         CatalogAdminService,

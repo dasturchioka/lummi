@@ -44,6 +44,8 @@ function Shell() {
     pathname !== '/dev/fragrance' &&
     pathname !== '/checkout' &&
     pathname !== '/picker' &&
+    pathname !== '/advisor' &&
+    pathname !== '/dev/advisor' &&
     !PAY_PATH.test(pathname);
   const cartCount = useCartCount();
   const keyboardOpen = useKeyboardOpen();
@@ -100,6 +102,11 @@ const devRoutes = import.meta.env.DEV
           data: typeof s.data === 'string' ? s.data : 'discount',
         }),
         component: lazyRouteComponent(() => import('../dev/CartFixtures'), 'CartFixtures'),
+      }),
+      // The AI advisor chat answering from a script, no API needed.
+      createRoute({
+        ...at('/dev/advisor'),
+        component: lazyRouteComponent(() => import('../dev/AdvisorDev'), 'AdvisorDev'),
       }),
       // The fragrance card on fixtures: `?data=demo|worst|one|empty` (worst by default).
       createRoute({
@@ -198,6 +205,10 @@ const routeTree = rootRoute.addChildren([
   createRoute({
     ...at('/picker'),
     component: lazyRouteComponent(() => import('../screens/Picker'), 'Picker'),
+  }),
+  createRoute({
+    ...at('/advisor'),
+    component: lazyRouteComponent(() => import('../screens/Advisor'), 'Advisor'),
   }),
   createRoute({
     ...at('/favourites'),

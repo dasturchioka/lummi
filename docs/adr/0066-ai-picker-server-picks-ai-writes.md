@@ -31,3 +31,11 @@ The same pick also runs inside the chat: a button under the /start greeting (onl
 - `picker.chat.dailyMessages` (30) limits the turns a customer may use a day; each turn costs `picker.costPerCallSom` against `picker.monthlyBudget`. Over either, on a timeout or a provider error the bot offers the five-question buttons.
 - State is one row per customer (`picker_chats`), reset by /start.
 - The talk has its own switch, `picker.chat.enabled`, off by default (2026-12-11): the customer's free text leaves for OpenAI, and redaction cannot remove names or addresses. With it off the bot offers the buttons only.
+
+## In the Mini App (2026-12-12)
+
+The same talk is also a chat screen in the Mini App: `GET /me/advisor`, `POST /me/advisor` (one customer message), `POST /me/advisor/reset`. It is the bot's `PickerChat` behind a second transport: the conversation (redaction, last 8 turns, `PATIENCE`, the AI call with its timeout, `sanitizeChat`, the three-picks rule) is shared, and only where the outcome goes differs (the bot sends messages, the app collects them and returns them in the HTTP answer).
+- Same switches and limits, no new settings: on only while `picker.enabled` and `picker.chat.enabled` are on and an AI key is set (no `MINIAPP_URL` needed). Off: `GET` answers `enabled: false`, the two `POST`s answer 403 `disabled`.
+- Same `picker.chat.dailyMessages`, `picker.monthlyBudget` and `picker.costPerCallSom`, same `picker_chats` row per customer, so the bot's and the app's talk are one talk and one daily count. Over a limit, on a timeout or an AI error the answer is still HTTP 200 with `offerSurvey: true` and a short line; the app then offers the five-question survey.
+- The fragrances, their order, prices and stock come only from `PickerService` (the pick of the talk, only what is still in stock). The AI never names a fragrance, a price or a stock level, and its text is the sanitized text only. The disclaimer is on the cards, not in the text.
+- An empty talk shows the localized greeting without saving anything or spending a call. Refining a shown pick by the buttons «Свежее / Дешевле / Ещё» uses the existing `POST /me/picker/:id/refine`.

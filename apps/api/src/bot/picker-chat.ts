@@ -1,5 +1,5 @@
 import { formatLocalDate, tashkentDay, tashkentDayStart } from '@lummi/contracts';
-import type { PickerAnswers } from '@lummi/contracts';
+import type { PickerAnswers, PickerResultDto } from '@lummi/contracts';
 import { eq, pickerChats, type Db, type DbOrTx, type PickerChatState } from '@lummi/db';
 import { fill, type Language } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
@@ -9,11 +9,11 @@ import type { Edges } from '../edges';
 import { redactFreeText } from '../edges';
 import type { Env } from '../env';
 import { describeError } from '../logging/describe-error';
-import { PickerService } from '../picker/picker.service';
-import { sanitizeChat, type ChatTurn } from '../picker/why';
+import { PickerService, type PickerFailure } from '../picker/picker.service';
+import { chatLanguage, sanitizeChat, type ChatTurn } from '../picker/why';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES, ENV } from '../tokens';
-import { PickerBot } from './picker-bot';
+import { PickerBot, pickFailureText } from './picker-bot';
 
 /** Turns kept and sent to the AI. */
 const HISTORY = 8;
@@ -22,6 +22,84 @@ const TEXT_MAX = 300;
 const PATIENCE = 3;
 
 const EMPTY: PickerChatState = { history: [], slots: {}, sessionId: null, log: [] };
+
+type PickRun = () => Promise<{ ok: true; body: PickerResultDto } | PickerFailure>;
+
+/**
+ * Where a turn's outcome goes: the bot's chat sends messages, the Mini App's advisor collects them
+ * and returns them. The talk itself (limits, history, AI, picking) is the same for both.
+ */
+export interface ChatSink {
+  /** «Думает…»: only a preview. */
+  thinking(lang: Language): Promise<void>;
+  /** What is said when the AI cannot answer. */
+  surveyText(lang: Language): string;
+  /** A line of the advisor's talk. */
+  say(text: string): Promise<void>;
+  /** The AI cannot go on (limit, budget, failure, patience): the five-question survey is the way. */
+  offerSurvey(text: string, lang: Language): Promise<void>;
+  /** Runs a pick and shows it; returns the shown pick's id, or null when nothing was shown. */
+  pick(lang: Language, run: PickRun): Promise<number | null>;
+}
+
+/** What one in-app turn produced. */
+export interface AdvisorOutcome {
+  reply: string | null;
+  picks: PickerResultDto['picks'];
+  sessionId: number | null;
+  fewMatches: boolean;
+  clarificationsLeft: number;
+  offerSurvey: boolean;
+}
+
+/** The Mini App's sink: nothing is sent, the turn's outcome is gathered for the HTTP answer. */
+export class CollectingSink implements ChatSink {
+  readonly outcome: AdvisorOutcome = {
+    reply: null,
+    picks: [],
+    sessionId: null,
+    fewMatches: false,
+    clarificationsLeft: 0,
+    offerSurvey: false,
+  };
+
+  thinking(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  surveyText(lang: Language): string {
+    return dictionaries[lang].bot.picker.advisorSurvey;
+  }
+
+  say(text: string): Promise<void> {
+    this.outcome.reply = text;
+    return Promise.resolve();
+  }
+
+  offerSurvey(text: string): Promise<void> {
+    this.outcome.reply = text;
+    this.outcome.offerSurvey = true;
+    return Promise.resolve();
+  }
+
+  async pick(lang: Language, run: PickRun): Promise<number | null> {
+    const res = await run();
+    if (!res.ok) {
+      this.outcome.reply = pickFailureText(lang, res.code);
+      return null;
+    }
+    const { body } = res;
+    if (body.picks.length === 0) {
+      this.outcome.reply = dictionaries[lang].picker.result.none;
+      return null;
+    }
+    this.outcome.picks = body.picks;
+    this.outcome.fewMatches = body.fewMatches;
+    this.outcome.clarificationsLeft = body.clarificationsLeft;
+    this.outcome.sessionId = body.id;
+    return body.id;
+  }
+}
 
 /**
  * The bot talks like a person (ADR 0066, «In the bot's chat»): the AI reads the customer's words
@@ -61,21 +139,57 @@ export class PickerChat {
     });
   }
 
+  /** The bot's chat: one word from the customer, the answer goes out as messages. */
   say(chatId: number, customerId: number, text: string): Promise<void> {
-    const run = (this.queue.get(customerId) ?? Promise.resolve())
-      .then(() => this.turn(chatId, customerId, text))
-      .catch((e: unknown) => this.log.warn(`chat turn failed: ${describeError(e)}`));
-    this.queue.set(customerId, run);
-    return run.finally(() => {
-      if (this.queue.get(customerId) === run) this.queue.delete(customerId);
+    const sink: ChatSink = {
+      thinking: (lang) => this.bot.thinking(chatId, lang),
+      surveyText: (lang) => dictionaries[lang].bot.picker.buttons,
+      say: (t) => this.bot.send(chatId, t, []),
+      offerSurvey: (t, lang) => this.offerButtons(chatId, lang, t),
+      pick: (lang, run) => this.bot.pick(chatId, lang, run),
+    };
+    return this.serial(customerId, () => this.turn(sink, customerId, text)).then(
+      () => undefined,
+      (e: unknown) => this.log.warn(`chat turn failed: ${describeError(e)}`),
+    );
+  }
+
+  /** The Mini App's advisor: one word in, the outcome back. A failure is thrown to the caller. */
+  async advise(
+    customerId: number,
+    text: string,
+  ): Promise<AdvisorOutcome & { sessionId: number | null }> {
+    const sink = new CollectingSink();
+    await this.serial(customerId, () => this.turn(sink, customerId, text));
+    const state = await this.load(this.db, customerId);
+    return { ...sink.outcome, sessionId: sink.outcome.sessionId ?? state.sessionId };
+  }
+
+  /** The state of the talk, as the app shows it after a reload. */
+  state(customerId: number): Promise<PickerChatState> {
+    return this.load(this.db, customerId);
+  }
+
+  /** One turn at a time per customer, so two quick messages do not overwrite each other. */
+  private serial<T>(customerId: number, run: () => Promise<T>): Promise<T> {
+    const prev = this.queue.get(customerId) ?? Promise.resolve();
+    const next = prev.then(run, run);
+    const tail = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.queue.set(customerId, tail);
+    return next.finally(() => {
+      if (this.queue.get(customerId) === tail) this.queue.delete(customerId);
     });
   }
 
-  private async turn(chatId: number, customerId: number, raw: string): Promise<void> {
+  private async turn(sink: ChatSink, customerId: number, raw: string): Promise<void> {
     const words = redactFreeText(raw).slice(0, TEXT_MAX);
     if (!words) return;
     const now = this.edges.clock.now();
-    const lang = await this.bot.languageOf(customerId);
+    // the advisor answers in the language the customer writes, not only the one saved in the profile
+    const lang = chatLanguage(words, await this.bot.languageOf(customerId));
     const t = dictionaries[lang].bot.picker;
     const s = await readSettings(this.db, [
       'picker.chat.dailyMessages',
@@ -90,11 +204,11 @@ export class PickerChat {
     const month = await this.picker.monthSpend(this.db, now);
     const spent = Math.max(month.spent, (await this.picker.billed(now))?.som ?? 0);
     if (today >= s['picker.chat.dailyMessages'] || spent >= s['picker.monthlyBudget']) {
-      await this.offerButtons(chatId, lang, t.buttons);
+      await sink.offerSurvey(sink.surveyText(lang), lang);
       return;
     }
 
-    await this.bot.thinking(chatId, lang);
+    await sink.thinking(lang);
     state.history = [...state.history, { role: 'user' as const, text: words }].slice(-HISTORY);
     // the call is counted before it is made: a failure still cost one
     const monthStart = tashkentMonthStart(now).getTime();
@@ -106,7 +220,7 @@ export class PickerChat {
 
     const turn = await this.askAi(lang, state, s['picker.ai.timeoutMs']);
     if (!turn) {
-      await this.offerButtons(chatId, lang, t.buttons);
+      await sink.offerSurvey(sink.surveyText(lang), lang);
       return;
     }
     if (turn.intent !== 'pick') {
@@ -114,7 +228,7 @@ export class PickerChat {
         turn.intent === 'manager'
           ? fill(t.manager, { manager: s['shop.managerUsername'] })
           : (turn.reply ?? t.other);
-      await this.reply(chatId, customerId, state, text);
+      await this.reply(sink, customerId, state, text);
       return;
     }
 
@@ -130,8 +244,8 @@ export class PickerChat {
     state.slots = { ...state.slots, ...turn.slots };
 
     if (state.sessionId !== null) {
-      if (moved) await this.start(chatId, customerId, lang, state, this.defaults(state.slots));
-      else await this.refine(chatId, customerId, lang, state, words);
+      if (moved) await this.start(sink, customerId, lang, state, this.defaults(state.slots));
+      else await this.refine(sink, customerId, lang, state, words);
       return;
     }
     const answers = this.answers(state, turn);
@@ -142,11 +256,11 @@ export class PickerChat {
         : dictionaries[lang].picker.tastes.title;
       // a «ready» phrase without enough to go on would promise cards that do not come
       const text = turn.ready ? next : (turn.reply ?? next);
-      await this.reply(chatId, customerId, state, text, asked >= PATIENCE ? lang : null);
+      await this.reply(sink, customerId, state, text, asked >= PATIENCE ? lang : null);
       return;
     }
-    if (turn.reply && turn.ready) await this.reply(chatId, customerId, state, turn.reply);
-    await this.start(chatId, customerId, lang, state, answers);
+    if (turn.reply && turn.ready) await this.reply(sink, customerId, state, turn.reply);
+    await this.start(sink, customerId, lang, state, answers);
   }
 
   /** Enough to pick: who it is for and the kind of scent; the rest has a quiet default. */
@@ -169,7 +283,7 @@ export class PickerChat {
   }
 
   private async start(
-    chatId: number,
+    sink: ChatSink,
     customerId: number,
     lang: Language,
     state: PickerChatState,
@@ -181,7 +295,7 @@ export class PickerChat {
       .map((h) => h.text)
       .join('. ')
       .slice(-TEXT_MAX);
-    state.sessionId = await this.bot.pick(chatId, lang, () =>
+    state.sessionId = await sink.pick(lang, () =>
       this.picker.start(customerId, { answers, question }),
     );
     await this.save(this.db, customerId, state);
@@ -189,7 +303,7 @@ export class PickerChat {
 
   /** Words after a pick change it; a pick that ran out of changes starts over. */
   private async refine(
-    chatId: number,
+    sink: ChatSink,
     customerId: number,
     lang: Language,
     state: PickerChatState,
@@ -201,10 +315,10 @@ export class PickerChat {
       text: words,
     });
     if (!res.ok && res.code === 'clarifications_exhausted') {
-      await this.start(chatId, customerId, lang, state, this.defaults(state.slots));
+      await this.start(sink, customerId, lang, state, this.defaults(state.slots));
       return;
     }
-    await this.bot.pick(chatId, lang, () => Promise.resolve(res));
+    await sink.pick(lang, () => Promise.resolve(res));
     await this.save(this.db, customerId, state);
   }
 
@@ -234,7 +348,7 @@ export class PickerChat {
   }
 
   private async reply(
-    chatId: number,
+    sink: ChatSink,
     customerId: number,
     state: PickerChatState,
     text: string,
@@ -242,8 +356,8 @@ export class PickerChat {
   ): Promise<void> {
     state.history = [...state.history, { role: 'bot' as const, text }].slice(-HISTORY);
     await this.save(this.db, customerId, state);
-    if (buttons) await this.offerButtons(chatId, buttons, text);
-    else await this.bot.send(chatId, text, []);
+    if (buttons) await sink.offerSurvey(text, buttons);
+    else await sink.say(text);
   }
 
   /** The five-question buttons: the way on without the AI. */

@@ -21,6 +21,8 @@ export const botMessages = defineMessages(
         manager: 'С этим поможет менеджер: {manager}',
         other: 'Я помогаю только с выбором аромата. Расскажите, какой запах вам нравится?',
         buttons: 'Давайте подберём по кнопкам, так будет быстрее.',
+        /** In the Mini App's advisor chat, when the AI cannot answer: the five-question survey is the way on. */
+        advisorSurvey: 'Давайте подберём по вопросам, так будет быстрее.',
       },
       openShop: 'Открыть магазин',
       /**
@@ -316,6 +318,7 @@ export const botMessages = defineMessages(
         manager: 'Bu boʻyicha menejerimiz yordam beradi: {manager}',
         other: 'Men faqat atir tanlashda yordam beraman. Qanday hid sizga yoqadi?',
         buttons: 'Keling, tugmalar orqali tanlaymiz, shunda tezroq boʻladi.',
+        advisorSurvey: 'Keling, savollar orqali tanlaymiz, shunda tezroq boʻladi.',
       },
       openShop: 'Doʻkonni ochish',
       profile: {
