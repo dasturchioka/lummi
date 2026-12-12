@@ -22,6 +22,8 @@ import { SearchField } from '../ui/SearchField';
 import { EmptyState, ErrorState } from '../ui/States';
 
 const CatalogSheets = lazy(() => import('../catalog/CatalogSheets'));
+/** The floating ✦ to the advisor chat; Home loads the same chunk. */
+const AdvisorFab = lazy(() => import('../advisor/Fab'));
 
 type TypeValue = 'all' | FragranceType | 'sets';
 const TYPES: TypeValue[] = ['all', 'homme', 'femme', 'unisex', 'sets'];
@@ -241,6 +243,9 @@ export function Catalog() {
           />
         </Suspense>
       ) : null}
+      <Suspense fallback={null}>
+        <AdvisorFab />
+      </Suspense>
     </Screen>
   );
 }

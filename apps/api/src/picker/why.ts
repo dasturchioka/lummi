@@ -57,6 +57,24 @@ function inLanguage(text: string, lang: 'ru' | 'uz'): boolean {
   return lang === 'ru' ? cyr / letters > 0.6 : cyr / letters < 0.1;
 }
 
+/**
+ * The language a chat message is written in, so the advisor answers in kind (a customer whose
+ * profile says Russian may write Uzbek, and the other way round). Cyrillic means Russian. Latin
+ * means Uzbek, except one short unknown word («Sauvage», «iPhone»), which says nothing: the
+ * customer's saved language then stands.
+ */
+const UZ_WORDS =
+  /\b(salom|assalomu|rahmat|atir|hid|kerak|bormi|qancha|narx|yoqadi|sovg|erkak|ayol|qiz|yigit|yozgi|qishki|yengil|kuchli|menga|uchun|tavsiya|bering|ber|nima|qanday|yetkazib|buyurtma)/i;
+export function chatLanguage(text: string, saved: 'ru' | 'uz'): 'ru' | 'uz' {
+  const letters = text.match(LETTERS)?.length ?? 0;
+  if (letters === 0) return saved;
+  const cyr = text.match(CYRILLIC)?.length ?? 0;
+  if (cyr / letters > 0.5) return 'ru';
+  if (cyr > 0) return saved;
+  const words = text.trim().split(/\s+/).length;
+  return words >= 2 || UZ_WORDS.test(text) ? 'uz' : saved;
+}
+
 export const CHAT_MAX_CHARS = 300;
 
 export interface ChatTurn {

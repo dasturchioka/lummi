@@ -2,6 +2,9 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 import { myClubSchema } from './club';
 import {
+  advisorReplySchema,
+  advisorSayBodySchema,
+  advisorStateSchema,
   adminPickerQuerySchema,
   adminPickerSchema,
   myPickerSchema,
@@ -501,6 +504,33 @@ export const contract = c.router({
       },
       summary:
         'Refine a pick («свежее», «дешевле», «ещё», or a text): up to 5 times per pick; 409 clarifications_exhausted',
+    },
+    advisor: {
+      method: 'GET',
+      path: '/me/advisor',
+      responses: { 200: advisorStateSchema, 401: pickerErrorSchema },
+      summary:
+        'AI advisor chat: whether it is on, the talk so far, the last pick and messages left today',
+    },
+    advisorSay: {
+      method: 'POST',
+      path: '/me/advisor',
+      body: advisorSayBodySchema,
+      responses: {
+        200: advisorReplySchema,
+        401: pickerErrorSchema,
+        403: pickerErrorSchema,
+        422: pickerErrorSchema,
+      },
+      summary:
+        'One customer message to the advisor: a reply and, when ready, three fragrances picked by the server. 403 disabled; limits and AI failures come back as 200 with offerSurvey',
+    },
+    advisorReset: {
+      method: 'POST',
+      path: '/me/advisor/reset',
+      body: z.object({}),
+      responses: { 200: advisorStateSchema, 401: pickerErrorSchema, 403: pickerErrorSchema },
+      summary: 'Start the advisor talk anew (the day count stays)',
     },
     referral: {
       method: 'GET',

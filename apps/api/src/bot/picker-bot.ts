@@ -137,16 +137,7 @@ export class PickerBot {
     await this.thinking(chatId, lang);
     const res = await run();
     if (!res.ok) {
-      const e = dictionaries[lang].picker.errors;
-      const text = {
-        disabled: e.disabledTitle,
-        daily_limit: e.dailyRefine,
-        clarifications_exhausted: e.exhausted,
-        no_more: e.noMore,
-        not_found: e.invalid,
-        text_required: e.invalid,
-      }[res.code];
-      await this.send(chatId, text, []);
+      await this.send(chatId, pickFailureText(lang, res.code), []);
       return null;
     }
     await this.show(chatId, lang, res.body);
@@ -235,6 +226,19 @@ export class PickerBot {
       options: { reply_markup: { inline_keyboard: keyboard } },
     });
   }
+}
+
+/** What the customer is told when a pick or refinement is refused. */
+export function pickFailureText(lang: Language, code: PickerFailure['code']): string {
+  const e = dictionaries[lang].picker.errors;
+  return {
+    disabled: e.disabledTitle,
+    daily_limit: e.dailyRefine,
+    clarifications_exhausted: e.exhausted,
+    no_more: e.noMore,
+    not_found: e.invalid,
+    text_required: e.invalid,
+  }[code];
 }
 
 /** `audience.season.tasteMask.k.intensity.budget`, as the buttons built it; null when forged. */

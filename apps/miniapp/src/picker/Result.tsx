@@ -78,7 +78,8 @@ function AddPick({ item }: { item: FragranceListItem }) {
   );
 }
 
-function PickCard({
+/** One picked fragrance: the lockup, price with its volume, the AI's line, the legal line, «Открыть» and «В корзину». The advisor chat reuses it. */
+export function PickCard({
   item,
   why,
   onOpen,
@@ -122,6 +123,9 @@ function PickCard({
           {why}
         </p>
       ) : null}
+      <p className="type-small mt-3 text-muted" data-testid="pick-disclaimer">
+        {t.card.disclaimer}
+      </p>
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Button
           block

@@ -21,6 +21,9 @@ const PickerEntry = lazy(() =>
   import('../picker/PickerEntry').then((m) => ({ default: m.PickerEntry })),
 );
 
+/** The floating ✦ to the advisor chat: its query, strings and icon stay out of the first screen's chunk (ADR 0030 budget). */
+const AdvisorFab = lazy(() => import('../advisor/Fab'));
+
 /**
  * The fabric photos of the top block (approved variant 2), one per theme: files in `public/home/`,
  * paths here. Light has the customer's photo (884 px wide; a 1170 px original is asked in
@@ -204,6 +207,9 @@ export function Home() {
           </Suspense>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <AdvisorFab />
+      </Suspense>
     </Screen>
   );
 }
