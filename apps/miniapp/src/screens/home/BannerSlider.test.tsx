@@ -10,7 +10,7 @@ import {
   RouterProvider,
   useSearch,
 } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parseCatalogSearch } from '../../catalog/filters';
 
@@ -28,7 +28,7 @@ vi.mock('../../content/home', () => ({
 }));
 vi.mock('../../sets/queries', () => ({ useDiscoverySet: () => ({ data: undefined }) }));
 
-import { BannerSlider } from './BannerSlider';
+import { BannerSlider, SLIDE_MS } from './BannerSlider';
 
 // the router restores the window's scroll on navigation; jsdom has none
 beforeAll(() => {
@@ -80,7 +80,7 @@ describe('Home banner slider (#62)', () => {
     renderHome();
     const carousel = await screen.findByRole('region', { name: 'Предложения' });
     expect(carousel.getAttribute('aria-roledescription')).toBe('карусель');
-    expect(screen.getByTestId('banner-track').getAttribute('aria-live')).toBe('polite');
+    expect(screen.getByTestId('banner-track').getAttribute('aria-live')).toBe('off');
     const slides = within(carousel).getAllByRole('group');
     expect(slides.map((s) => s.getAttribute('aria-label'))).toEqual(['1 из 3', '2 из 3', '3 из 3']);
     expect(slides.every((s) => s.getAttribute('aria-roledescription') === 'слайд')).toBe(true);
@@ -95,6 +95,48 @@ describe('Home banner slider (#62)', () => {
       'Показать слайд 3 из 3',
     ]);
     expect(marks.map((m) => m.getAttribute('aria-current'))).toEqual(['true', null, null]);
+  });
+
+  it('moves to the next slide by itself, and waits while it is touched', async () => {
+    banners = [promo(7, 'Осенняя подборка')];
+    renderHome();
+    const track = await screen.findByTestId('banner-track');
+    const scrollTo = vi.fn();
+    track.scrollTo = scrollTo as unknown as typeof track.scrollTo;
+    vi.useFakeTimers();
+    try {
+      fireEvent.touchStart(track);
+      act(() => vi.advanceTimersByTime(SLIDE_MS * 2));
+      expect(scrollTo).not.toHaveBeenCalled();
+      fireEvent.touchEnd(track);
+      act(() => vi.advanceTimersByTime(SLIDE_MS));
+      expect(scrollTo).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stands still while the app is hidden and turns again on the way back', async () => {
+    banners = [promo(7, 'Осенняя подборка')];
+    renderHome();
+    const track = await screen.findByTestId('banner-track');
+    const scrollTo = vi.fn();
+    track.scrollTo = scrollTo as unknown as typeof track.scrollTo;
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    vi.useFakeTimers();
+    try {
+      hidden.mockReturnValue(true);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      act(() => vi.advanceTimersByTime(SLIDE_MS * 2));
+      expect(scrollTo).not.toHaveBeenCalled();
+      hidden.mockReturnValue(false);
+      act(() => void document.dispatchEvent(new Event('visibilitychange')));
+      act(() => vi.advanceTimersByTime(SLIDE_MS));
+      expect(scrollTo).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      hidden.mockRestore();
+    }
   });
 
   it('with no banner on it is the Discovery slide alone, with no position marks', async () => {

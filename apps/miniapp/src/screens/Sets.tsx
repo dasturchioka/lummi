@@ -38,6 +38,7 @@ import { Screen } from '../ui/Screen';
 import { SetPhoto } from '../ui/SetPhoto';
 import { Skeleton } from '../ui/Skeleton';
 import { EmptyState, ErrorState } from '../ui/States';
+import { Photo } from '../ui/Photo';
 
 /** A status line that rises above the dock for a moment and never moves the buttons. */
 function useNote(): [string | undefined, (n: string) => void] {
@@ -331,7 +332,7 @@ function SetBox({
             >
               {f ? (
                 f.photo ? (
-                  <img
+                  <Photo
                     src={photoUrl(f.photo, 400)}
                     alt=""
                     decoding="async"
@@ -407,7 +408,7 @@ function PickRow({
         className={`relative aspect-[3/4] w-11 shrink-0 overflow-hidden rounded-thumb bg-photo transition-opacity duration-200 ${locked ? 'opacity-50' : ''}`}
       >
         {item.photo ? (
-          <img
+          <Photo
             src={photoUrl(item.photo, 400)}
             srcSet={photoSrcSet(item.photo)}
             sizes="44px"

@@ -8,6 +8,7 @@ import { attribution } from './attribution';
 import { FragranceBadge } from './Badge';
 import { HeartButton } from './HeartButton';
 import { Money } from './Money';
+import { Photo } from './Photo';
 
 /**
  * One fragrance in a list: the DESIGN.md product card with the card's label lockup (caps attribution
@@ -59,7 +60,8 @@ function Thumb({
   return (
     <div aria-hidden="true" className={`relative shrink-0 overflow-hidden bg-photo ${className}`}>
       {hash && !failed ? (
-        <img
+        <Photo
+          fade
           src={photoUrl(hash, 400)}
           srcSet={photoSrcSet(hash)}
           sizes={sizes}

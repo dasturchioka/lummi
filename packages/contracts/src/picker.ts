@@ -102,7 +102,9 @@ export type AdvisorMessageDto = z.infer<typeof advisorMessageSchema>;
 export const advisorStateSchema = z.object({
   /** `picker.enabled` and `picker.chat.enabled` are on and an AI key is set: else the app shows no chat. */
   enabled: z.boolean(),
-  /** The talk so far, oldest first (the server keeps the last 8 turns). */
+  /** The chat takes photos (`picker.chat.photos`). */
+  photos: z.boolean(),
+  /** The talk so far, oldest first (the server keeps the last 16 turns). */
   history: z.array(advisorMessageSchema),
   /** Fragrances of the last pick, still in stock, when the talk already showed some. */
   picks: z.array(pickerPickSchema).max(3),

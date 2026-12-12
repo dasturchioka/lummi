@@ -20,6 +20,12 @@ export const botMessages = defineMessages(
           'Здравствуйте! Добро пожаловать в LUMMI 🤍\nРасскажите, какой аромат вы ищете: себе или в подарок?',
         manager: 'С этим поможет менеджер: {manager}',
         other: 'Я помогаю только с выбором аромата. Расскажите, какой запах вам нравится?',
+        /** Instead of a line already said in this talk. */
+        photoFailed:
+          'Не получилось открыть фото. Пришлите его ещё раз или напишите название аромата.',
+        again1: 'Давайте зайдём с другой стороны: вы выбираете аромат себе или в подарок?',
+        again2: 'Подскажите, что вам ближе: свежее и лёгкое или тёплое и сладкое?',
+        again3: 'Вспомните аромат, который вам когда-то понравился. Каким он был?',
         buttons: 'Давайте подберём по кнопкам, так будет быстрее.',
         /** In the Mini App's advisor chat, when the AI cannot answer: the five-question survey is the way on. */
         advisorSurvey: 'Давайте подберём по вопросам, так будет быстрее.',
@@ -317,6 +323,10 @@ export const botMessages = defineMessages(
           'Assalomu alaykum! LUMMI ga xush kelibsiz 🤍\nQanday atir qidiryapsiz: oʻzingizgami yoki sovgʻagami?',
         manager: 'Bu boʻyicha menejerimiz yordam beradi: {manager}',
         other: 'Men faqat atir tanlashda yordam beraman. Qanday hid sizga yoqadi?',
+        photoFailed: 'Rasmni ocholmadim. Yana bir bor yuboring yoki atir nomini yozing.',
+        again1: 'Boshqacha soʻrab koʻray: atirni oʻzingizga tanlayapsizmi yoki sovgʻagami?',
+        again2: 'Sizga qaysi biri yaqinroq: yengil va salqinmi yoki iliq va shirinmi?',
+        again3: 'Bir paytlar sizga yoqqan hidni eslang. U qanday edi?',
         buttons: 'Keling, tugmalar orqali tanlaymiz, shunda tezroq boʻladi.',
         advisorSurvey: 'Keling, savollar orqali tanlaymiz, shunda tezroq boʻladi.',
       },

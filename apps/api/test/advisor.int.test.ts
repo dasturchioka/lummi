@@ -1,4 +1,5 @@
 import { eq, fragrances, pickerChats, pickerSessions, settings, volumes } from '@lummi/db';
+import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { TestUser } from './harness/sign-init-data';
 import { FILL_MG } from './harness/stock';
@@ -87,6 +88,7 @@ describe('who may use it', () => {
       const got = await state(c);
       expect(got).toEqual({
         enabled: false,
+        photos: false,
         history: [],
         picks: [],
         sessionId: null,
@@ -116,6 +118,58 @@ describe('the talk', () => {
     expect((await state(await signIn(ru))).history[0]?.text).toContain('в подарок');
     expect(await t.db.select().from(pickerChats)).toHaveLength(0);
     expect(t.edges.pickerAi.chats).toHaveLength(0);
+  });
+
+  it('does not say the same line twice, except where to write about an order', async () => {
+    const c = await signIn();
+    const again = turn({ reply: 'Atir kim uchun?' });
+    t.edges.pickerAi.turns = [again, again];
+    expect((await say(c, 'salom')).reply).toBe('Atir kim uchun?');
+    const second = (await say(c, 'sen kimsan')).reply;
+    expect(second).not.toBe('Atir kim uchun?');
+    expect(second).toContain('Boshqacha');
+    t.edges.pickerAi.turns = [turn({ intent: 'manager' }), turn({ intent: 'manager' })];
+    const first = (await say(c, 'buyurtma qayerda')).reply;
+    expect((await say(c, 'buyurtma qachon keladi')).reply).toBe(first);
+  });
+
+  it('reads a perfume off a photo and picks by it, only with the photo switch on', async () => {
+    const { token, client: c } = await t.signIn(uz);
+    const png = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#cfc6b8' },
+    })
+      .png()
+      .toBuffer();
+    const bytes = new Uint8Array(png);
+    const upload = () =>
+      fetch(`${t.baseUrl}/me/advisor/photo`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'image/png' },
+        body: bytes,
+      });
+    expect((await upload()).status).toBe(403);
+    await setting('picker.chat.photos', true);
+    expect((await state(c)).photos).toBe(true);
+    const [known] = await t.db
+      .select()
+      .from(fragrances)
+      .where(eq(fragrances.type, 'unisex'))
+      .limit(1);
+    t.edges.pickerAi.turns = [
+      turn({
+        seen: `${known!.originalBrand} ${known!.name}`,
+        tastes: ['sweet'],
+        reply: 'Zoʻr atir ekan!',
+      }),
+    ];
+    const res = await upload();
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { reply: string; picks: { fragrance: { slug: string } }[] };
+    expect(body.reply).toBe('Zoʻr atir ekan!');
+    expect(body.picks).toHaveLength(3);
+    expect(body.picks.map((p) => p.fragrance.slug)).toContain(known!.slug);
+    expect(t.edges.pickerAi.chats.at(-1)?.image?.mime).toBe('image/jpeg');
+    expect((await state(c)).history.at(-2)?.text).toContain('📷');
   });
 
   it('asks the next question, then ends with three picks that carry a «why»', async () => {

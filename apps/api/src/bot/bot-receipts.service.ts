@@ -14,6 +14,8 @@ import {
   type Db,
   type DbOrTx,
   type OrderRow,
+  gt,
+  orderEvents,
 } from '@lummi/db';
 import { fill, formatMoney, languageFromTelegram } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
@@ -158,6 +160,30 @@ export class BotReceipts implements OnApplicationShutdown {
       )
       .limit(1);
     return waiting !== undefined;
+  }
+
+  /** Whether an order of the customer's was cancelled within `picker.chat.lateReceiptDays`: they may have paid late. */
+  async cancelledLately(tx: DbOrTx, telegramId: number): Promise<boolean> {
+    const customer = await this.customer(tx, telegramId);
+    if (!customer) return false;
+    const days = (await readSettings(tx, ['picker.chat.lateReceiptDays']))[
+      'picker.chat.lateReceiptDays'
+    ];
+    const since = new Date(this.edges.clock.now().getTime() - days * 24 * 60 * 60 * 1000);
+    const [cancelled] = await tx
+      .select({ id: orders.id })
+      .from(orderEvents)
+      .innerJoin(orders, eq(orders.id, orderEvents.orderId))
+      .where(
+        and(
+          eq(orders.customerId, customer.id),
+          eq(orders.status, 'cancelled'),
+          eq(orderEvents.toStatus, 'cancelled'),
+          gt(orderEvents.createdAt, since),
+        ),
+      )
+      .limit(1);
+    return cancelled !== undefined;
   }
 
   /** A photo or document arrived in a private chat. */

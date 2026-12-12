@@ -76,6 +76,7 @@ export function chatLanguage(text: string, saved: 'ru' | 'uz'): 'ru' | 'uz' {
 }
 
 export const CHAT_MAX_CHARS = 300;
+const SEEN_MAX_CHARS = 80;
 
 export interface ChatTurn {
   /** The AI's own words; null when they did not pass, then the server asks its own question. */
@@ -84,6 +85,8 @@ export interface ChatTurn {
   ready: boolean;
   freshSearch: boolean;
   slots: Partial<PickerAnswers>;
+  /** The perfume read off a photo («Dior Sauvage»), matched against the catalog by the server. */
+  seen: string | null;
 }
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined =>
@@ -109,8 +112,10 @@ export function sanitizeChat(raw: unknown, lang: 'ru' | 'uz'): ChatTurn | null {
   const tastes = Array.isArray(r['tastes'])
     ? PICKER_TASTES.filter((t) => (r['tastes'] as unknown[]).includes(t)).slice(0, 3)
     : [];
+  const label = typeof r['seen'] === 'string' ? r['seen'].replace(/\s+/g, ' ').trim() : '';
   return {
     reply,
+    seen: label && label.length <= SEEN_MAX_CHARS && !/https?:|@/i.test(label) ? label : null,
     intent: oneOf(['pick', 'manager', 'other'] as const, r['intent']) ?? 'pick',
     ready: r['ready'] === true,
     freshSearch: r['fresh_search'] === true,

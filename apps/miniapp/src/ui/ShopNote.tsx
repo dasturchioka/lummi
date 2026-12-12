@@ -26,7 +26,7 @@ export function ShopNote({ tabBar, screen }: { tabBar: boolean; screen?: string 
   return (
     // A zero-size anchor: the pill rises 22 px above it, centred, as above a dock.
     <div
-      className="pointer-events-none fixed left-1/2 z-30"
+      className="pointer-events-none fixed left-1/2 z-[60]"
       style={{
         bottom: tabBar
           ? 'calc(var(--tabbar-h) + var(--tabbar-inset) + var(--safe-b, 0px) - 10px)'

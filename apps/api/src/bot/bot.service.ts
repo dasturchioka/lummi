@@ -1,4 +1,4 @@
-import { STAFF_LINK_START } from '@lummi/contracts';
+import { MAX_PHOTO_BYTES, STAFF_LINK_START } from '@lummi/contracts';
 import { processedUpdates, type DbOrTx } from '@lummi/db';
 import { fill, languageFromTelegram, type Language } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
@@ -14,7 +14,13 @@ import { SettingsService } from '../settings/settings.service';
 import type { Edges } from '../edges';
 import { EDGES, ENV } from '../tokens';
 import { describeError } from '../logging/describe-error';
-import { BotReceipts, RECEIPT_CALLBACK, type IncomingReceipt } from './bot-receipts.service';
+import {
+  BotReceipts,
+  pickIncomingFile,
+  RECEIPT_CALLBACK,
+  type IncomingReceipt,
+} from './bot-receipts.service';
+import { chatPhoto } from '../picker/chat-photo';
 import { CertificateCodesBot } from '../club/certificate-codes';
 import { REVIEW_CALLBACK, ReviewsBot } from '../reviews/reviews-bot';
 import { MARKETING_CALLBACK, NotificationsService } from '../notifications/notifications.service';
@@ -290,8 +296,36 @@ export class BotService implements OnApplicationShutdown {
       if (photo.after) ctx.afterCommit.push(photo.after);
       return;
     }
+    // no order to pay and no review waiting: a photo is a word to the chat, when it takes photos
+    if (file.kind === 'photo' && (await this.onChatPhoto(ctx, file, m.caption ?? ''))) return;
     const job = await this.botReceipts.onFile(ctx.tx, ctx.from.id, ctx.from.language_code, file);
     if (job) ctx.afterCommit.push(job);
+  }
+
+  /** True when the photo is the chat's: downloaded after the commit, shown to the AI, not kept. */
+  private async onChatPhoto(
+    ctx: BotContext,
+    file: Extract<IncomingReceipt, { kind: 'photo' }>,
+    caption: string,
+  ): Promise<boolean> {
+    if (!(await this.pickerChat.available(ctx.tx))) return false;
+    if (!(await this.pickerChat.photosAvailable(ctx.tx))) return false;
+    if (await this.botReceipts.hasOrderWaiting(ctx.tx, ctx.from!.id)) return false;
+    // a late payment's screenshot is still a receipt, not a word to the chat
+    if (await this.botReceipts.cancelledLately(ctx.tx, ctx.from!.id)) return false;
+    const best = pickIncomingFile(file, MAX_PHOTO_BYTES, new Set());
+    if (typeof best === 'string') return false;
+    const customer = await this.customers.signIn(ctx.from!, ctx.tx);
+    const chatId = ctx.from!.id;
+    ctx.afterCommit.push(async () => {
+      const got = await this.edges.telegramFiles
+        .download(best.fileId, MAX_PHOTO_BYTES)
+        .catch(() => null);
+      const photo = got?.kind === 'ok' ? await chatPhoto(got.bytes).catch(() => null) : null;
+      if (photo) await this.pickerChat.say(chatId, customer.id, caption, photo);
+      else await this.pickerChat.photoUnread(chatId, customer.id);
+    });
+    return true;
   }
 
   /**

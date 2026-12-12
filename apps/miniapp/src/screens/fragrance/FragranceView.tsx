@@ -27,6 +27,7 @@ import {
 import { PhotoActions, UzumButton } from '../../ui/ProductActions';
 import { Screen } from '../../ui/Screen';
 import { StepUpRow, VolumeStatus, VolumeTiles } from '../../ui/VolumeTiles';
+import { Photo } from '../../ui/Photo';
 
 const TIME_ICON = {
   day: <SunIcon size={24} />,
@@ -92,7 +93,7 @@ function Gallery({
         <BottleIcon size={56} />
       </div>
       {leaving ? (
-        <img
+        <Photo
           key={`leaving-${leaving}`}
           src={photoUrl(leaving, 800)}
           srcSet={photoSrcSet(leaving)}
@@ -103,7 +104,7 @@ function Gallery({
         />
       ) : null}
       {shown ? (
-        <img
+        <Photo
           key={shown}
           src={photoUrl(shown, 800)}
           srcSet={photoSrcSet(shown)}

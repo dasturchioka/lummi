@@ -6,6 +6,7 @@ import { routeForStartParam, routeParts } from '../../lib/startapp';
 import { photoSrcSet, photoUrl } from '../../lib/media';
 import { usePrefs } from '../../lib/prefs';
 import { ArrowRightIcon } from '../../ui/icons';
+import { Photo } from '../../ui/Photo';
 
 /**
  * An owner's promo banner, a slide of the Home banner slider after the Discovery set, drawn in the
@@ -37,7 +38,8 @@ export default function PromoBanner({ banner }: { banner: Banner }) {
     >
       <div aria-hidden="true" className="relative w-[34%] shrink-0 bg-photo">
         {banner.imageHash && !failed ? (
-          <img
+          <Photo
+            fade
             src={photoUrl(banner.imageHash, 400)}
             srcSet={photoSrcSet(banner.imageHash)}
             sizes="140px"

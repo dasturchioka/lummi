@@ -44,7 +44,7 @@ export function Screen({
 }) {
   return (
     <main
-      className="mx-auto flex min-h-[var(--tg-viewport-stable-height,100dvh)] w-full max-w-[520px] flex-col"
+      className="screen-enter mx-auto flex min-h-[var(--tg-viewport-stable-height,100dvh)] w-full max-w-[520px] flex-col"
       style={{
         paddingBottom:
           dock || footer ? 0 : tabBar ? 'var(--tabbar-clear)' : 'max(16px, var(--safe-b, 0px))',

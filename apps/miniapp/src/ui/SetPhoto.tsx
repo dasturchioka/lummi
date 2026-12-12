@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { photoSrcSet, photoUrl } from '../lib/media';
+import { Photo } from './Photo';
 
 /** The customer's Discovery box photo (materials/photos), cropped to the box, 420 px wide WebP. */
 export const BOX_PHOTO = '/home/discovery-set.webp';
@@ -21,7 +22,8 @@ export function SetPhoto({
   const [failed, setFailed] = useState(false);
   const own = hash && !failed;
   return (
-    <img
+    <Photo
+      fade
       src={own ? photoUrl(hash, 800) : BOX_PHOTO}
       srcSet={own ? photoSrcSet(hash) : undefined}
       sizes={sizes}

@@ -5,7 +5,7 @@ import { fill, type Language } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { tashkentMonthStart } from '../club/referrals';
-import type { Edges } from '../edges';
+import type { Edges, PickerChatInput } from '../edges';
 import { redactFreeText } from '../edges';
 import type { Env } from '../env';
 import { describeError } from '../logging/describe-error';
@@ -16,10 +16,14 @@ import { DB, EDGES, ENV } from '../tokens';
 import { PickerBot, pickFailureText } from './picker-bot';
 
 /** Turns kept and sent to the AI. */
-const HISTORY = 8;
+const HISTORY = 16;
 const TEXT_MAX = 300;
 /** After this many messages the pick is shown as soon as it can be, and buttons are offered. */
 const PATIENCE = 3;
+
+/** How a sent photo reads in the talk: the photo itself is never kept. */
+export const PHOTO_MARK = '📷';
+export type ChatPhoto = NonNullable<PickerChatInput['image']>;
 
 const EMPTY: PickerChatState = { history: [], slots: {}, sessionId: null, log: [] };
 
@@ -139,8 +143,19 @@ export class PickerChat {
     });
   }
 
+  /** Photos go to the AI only with their own switch on, apart from the words. */
+  async photosAvailable(tx: DbOrTx): Promise<boolean> {
+    if (!this.edges.pickerAi.configured) return false;
+    const s = await readSettings(tx, [
+      'picker.enabled',
+      'picker.chat.enabled',
+      'picker.chat.photos',
+    ]);
+    return s['picker.enabled'] && s['picker.chat.enabled'] && s['picker.chat.photos'];
+  }
+
   /** The bot's chat: one word from the customer, the answer goes out as messages. */
-  say(chatId: number, customerId: number, text: string): Promise<void> {
+  say(chatId: number, customerId: number, text: string, photo?: ChatPhoto): Promise<void> {
     const sink: ChatSink = {
       thinking: (lang) => this.bot.thinking(chatId, lang),
       surveyText: (lang) => dictionaries[lang].bot.picker.buttons,
@@ -148,19 +163,26 @@ export class PickerChat {
       offerSurvey: (t, lang) => this.offerButtons(chatId, lang, t),
       pick: (lang, run) => this.bot.pick(chatId, lang, run),
     };
-    return this.serial(customerId, () => this.turn(sink, customerId, text)).then(
+    return this.serial(customerId, () => this.turn(sink, customerId, text, photo)).then(
       () => undefined,
       (e: unknown) => this.log.warn(`chat turn failed: ${describeError(e)}`),
     );
+  }
+
+  /** A photo that could not be fetched or decoded still gets an answer. */
+  async photoUnread(chatId: number, customerId: number): Promise<void> {
+    const lang = await this.bot.languageOf(customerId);
+    await this.bot.send(chatId, dictionaries[lang].bot.picker.photoFailed, []);
   }
 
   /** The Mini App's advisor: one word in, the outcome back. A failure is thrown to the caller. */
   async advise(
     customerId: number,
     text: string,
+    photo?: ChatPhoto,
   ): Promise<AdvisorOutcome & { sessionId: number | null }> {
     const sink = new CollectingSink();
-    await this.serial(customerId, () => this.turn(sink, customerId, text));
+    await this.serial(customerId, () => this.turn(sink, customerId, text, photo));
     const state = await this.load(this.db, customerId);
     return { ...sink.outcome, sessionId: sink.outcome.sessionId ?? state.sessionId };
   }
@@ -184,12 +206,18 @@ export class PickerChat {
     });
   }
 
-  private async turn(sink: ChatSink, customerId: number, raw: string): Promise<void> {
-    const words = redactFreeText(raw).slice(0, TEXT_MAX);
-    if (!words) return;
+  private async turn(
+    sink: ChatSink,
+    customerId: number,
+    raw: string,
+    photo?: ChatPhoto,
+  ): Promise<void> {
+    const said = redactFreeText(raw).slice(0, TEXT_MAX);
+    if (!said && !photo) return;
+    const words = photo ? `${PHOTO_MARK} ${said}`.trim() : said;
     const now = this.edges.clock.now();
     // the advisor answers in the language the customer writes, not only the one saved in the profile
-    const lang = chatLanguage(words, await this.bot.languageOf(customerId));
+    const lang = chatLanguage(said, await this.bot.languageOf(customerId));
     const t = dictionaries[lang].bot.picker;
     const s = await readSettings(this.db, [
       'picker.chat.dailyMessages',
@@ -218,16 +246,19 @@ export class PickerChat {
     ];
     await this.save(this.db, customerId, state);
 
-    const turn = await this.askAi(lang, state, s['picker.ai.timeoutMs']);
+    // reading a photo takes the model longer than reading a line
+    const timeoutMs = s['picker.ai.timeoutMs'] * (photo ? 3 : 1);
+    const turn = await this.askAi(lang, state, timeoutMs, photo);
     if (!turn) {
       await sink.offerSurvey(sink.surveyText(lang), lang);
       return;
     }
     if (turn.intent !== 'pick') {
+      // where to write for an order is the same answer every time; small talk is not
       const text =
         turn.intent === 'manager'
           ? fill(t.manager, { manager: s['shop.managerUsername'] })
-          : (turn.reply ?? t.other);
+          : this.unsaid(state, lang, turn.reply ?? t.other);
       await this.reply(sink, customerId, state, text);
       return;
     }
@@ -237,11 +268,30 @@ export class PickerChat {
       state.sessionId = null;
       state.history = [{ role: 'user', text: words }];
     }
+    // the perfume on the photo joins the customer's words: the pick reads names and brands in them
+    const seen = photo ? turn.seen : null;
+    if (seen) {
+      const last = state.history.map((h) => h.role).lastIndexOf('user');
+      state.history[last] = { role: 'user', text: `${words} ${seen}`.slice(0, TEXT_MAX) };
+    }
+    // a photo with no perfume on it and no new wish: what the AI says about it is the answer
+    if (photo && !seen && Object.keys(turn.slots).length === 0) {
+      await this.reply(sink, customerId, state, this.unsaid(state, lang, turn.reply ?? t.other));
+      return;
+    }
     // another person, season or budget than before needs a new pick, not a change of this one
     const moved = (['audience', 'season', 'budget'] as const).some(
       (k) => turn.slots[k] !== undefined && turn.slots[k] !== state.slots[k],
     );
     state.slots = { ...state.slots, ...turn.slots };
+
+    if (seen && (turn.slots.tastes ?? state.slots.tastes)?.length) {
+      // a named perfume is wish enough: who it is for stays open
+      state.slots.audience ??= 'unisex';
+      if (turn.reply) await this.reply(sink, customerId, state, turn.reply);
+      await this.start(sink, customerId, lang, state, this.defaults(state.slots));
+      return;
+    }
 
     if (state.sessionId !== null) {
       if (moved) await this.start(sink, customerId, lang, state, this.defaults(state.slots));
@@ -255,12 +305,23 @@ export class PickerChat {
         ? dictionaries[lang].picker.audience.title
         : dictionaries[lang].picker.tastes.title;
       // a «ready» phrase without enough to go on would promise cards that do not come
-      const text = turn.ready ? next : (turn.reply ?? next);
+      const text = this.unsaid(state, lang, turn.ready ? next : (turn.reply ?? next));
       await this.reply(sink, customerId, state, text, asked >= PATIENCE ? lang : null);
       return;
     }
     if (turn.reply && turn.ready) await this.reply(sink, customerId, state, turn.reply);
     await this.start(sink, customerId, lang, state, answers);
+  }
+
+  /**
+   * The same line twice reads as a machine: when `text` was already said in this talk, another of
+   * the server's own lines goes out instead (the first one not said yet).
+   */
+  private unsaid(state: PickerChatState, lang: Language, text: string): string {
+    const said = new Set(state.history.filter((h) => h.role === 'bot').map((h) => h.text));
+    if (!said.has(text)) return text;
+    const t = dictionaries[lang].bot.picker;
+    return [t.again1, t.again2, t.again3].find((line) => !said.has(line)) ?? t.again1;
   }
 
   /** Enough to pick: who it is for and the kind of scent; the rest has a quiet default. */
@@ -326,12 +387,19 @@ export class PickerChat {
     lang: Language,
     state: PickerChatState,
     timeoutMs: number,
+    photo?: ChatPhoto,
   ): Promise<ChatTurn | null> {
     let timer: NodeJS.Timeout | undefined;
     try {
       const raw = await Promise.race([
         this.edges.pickerAi.chat(
-          { lang, history: state.history, known: state.slots, shown: state.sessionId !== null },
+          {
+            lang,
+            history: state.history,
+            known: state.slots,
+            shown: state.sessionId !== null,
+            ...(photo ? { image: photo } : {}),
+          },
           timeoutMs,
         ),
         new Promise<never>((_, reject) => {
