@@ -1,6 +1,6 @@
 import { fill } from '@lummi/i18n';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { SendIcon } from '../ui/icons';
+import { CameraIcon, SendIcon } from '../ui/icons';
 import { useAdvisorText } from './queries';
 import { ADVISOR_TEXT_MAX } from './useChat';
 
@@ -16,11 +16,14 @@ const LOW = 3;
  */
 export function Composer({
   onSend,
+  onPhoto,
   waiting,
   left,
   onFocus,
 }: {
   onSend: (text: string) => boolean;
+  /** Present while the shop's chat takes photos. */
+  onPhoto?: ((file: File) => void) | undefined;
   waiting: boolean;
   left: number | null;
   onFocus: () => void;
@@ -79,6 +82,26 @@ export function Composer({
           submit();
         }}
       >
+        {onPhoto ? (
+          <label
+            className={`grid size-11 shrink-0 place-items-center rounded-pill bg-field text-ink transition-[scale,opacity] duration-150 active:scale-[0.92] focus-within:outline-2 ${waiting || none ? 'opacity-30' : ''}`}
+          >
+            <CameraIcon size={20} />
+            <input
+              type="file"
+              accept="image/*"
+              disabled={waiting || none}
+              aria-label={a.attach}
+              data-testid="advisor-photo"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) onPhoto(file);
+              }}
+            />
+          </label>
+        ) : null}
         <label htmlFor={id} className="sr-only">
           {a.inputLabel}
         </label>

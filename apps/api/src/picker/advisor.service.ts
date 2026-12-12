@@ -9,7 +9,8 @@ import { customers, eq, type Db } from '@lummi/db';
 import type { Language } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { PickerChat } from '../bot/picker-chat';
+import { PickerChat, type ChatPhoto } from '../bot/picker-chat';
+import { chatPhoto } from './chat-photo';
 import type { Edges } from '../edges';
 import { describeError } from '../logging/describe-error';
 import { readSettings } from '../settings/settings.service';
@@ -41,7 +42,14 @@ export class AdvisorService {
 
   async get(customerId: number): Promise<AdvisorStateDto> {
     if (!(await this.enabled())) {
-      return { enabled: false, history: [], picks: [], sessionId: null, messagesLeftToday: 0 };
+      return {
+        enabled: false,
+        photos: false,
+        history: [],
+        picks: [],
+        sessionId: null,
+        messagesLeftToday: 0,
+      };
     }
     const lang = await this.langOf(customerId);
     const state = await this.chat.state(customerId);
@@ -54,6 +62,7 @@ export class AdvisorService {
     const mine = profile && profile.id === state.sessionId ? profile : null;
     return {
       enabled: true,
+      photos: await this.chat.photosAvailable(this.db),
       history,
       picks: mine?.picks.slice(0, 3) ?? [],
       sessionId: mine ? mine.id : null,
@@ -64,10 +73,28 @@ export class AdvisorService {
   /** `null` when the advisor is off. */
   async say(customerId: number, text: string): Promise<AdvisorReplyDto | null> {
     if (!(await this.enabled())) return null;
+    return this.talk(customerId, text);
+  }
+
+  /** A photo from the app's chat; `null` while photos are off, 'unreadable' for no image. */
+  async photo(
+    customerId: number,
+    bytes: Uint8Array,
+  ): Promise<AdvisorReplyDto | 'unreadable' | null> {
+    if (!(await this.enabled()) || !(await this.chat.photosAvailable(this.db))) return null;
+    const photo = await chatPhoto(bytes);
+    return photo ? this.talk(customerId, '', photo) : 'unreadable';
+  }
+
+  private async talk(
+    customerId: number,
+    text: string,
+    photo?: ChatPhoto,
+  ): Promise<AdvisorReplyDto> {
     const lang = await this.langOf(customerId);
     let outcome;
     try {
-      outcome = await this.chat.advise(customerId, text);
+      outcome = await this.chat.advise(customerId, text, photo);
     } catch (e) {
       // the app must not break on the AI's or the database's bad moment: the survey is the way on
       this.log.warn(`advisor turn failed: ${describeError(e)}`);

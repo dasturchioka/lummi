@@ -69,6 +69,7 @@ function script(language: 'ru' | 'uz'): AdvisorTransport {
   let left = 5;
   let shift = 0;
   let sent = 0;
+  let asked = 0;
   const cards = (why: string[]) =>
     [0, 1, 2].map((k) => ({
       fragrance: FRAGRANCES[(shift + k) % FRAGRANCES.length]!,
@@ -76,6 +77,7 @@ function script(language: 'ru' | 'uz'): AdvisorTransport {
     }));
   const state = (): AdvisorStateDto => ({
     enabled: true,
+    photos: true,
     history: [{ role: 'bot', text: a.greeting }],
     picks: [],
     sessionId: null,
@@ -96,6 +98,25 @@ function script(language: 'ru' | 'uz'): AdvisorTransport {
       left = 5;
       shift = 0;
       return { ok: true, state: state() };
+    },
+    photo: async () => {
+      await pause(1400);
+      left = Math.max(0, left - 1);
+      return {
+        ok: true,
+        reply: {
+          reply:
+            language === 'uz'
+              ? 'Chiroyli flakon ekan. Shunga yaqin hidlarni koʻrsataman.'
+              : 'Красивый флакон. Покажу ароматы, близкие по характеру.',
+          picks: cards(WHY),
+          sessionId: 7,
+          fewMatches: false,
+          clarificationsLeft: 5,
+          offerSurvey: false,
+          messagesLeftToday: left,
+        },
+      };
     },
     say: async (text): Promise<Awaited<ReturnType<AdvisorTransport['say']>>> => {
       await pause(1100);
@@ -141,15 +162,36 @@ function script(language: 'ru' | 'uz'): AdvisorTransport {
           },
         };
       }
-      return {
-        ok: true,
-        reply: {
-          ...base,
-          reply: uz
-            ? 'Batafsilroq ayting: atir kim uchun va yilning qaysi faslida ishlatasiz?'
-            : 'Расскажите чуть подробнее: для кого аромат и в какое время года вы будете его носить?',
-        },
-      };
+      const say = (ru: string, uzText: string) => ({
+        ok: true as const,
+        reply: { ...base, reply: uz ? uzText : ru },
+      });
+      if (/kimsan|kimsiz|кто ты|кто вы/.test(t))
+        return say(
+          'Я ИИ-консультант LUMMI, помогаю подобрать аромат. Вы ищете его себе или в подарок?',
+          'Men LUMMI’ning AI maslahatchisiman, atir tanlashda yordam beraman. Oʻzingizga qidiryapsizmi yoki sovgʻagami?',
+        );
+      if (/salom|привет|здравствуй/.test(t))
+        return say(
+          'Здравствуйте! Рады вас видеть. Для кого будем выбирать аромат?',
+          'Assalomu alaykum! Xush kelibsiz. Atirni kim uchun tanlaymiz?',
+        );
+      // the script, like the server, does not say the same line twice
+      const lines = [
+        say(
+          'Расскажите чуть подробнее: для кого аромат?',
+          'Biroz batafsilroq ayting: atir kim uchun?',
+        ),
+        say(
+          'А что вам ближе: свежее и лёгкое или тёплое и сладкое?',
+          'Sizga qaysi biri yaqinroq: yengil va salqinmi yoki iliq va shirinmi?',
+        ),
+        say(
+          'Когда планируете носить: днём на каждый день или вечером?',
+          'Qachon ishlatasiz: kunduzi har kuni yoki kechqurunmi?',
+        ),
+      ];
+      return lines[asked++ % lines.length]!;
     },
     refine: async (_id, kind) => {
       await pause(800);

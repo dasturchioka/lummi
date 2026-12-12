@@ -2088,6 +2088,30 @@ export const settingDefinitions = {
       uz: 'Yoqilsa: botga yozilgan matn OpenAIʼga yuboriladi. Oʻchiq: faqat tugmalar.',
     },
   },
+  'picker.chat.photos': {
+    schema: z.boolean(),
+    default: false,
+    area: 'ai',
+    label: { ru: 'ИИ смотрит фото в чате', uz: 'SI chatdagi rasmlarni koʻradi' },
+    hint: {
+      ru: 'Включено: фото, присланное в чат (бот и приложение), уходит в OpenAI и не сохраняется. Чеки по открытым заказам идут как раньше.',
+      uz: 'Yoqilsa: chatga (bot va ilova) yuborilgan rasm OpenAIʼga yuboriladi va saqlanmaydi. Ochiq buyurtma cheklari avvalgidek ketadi.',
+    },
+  },
+  'picker.chat.lateReceiptDays': {
+    schema: z.number().int().min(0).max(30),
+    default: 3,
+    area: 'ai',
+    unit: 'days',
+    label: {
+      ru: 'Дней после отмены фото считается чеком',
+      uz: 'Bekor qilingandan keyin necha kun rasm chek hisoblanadi',
+    },
+    hint: {
+      ru: 'Клиент мог оплатить поздно: пока не прошло столько дней после отмены заказа, его фото идёт как чек, а не в чат с ИИ.',
+      uz: 'Mijoz kech toʻlagan boʻlishi mumkin: buyurtma bekor qilingach shuncha kun rasmi SI chatiga emas, chek sifatida qabul qilinadi.',
+    },
+  },
   'picker.chat.dailyMessages': {
     schema: z.number().int().min(1).max(1000),
     default: 30,

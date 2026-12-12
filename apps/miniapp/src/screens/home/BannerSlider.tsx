@@ -19,6 +19,12 @@ const TRACK =
 /** Every slide is the column's width, and the row stretches them to the tallest one's height. */
 const SLIDE = 'flex w-full shrink-0 snap-start snap-always *:flex-1';
 
+/** How long a slide stays before the next one comes in. */
+export const SLIDE_MS = 5000;
+
+const reducedMotion = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 /** The slide whose start is nearest the track's snap line. */
 function slideAt(track: HTMLElement): number {
   const [first, second] = [track.children[0], track.children[1]];
@@ -31,8 +37,10 @@ function slideAt(track: HTMLElement): number {
 /**
  * The Home banner slider (TZ §3.1, ticket #62): the Discovery set slide first, always, then every
  * promo banner the owner has switched on, in the owner's order, all in the one Graphite form and
- * one height. With one slide it is just the Discovery banner: no indicator. It never moves on its
- * own (DESIGN.md «Banner slider»). A carousel to screen readers (WAI-ARIA APG): a labelled region,
+ * one height. With one slide it is just the Discovery banner: no indicator. It moves to the next
+ * slide by itself and starts over after the last one, and waits while it is touched or focused,
+ * off screen, or the app is hidden; under reduced motion it stays still (DESIGN.md «Banner
+ * slider»). A carousel to screen readers (WAI-ARIA APG): a labelled region,
  * each slide a group named «2 из 4»; the position marks under it are buttons that bring a slide in.
  */
 export function BannerSlider() {
@@ -63,12 +71,41 @@ export function BannerSlider() {
     const first = el?.children[0];
     const slide = el?.children[i];
     if (!el || !(first instanceof HTMLElement) || !(slide instanceof HTMLElement)) return;
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollTo({
       left: slide.offsetLeft - first.offsetLeft,
-      behavior: reduce ? 'auto' : 'smooth',
+      behavior: reducedMotion() ? 'auto' : 'smooth',
     });
   };
+
+  // a finger on the track or keyboard focus inside the slider holds it still
+  const [held, setHeld] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const [onScreen, setOnScreen] = useState(true);
+  useEffect(() => {
+    const el = track.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setOnScreen(e ? e.isIntersecting : true), {
+      threshold: 0.5,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  // a hidden app holds still; coming back starts the slide's full time again
+  const [away, setAway] = useState(() => document.hidden);
+  useEffect(() => {
+    const watch = () => setAway(document.hidden);
+    document.addEventListener('visibilitychange', watch);
+    return () => document.removeEventListener('visibilitychange', watch);
+  }, []);
+
+  const rotating = total > 1 && !held && !focused && !away && onScreen && !reducedMotion();
+  // counted from the slide on show, so a swipe or a tapped mark gets its full time too
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = setTimeout(() => show((current + 1) % total), SLIDE_MS);
+    return () => clearTimeout(timer);
+  }, [rotating, current, total]);
 
   const slide = (n: number) => ({
     role: 'group',
@@ -79,9 +116,26 @@ export function BannerSlider() {
   const shown = Math.min(current, total - 1);
 
   return (
-    <section aria-roledescription={t.home.carousel} aria-label={t.home.offers} data-slot="banners">
-      {/* polite: it never moves on its own, so a slide brought in by a mark is announced (APG) */}
-      <div ref={track} className={TRACK} aria-live="polite" data-testid="banner-track">
+    <section
+      aria-roledescription={t.home.carousel}
+      aria-label={t.home.offers}
+      data-slot="banners"
+      onFocus={(e) => setFocused(e.target.matches(':focus-visible'))}
+      onBlur={() => setFocused(false)}
+    >
+      {/* polite only while it stands still, so its own turns are not read out (APG) */}
+      <div
+        ref={track}
+        className={TRACK}
+        aria-live={rotating ? 'off' : 'polite'}
+        data-testid="banner-track"
+        onPointerDown={(e) => e.pointerType !== 'touch' && setHeld(true)}
+        onPointerUp={(e) => e.pointerType !== 'touch' && setHeld(false)}
+        onPointerCancel={(e) => e.pointerType !== 'touch' && setHeld(false)}
+        onTouchStart={() => setHeld(true)}
+        onTouchEnd={() => setHeld(false)}
+        onTouchCancel={() => setHeld(false)}
+      >
         <div {...slide(1)}>
           <DiscoveryBanner />
         </div>
@@ -107,7 +161,7 @@ export function BannerSlider() {
             >
               <span
                 aria-hidden="true"
-                className={`h-0.5 w-4 rounded-pill transition-colors duration-200 ease-out ${i === shown ? 'bg-ink' : 'bg-faint'}`}
+                className={`h-0.5 rounded-pill transition-[width,background-color] duration-300 ease-out ${i === shown ? 'w-4 bg-ink' : 'w-2 bg-faint'}`}
               />
             </button>
           ))}

@@ -382,3 +382,25 @@
     opacity: 0.5;
   }
 }
+
+/*
+ * A screen opens softly: a short fade with a small rise. No fill mode, so nothing is left
+ * transformed afterwards and the sticky and fixed parts behave as before. It starts part-visible:
+ * a hidden webview holds an animation at its first frame, and the screen must not be blank there.
+ */
+@keyframes screen-in {
+  from {
+    opacity: 0.4;
+  }
+}
+.screen-enter {
+  animation: screen-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* A photo comes in once it has arrived, over its slot's ground. */
+.photo-fade {
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.photo-fade[data-loaded] {
+  opacity: 1;
+}

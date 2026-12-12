@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { photoSrcSet, photoUrl } from '../lib/media';
 import { SetPhoto } from './SetPhoto';
 import { SetTray } from './SetTray';
+import { Photo } from './Photo';
 
 /**
  * A 3:4 bottle thumbnail on its Photo Blush slot, which stays when the photo is missing or fails.
@@ -26,7 +27,8 @@ export function Thumb({
       {set === 'discovery_set' ? <SetPhoto hash={photo} sizes="64px" /> : null}
       {set === 'builder_set' ? <SetTray full /> : null}
       {!set && photo && !failed ? (
-        <img
+        <Photo
+          fade
           src={photoUrl(photo, 400)}
           srcSet={photoSrcSet(photo)}
           sizes="64px"

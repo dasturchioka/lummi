@@ -1,9 +1,10 @@
 import type { AdvisorReplyDto, AdvisorStateDto, PickerResultDto } from '@lummi/contracts';
 import { advisorMessages } from '@lummi/i18n/advisor';
 import { useQuery } from '@tanstack/react-query';
-import { api, unwrap } from '../lib/api';
+import { API_BASE, api, unwrap, withSession } from '../lib/api';
 import { usePrefs } from '../lib/prefs';
 import type { PickerOutcome } from '../picker/queries';
+import { shrinkPhoto } from './photo';
 
 /** The advisor's own strings: a namespace of their own, so only the lazy chat chunk carries them. */
 export function useAdvisorText() {
@@ -24,6 +25,7 @@ export type RefineKind = 'fresher' | 'cheaper' | 'more';
 export interface AdvisorTransport {
   state: () => Promise<AdvisorStateDto>;
   say: (text: string) => Promise<SayOutcome>;
+  photo: (file: File) => Promise<SayOutcome>;
   reset: () => Promise<ResetOutcome>;
   refine: (id: number, kind: RefineKind) => Promise<PickerOutcome>;
 }
@@ -36,6 +38,27 @@ const apiTransport: AdvisorTransport = {
     try {
       const res = await api.me.advisorSay({ body: { text } });
       if (res.status === 200) return { ok: true, reply: res.body };
+      return { ok: false, failure: res.status === 403 ? 'disabled' : 'invalid' };
+    } catch {
+      return { ok: false, failure: 'network' };
+    }
+  },
+  photo: async (file) => {
+    try {
+      const body = await shrinkPhoto(file);
+      // raw bytes, outside the contract, like the receipt upload
+      const res = await withSession(async (token) => {
+        const r = await fetch(`${API_BASE}/me/advisor/photo`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${token}`,
+            'content-type': body.type || 'image/jpeg',
+          },
+          body,
+        });
+        return { status: r.status, body: (await r.json().catch(() => null)) as unknown };
+      });
+      if (res.status === 200) return { ok: true, reply: res.body as AdvisorReplyDto };
       return { ok: false, failure: res.status === 403 ? 'disabled' : 'invalid' };
     } catch {
       return { ok: false, failure: 'network' };

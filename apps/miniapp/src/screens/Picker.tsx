@@ -13,8 +13,9 @@ import {
 } from '@lummi/contracts';
 import { fill } from '@lummi/i18n';
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { goBackOrCatalog, useOpenFragrance } from '../lib/navigation';
+import { CHOICE_ICONS } from '../picker/choiceIcons';
 import { PickerResultSkeleton } from '../picker/Skeleton';
 import {
   usePickerRequests,
@@ -37,6 +38,7 @@ const TASTES_MAX = 3;
 /** One big button of a question: 56 px tall at least, the chosen one in the primary fill. */
 function Choice({
   label,
+  icon: Picture,
   hint,
   selected,
   disabled,
@@ -45,6 +47,7 @@ function Choice({
   testId,
 }: {
   label: string;
+  icon: (p: { size?: number }) => ReactNode;
   hint?: string;
   selected: boolean;
   disabled?: boolean;
@@ -61,14 +64,21 @@ function Choice({
       disabled={disabled}
       onClick={onClick}
       data-testid={testId}
-      className={`flex min-h-14 w-full flex-col justify-center rounded-card px-4 py-2.5 text-left transition-[scale,background-color,color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.98] disabled:opacity-45 ${
+      className={`flex min-h-14 w-full items-center justify-between gap-3 rounded-card px-4 py-2.5 text-left transition-[scale,background-color,color,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.98] disabled:opacity-45 ${
         selected ? 'bg-btn text-btn-ink' : 'bg-card text-ink'
       }`}
     >
-      <span className="type-row font-semibold">{label}</span>
-      {hint ? (
-        <span className={`type-small ${selected ? 'text-btn-ink/80' : 'text-muted'}`}>{hint}</span>
-      ) : null}
+      <span className="flex min-w-0 flex-col">
+        <span className="type-row font-semibold">{label}</span>
+        {hint ? (
+          <span className={`type-small ${selected ? 'text-btn-ink/80' : 'text-muted'}`}>
+            {hint}
+          </span>
+        ) : null}
+      </span>
+      <span className={`shrink-0 ${selected ? 'text-btn-ink' : 'text-sage-ink'}`}>
+        <Picture size={24} />
+      </span>
     </button>
   );
 }
@@ -380,6 +390,7 @@ export function Picker() {
                 key={v}
                 testId={`choice-${v}`}
                 label={p.audience[v]}
+                icon={CHOICE_ICONS.audience[v]}
                 selected={answers.audience === v}
                 onClick={() => pick('audience', v)}
               />
@@ -394,6 +405,7 @@ export function Picker() {
                 key={v}
                 testId={`choice-${v}`}
                 label={p.season[v]}
+                icon={CHOICE_ICONS.season[v]}
                 hint={p.season[`${v}Hint` as 'warmHint' | 'coldHint' | 'anyHint']}
                 selected={answers.season === v}
                 onClick={() => pick('season', v)}
@@ -411,6 +423,7 @@ export function Picker() {
                   key={v}
                   testId={`choice-${v}`}
                   label={p.tastes[v]}
+                  icon={CHOICE_ICONS.tastes[v]}
                   multi
                   selected={tastes.includes(v)}
                   disabled={!tastes.includes(v) && tastes.length >= TASTES_MAX}
@@ -439,6 +452,7 @@ export function Picker() {
                 key={v}
                 testId={`choice-${v}`}
                 label={p.intensity[v]}
+                icon={CHOICE_ICONS.intensity[v]}
                 hint={p.intensity[`${v}Hint` as 'lightHint' | 'mediumHint' | 'strongHint']}
                 selected={answers.intensity === v}
                 onClick={() => pick('intensity', v)}
@@ -454,6 +468,7 @@ export function Picker() {
                 key={v}
                 testId={`choice-${v}`}
                 label={p.budget[v]}
+                icon={CHOICE_ICONS.budget[v]}
                 selected={answers.budget === v}
                 onClick={() => pick('budget', v)}
               />

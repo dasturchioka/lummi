@@ -60,12 +60,21 @@ export function UserBubble({
   const failed = item.status === 'failed';
   return (
     <div className={`flex flex-col items-end gap-1 ${arrive(item.fresh)}`} data-from="user">
-      <p
-        data-testid="msg-user"
-        className={`type-body max-w-[84%] rounded-[18px] rounded-br-[5px] bg-btn px-3.5 py-2.5 break-words whitespace-pre-wrap text-btn-ink transition-opacity duration-200 ${failed ? 'opacity-60' : ''}`}
-      >
-        {item.text}
-      </p>
+      {item.photo ? (
+        <img
+          src={item.photo.url}
+          alt={a.photo}
+          data-testid="msg-photo"
+          className={`max-h-60 max-w-[68%] rounded-[18px] rounded-br-[5px] object-cover transition-opacity duration-200 ${failed ? 'opacity-60' : ''}`}
+        />
+      ) : (
+        <p
+          data-testid="msg-user"
+          className={`type-body max-w-[84%] rounded-[18px] rounded-br-[5px] bg-btn px-3.5 py-2.5 break-words whitespace-pre-wrap text-btn-ink transition-opacity duration-200 ${failed ? 'opacity-60' : ''}`}
+        >
+          {item.text}
+        </p>
+      )}
       {failed ? (
         <div role="alert" className="flex items-center gap-1 text-[12.5px] text-alert">
           <span>{a.sendFailed}</span>

@@ -1,4 +1,5 @@
-import { fragrances, pickerChats, pickerSessions, settings, volumes } from '@lummi/db';
+import sharp from 'sharp';
+import { customers, fragrances, pickerChats, pickerSessions, settings, volumes } from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TestUser } from './harness/sign-init-data';
 import { FILL_MG } from './harness/stock';
@@ -73,6 +74,88 @@ const cards = () => t.edges.telegram.rich;
 const ready = turn({ ready: true, audience: 'femme', tastes: ['sweet'] });
 
 describe('the chat', () => {
+  it('reads a sent photo while no order waits for a receipt, with the photo switch on', async () => {
+    const png = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#cfc6b8' },
+    })
+      .png()
+      .toBuffer();
+    t.edges.telegramFiles.files.set('bottle', png);
+    const send = () => {
+      const id = ++updateId;
+      return t.postUpdate({
+        update_id: id,
+        message: {
+          message_id: id,
+          date: 1_700_000_000,
+          chat,
+          from,
+          photo: [{ file_id: 'bottle', file_unique_id: 'u', width: 8, height: 8 }],
+        },
+      });
+    };
+    await write('/start');
+    await send();
+    expect(t.edges.pickerAi.chats).toHaveLength(0);
+
+    await setting('picker.chat.photos', true);
+    t.edges.pickerAi.turns = [turn({ reply: 'Chiroyli flakon! Bu qaysi atir?' })];
+    await send();
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Chiroyli flakon! Bu qaysi atir?'));
+    expect(t.edges.pickerAi.chats[0]?.image?.mime).toBe('image/jpeg');
+  });
+
+  const bottle = async (fileId = 'bottle', caption?: string) => {
+    const png = await sharp({
+      create: { width: 8, height: 8, channels: 3, background: '#cfc6b8' },
+    })
+      .png()
+      .toBuffer();
+    t.edges.telegramFiles.files.set('bottle', png);
+    const id = ++updateId;
+    return t.postUpdate({
+      update_id: id,
+      message: {
+        message_id: id,
+        date: 1_700_000_000,
+        chat,
+        from: { ...from, language_code: 'ru' },
+        ...(caption ? { caption } : {}),
+        photo: [{ file_id: fileId, file_unique_id: fileId, width: 8, height: 8 }],
+      },
+    });
+  };
+
+  it('says what it sees on a photo after the cards, not another three', async () => {
+    await setting('picker.chat.photos', true);
+    await write('/start');
+    t.edges.pickerAi.turns = [ready, turn({ reply: 'Rasm xira ekan. Atirning nomi qanday?' })];
+    await write('xotinimga shirin atir');
+    expect(cards()).toHaveLength(3);
+    await bottle();
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Rasm xira ekan. Atirning nomi qanday?'));
+    expect(cards()).toHaveLength(3);
+  });
+
+  it('keeps the saved language for a photo with a one-word Latin caption', async () => {
+    await setting('picker.chat.photos', true);
+    await write('/start');
+    await t.db.update(customers).set({ language: 'ru' });
+    t.edges.pickerAi.turns = [turn({ reply: 'Красивый флакон!' })];
+    await bottle('bottle', 'Sauvage');
+    await vi.waitFor(() => expect(said().at(-1)).toBe('Красивый флакон!'));
+    expect(t.edges.pickerAi.chats.at(-1)?.lang).toBe('ru');
+  });
+
+  it('answers a photo it cannot open', async () => {
+    await setting('picker.chat.photos', true);
+    await write('/start');
+    await t.db.update(customers).set({ language: 'ru' });
+    await bottle('gone');
+    await vi.waitFor(() => expect(said().at(-1)).toContain('Не получилось открыть фото'));
+    expect(t.edges.pickerAi.chats).toHaveLength(0);
+  });
+
   it('greets on /start, asks the next question and then shows three cards', async () => {
     await write('/start');
     await vi.waitFor(() => expect(said().at(-1)).toContain('sovgʻagami'));

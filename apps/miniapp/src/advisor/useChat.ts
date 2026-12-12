@@ -9,7 +9,13 @@ type PickerPick = AdvisorStateDto['picks'][number];
 
 /** Everything the chat shows, oldest first. `fresh` ones arrive with a transition; the seeded ones do not. */
 export type Item = { id: number; fresh: boolean } & (
-  | { kind: 'user'; text: string; status: 'sending' | 'sent' | 'failed' }
+  | {
+      kind: 'user';
+      text: string;
+      status: 'sending' | 'sent' | 'failed';
+      /** A photo sent from this screen: `url` shows it, `file` sends it again. */
+      photo?: { url: string; file: File };
+    }
   | { kind: 'bot'; text: string }
   | {
       kind: 'picks';
@@ -85,11 +91,12 @@ export function useChat(onDisabled: () => void, notes: ChatNotes) {
   const patch = (id: number, change: Partial<Extract<Item, { kind: 'user' }>>) =>
     setItems((all) => all.map((i) => (i.id === id && i.kind === 'user' ? { ...i, ...change } : i)));
 
-  const ask = async (id: number, text: string) => {
+  const ask = async (id: number, text: string, file?: File) => {
     busy.current = true;
     setWaiting(true);
     patch(id, { status: 'sending' });
-    const out = await advisorTransport().say(text);
+    const transport = advisorTransport();
+    const out = file ? await transport.photo(file) : await transport.say(text);
     busy.current = false;
     setWaiting(false);
     if (!out.ok) {
@@ -112,10 +119,21 @@ export function useChat(onDisabled: () => void, notes: ChatNotes) {
     return true;
   };
 
+  const sendPhoto = (file: File) => {
+    if (busy.current || left === 0) return;
+    const id = next.current++;
+    const photo = { url: URL.createObjectURL(file), file };
+    setItems((all) => [
+      ...all,
+      { id, fresh: true, kind: 'user', text: '', status: 'sending', photo },
+    ]);
+    void ask(id, '', file);
+  };
+
   const retry = (id: number) => {
     const failed = items.find((i) => i.id === id);
     if (busy.current || failed?.kind !== 'user' || failed.status !== 'failed') return;
-    void ask(id, failed.text);
+    void ask(id, failed.text, failed.photo?.file);
   };
 
   const addNote = (text: string) =>
@@ -158,5 +176,5 @@ export function useChat(onDisabled: () => void, notes: ChatNotes) {
     );
   };
 
-  return { items, waiting, left, load, send, retry, refine, addNote };
+  return { items, waiting, left, load, send, sendPhoto, retry, refine, addNote };
 }

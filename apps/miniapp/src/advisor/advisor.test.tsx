@@ -24,9 +24,18 @@ vi.mock('../lib/telegram', () => ({ hapticSuccess: () => undefined }));
 vi.mock('../picker/shareCard', () => ({ drawPickCard: async () => null }));
 
 const navigate = vi.fn();
+// the history entry on show
+let entry = 'home';
 const openFragrance = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
-  useRouter: () => ({ navigate, history: { canGoBack: () => false, back: vi.fn() } }),
+  useRouter: () => ({
+    navigate,
+    history: {
+      canGoBack: () => false,
+      back: vi.fn(),
+      location: { state: { __TSR_key: entry } },
+    },
+  }),
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
     <a href={to} {...rest}>
       {children}
@@ -100,6 +109,7 @@ const picks = [
 
 const state = (over: Partial<AdvisorStateDto> = {}): AdvisorStateDto => ({
   enabled: true,
+  photos: false,
   history: [{ role: 'bot', text: 'Здравствуйте! С чего начнём?' }],
   picks: [],
   sessionId: null,
@@ -130,6 +140,41 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the ✦ button', () => {
+  it('opens the chat over the screen and closes it again', async () => {
+    getAdvisor.mockResolvedValue(ok(state()));
+    wrap(<AdvisorFab />);
+    fireEvent.click(await screen.findByTestId('advisor-fab'));
+    expect(await screen.findByTestId('advisor-sheet')).toBeTruthy();
+    fireEvent.click(await screen.findByTestId('advisor-close'));
+    await waitFor(() => expect(screen.queryByTestId('advisor-sheet')).toBeNull());
+  });
+
+  it('reopens after a card only on the way back to where it was opened', async () => {
+    getAdvisor.mockResolvedValue(
+      ok(state({ history: [{ role: 'bot', text: 'Вот' }], picks, sessionId: 9 })),
+    );
+    const openCard = async () => {
+      entry = 'home';
+      wrap(<AdvisorFab />);
+      fireEvent.click(await screen.findByTestId('advisor-fab'));
+      fireEvent.click(
+        within((await screen.findAllByTestId('pick-card'))[0]!).getByTestId('pick-open'),
+      );
+      cleanup();
+    };
+    await openCard();
+    wrap(<AdvisorFab />);
+    expect(await screen.findByTestId('advisor-sheet')).toBeTruthy();
+    cleanup();
+
+    await openCard();
+    entry = 'catalog';
+    wrap(<AdvisorFab />);
+    await screen.findByTestId('advisor-fab');
+    expect(screen.queryByTestId('advisor-sheet')).toBeNull();
+    entry = 'home';
+  });
+
   it('shows nothing while loading', () => {
     getAdvisor.mockReturnValue(new Promise(() => undefined));
     const { container } = wrap(<AdvisorFab />);
@@ -151,7 +196,7 @@ describe('the ✦ button', () => {
     getAdvisor.mockResolvedValue(ok(state()));
     wrap(<AdvisorFab />);
     const fab = await screen.findByTestId('advisor-fab');
-    expect(fab.getAttribute('href')).toBe('/advisor');
+    expect(fab.getAttribute('aria-haspopup')).toBe('dialog');
     expect(fab.getAttribute('aria-label')).toBe(a.fab);
   });
 });

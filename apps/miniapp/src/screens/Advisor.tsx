@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Composer } from '../advisor/Composer';
 import { Menu } from '../advisor/Menu';
 import {
@@ -15,7 +15,7 @@ import { advisorTransport, useAdvisor, useAdvisorText } from '../advisor/queries
 import { Sparkle } from '../advisor/Sparkle';
 import { useChat } from '../advisor/useChat';
 import { useOpenFragrance } from '../lib/navigation';
-import { AlertIcon } from '../ui/icons';
+import { AlertIcon, CloseIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { armShopNote } from '../ui/ShopNoteHost';
 import { Screen } from '../ui/Screen';
@@ -26,7 +26,15 @@ const reduced = () =>
   typeof window.matchMedia === 'function' &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function Header({ onReset, resetting }: { onReset: () => void; resetting: boolean }) {
+function Header({
+  onReset,
+  resetting,
+  onClose,
+}: {
+  onReset: () => void;
+  resetting: boolean;
+  onClose?: (() => void) | undefined;
+}) {
   const a = useAdvisorText();
   return (
     <div className="flex h-16 items-center gap-3">
@@ -43,8 +51,19 @@ function Header({ onReset, resetting }: { onReset: () => void; resetting: boolea
           {a.online}
         </p>
       </div>
-      <div className="-mr-2">
+      <div className="-mr-2 flex items-center">
         <Menu onReset={onReset} disabled={resetting} />
+        {onClose ? (
+          <button
+            type="button"
+            aria-label={a.close}
+            onClick={onClose}
+            data-testid="advisor-close"
+            className="grid size-11 place-items-center rounded-pill text-ink transition-[background-color,scale] duration-150 hover:bg-field active:scale-95 active:bg-field"
+          >
+            <CloseIcon size={20} />
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -60,15 +79,68 @@ function Loading() {
   );
 }
 
+const GUTTER = 'max(var(--gutter), var(--safe-l, 0px))';
+
 /**
- * The AI advisor chat (full screen): the greeting and suggestions, the talk, up to three cards
+ * The chat's page: a screen of its own, or, over the catalog, a column that fills the sheet with the
+ * talk scrolling between the header and the input.
+ */
+function Frame({
+  sheet,
+  header,
+  dock,
+  children,
+}: {
+  sheet: boolean;
+  header?: ReactNode;
+  dock?: ReactNode;
+  children: ReactNode;
+}) {
+  if (!sheet) {
+    return (
+      <Screen tabBar={false} header={header} dock={dock}>
+        {children}
+      </Screen>
+    );
+  }
+  const side = { paddingLeft: GUTTER, paddingRight: GUTTER };
+  return (
+    <>
+      <div className="shrink-0 border-b border-line" style={side}>
+        {header}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain" style={side}>
+        {children}
+      </div>
+      {dock ? (
+        <div
+          className="shrink-0 border-t border-line pt-2.5"
+          style={{ ...side, paddingBottom: 'max(12px, var(--safe-b, 0px))' }}
+        >
+          {dock}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The AI advisor chat (full screen, or in a sheet over the catalog): the greeting and suggestions, the talk, up to three cards
  * per answer with the legal line on each, «Свежее / Дешевле / Ещё», and the five-question survey as
  * the way out when the AI cannot answer. The server writes the talk and picks and prices every
  * fragrance; this screen only shows them. Telegram's back button comes from the shell.
  */
-export function Advisor() {
+export function Advisor({
+  sheet,
+}: {
+  sheet?: { onClose: () => void; onProduct: () => void };
+} = {}) {
   const router = useRouter();
-  const open = useOpenFragrance();
+  const openFragrance = useOpenFragrance();
+  const open = (slug: string) => {
+    sheet?.onProduct();
+    openFragrance(slug);
+  };
   const a = useAdvisorText();
   const state = useAdvisor();
   const chat = useChat(() => void router.navigate({ to: '/picker', replace: true }), {
@@ -115,7 +187,12 @@ export function Advisor() {
 
   if (state.isError && !data) {
     return (
-      <Screen tabBar={false}>
+      <Frame
+        sheet={Boolean(sheet)}
+        header={
+          sheet ? <Header onReset={() => undefined} resetting onClose={sheet.onClose} /> : undefined
+        }
+      >
         <EmptyState
           fill
           icon={<AlertIcon size={28} />}
@@ -127,7 +204,7 @@ export function Advisor() {
             </Button>
           }
         />
-      </Screen>
+      </Frame>
     );
   }
 
@@ -159,12 +236,22 @@ export function Advisor() {
   };
 
   return (
-    <Screen
-      tabBar={false}
-      header={<Header onReset={() => void reset()} resetting={resetting} />}
+    <Frame
+      sheet={Boolean(sheet)}
+      header={
+        <Header onReset={() => void reset()} resetting={resetting} onClose={sheet?.onClose} />
+      }
       dock={
         <Composer
           onSend={send}
+          onPhoto={
+            data?.photos
+              ? (file) => {
+                  start();
+                  chat.sendPhoto(file);
+                }
+              : undefined
+          }
           waiting={waiting}
           left={left}
           onFocus={() => setTimeout(() => toEnd(), 280)}
@@ -221,6 +308,6 @@ export function Advisor() {
           <div ref={end} aria-hidden="true" className="h-px" />
         </div>
       )}
-    </Screen>
+    </Frame>
   );
 }

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import type { CreateOrderBody } from '@lummi/contracts';
 import { signContact } from '@lummi/contracts/sign-contact';
 import {
+  settings,
   and,
   asc,
   botPendingReceipts,
@@ -357,6 +358,46 @@ describe('a receipt sent to the bot', () => {
     expect((await post(u)).status).toBe(200);
     expect(t.edges.telegramFiles.downloads).toEqual([]);
     expect((await texts()).length).toBe(before);
+  });
+});
+
+describe('a photo after a cancelled order, with the chat taking photos', () => {
+  beforeEach(async () => {
+    for (const key of ['picker.enabled', 'picker.chat.enabled', 'picker.chat.photos'])
+      await t.db
+        .insert(settings)
+        .values({ key, value: true, updatedAt: t.edges.clock.now() })
+        .onConflictDoUpdate({ target: settings.key, set: { value: true } });
+  });
+
+  async function cancelled() {
+    const s = await shopper(ali);
+    const order = await placeOrder(s);
+    const res = await s.orders.cancel({
+      params: { number: order.number },
+      body: { expectedStatus: 'awaiting_payment' },
+    });
+    expect(res.status).toBe(200);
+  }
+
+  it('a few hours later it is still taken as a receipt', async () => {
+    await cancelled();
+    const chats = t.edges.pickerAi.chats.length;
+    t.edges.telegramFiles.files.set('late', await png());
+    await post(photoUpdate(ali, [{ id: 'late', size: 1000 }]));
+    await vi.waitFor(async () =>
+      expect((await sent()).map((r) => JSON.stringify(r)).join()).toContain('orders'),
+    );
+    expect(t.edges.pickerAi.chats).toHaveLength(chats);
+  });
+
+  it('days later it is a word to the chat', async () => {
+    await cancelled();
+    t.edges.clock.set(new Date('2026-11-14T10:00:00Z'));
+    const chats = t.edges.pickerAi.chats.length;
+    t.edges.telegramFiles.files.set('new', await png());
+    await post(photoUpdate(ali, [{ id: 'new', size: 1000 }]));
+    await vi.waitFor(() => expect(t.edges.pickerAi.chats).toHaveLength(chats + 1));
   });
 });
 
