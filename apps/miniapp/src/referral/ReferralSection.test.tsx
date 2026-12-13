@@ -62,20 +62,19 @@ describe('the Profile «Подарите другу»', () => {
     expect(screen.queryByTestId('referral-section')).toBeNull();
   });
 
-  it('names the button «Подарить другу» with the amount the API sent', () => {
+  it('names the gift in the title with the amount the API sent, never «Заработать»', () => {
     data = referral({ giftAmount: 30_000 });
     render(<ReferralSection />);
-    const button = screen.getByTestId('referral-share');
-    expect(text('referral-share')).toBe('Подарить другу 30 000 сум');
-    expect(button.textContent).not.toMatch(/Заработать/);
+    expect(text('referral-section')).toContain('Другу 30 000 сум в подарок');
+    expect(text('referral-share')).toBe('Поделиться ссылкой');
+    expect(text('referral-section')).not.toMatch(/Заработать/);
   });
 
   it('speaks Uzbek and takes the amounts from the API', () => {
     language = 'uz';
     data = referral({ giftAmount: 30_000 });
     render(<ReferralSection />);
-    expect(text('referral-share')).toContain('30 000');
-    expect(text('referral-share')).toMatch(/sovgʻa qiling/);
+    expect(text('referral-section')).toMatch(/30 000 soʻm sovgʻa/);
   });
 
   it('shares the personal link with a short text', async () => {
@@ -104,8 +103,14 @@ describe('the Profile «Подарите другу»', () => {
     expect(counts).toContain('3Заказали');
     expect(counts).toContain('1Баллы получены');
     expect(text('referral-delay')).toBe(
-      'Баллы на 25 000 сум придут через 7 дн. после доставки заказа друга.',
+      'Первый заказ друга от 99 000 сум · баллы через 7 дн. после доставки',
     );
+  });
+
+  it('shows no counts before the first friend', () => {
+    data = referral({ invited: 0, pending: 0, rewarded: 0 });
+    render(<ReferralSection />);
+    expect(screen.queryByTestId('referral-counts')).toBeNull();
   });
 
   it('shows a friend their gift under the card while it can be used', () => {

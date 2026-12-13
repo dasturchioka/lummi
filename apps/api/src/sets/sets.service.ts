@@ -6,14 +6,17 @@ import {
   SET_SIZE,
   SET_VIAL_ML,
 } from '@lummi/contracts/constants';
-import type { Db } from '@lummi/db';
+import { and, eq, inArray, volumes, type Db } from '@lummi/db';
 import { Inject, Injectable } from '@nestjs/common';
 import { CatalogService } from '../catalog/catalog.service';
-import { DB } from '../tokens';
+import type { Edges } from '../edges';
+import { activeMarkdown, volumePrice } from '../pricing/quote';
+import { DB, EDGES } from '../tokens';
 import {
   findDiscoverySet,
   listDiscoverySets,
   isConstructor,
+  isFullVolumeSet,
   readDiscoverySet,
   tenMlOf,
   withState,
@@ -27,6 +30,7 @@ export class SetsService {
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(CatalogService) private readonly catalog: CatalogService,
+    @Inject(EDGES) private readonly edges: Edges,
   ) {}
 
   /** The sets on sale (not hidden, composition complete), in the owner's order. */
@@ -40,9 +44,11 @@ export class SetsService {
     const byMl = new Map<number, TenMl[]>();
     for (const ml of new Set(states.filter((s) => isConstructor(s.row)).map((s) => s.row.vialMl)))
       byMl.set(ml, await tenMlOf(this.db, { all: true }, ml));
-    return states
-      .filter((s) => isConstructor(s.row) || isSetComplete(s.key, s.composition.length))
-      .map((s) => toShop(s, byMl.get(s.row.vialMl) ?? []));
+    return Promise.all(
+      states
+        .filter((s) => isConstructor(s.row) || isSetComplete(s.key, s.composition.length))
+        .map(async (s) => toShop(s, byMl.get(s.row.vialMl) ?? [], await this.separateTotal(s))),
+    );
   }
 
   /** One set; null for a hidden or unknown key (the shop never confirms a hidden set exists). */
@@ -53,7 +59,35 @@ export class SetsService {
     return toShop(
       state,
       isConstructor(row) ? await tenMlOf(this.db, { all: true }, row.vialMl) : [],
+      await this.separateTotal(state),
     );
+  }
+
+  /** A full-volume set's bottles at today's own prices, markdowns included; null when it saves nothing. */
+  private async separateTotal({ row, composition }: DiscoveryState): Promise<number | null> {
+    if (!isFullVolumeSet(row) || composition.length === 0) return null;
+    const bottles = await this.db
+      .select({
+        price: volumes.price,
+        salePrice: volumes.salePrice,
+        saleEndsAt: volumes.saleEndsAt,
+      })
+      .from(volumes)
+      .where(
+        and(
+          eq(volumes.ml, row.vialMl),
+          inArray(
+            volumes.fragranceId,
+            composition.map((f) => f.id),
+          ),
+        ),
+      );
+    const now = this.edges.clock.now();
+    const sum = bottles.reduce(
+      (total, b) => total + (activeMarkdown(volumePrice(b), now) ?? b.price),
+      0,
+    );
+    return bottles.length === composition.length && sum > row.price ? sum : null;
   }
 
   /** A constructor set's picker: its price and size and the fragrances offered; null for a hidden, fixed or unknown key. */
@@ -99,6 +133,7 @@ export function constructorAvailable(
 function toShop(
   { row, composition, available: own }: DiscoveryState,
   tenMl: readonly { available: number }[],
+  separateTotal: number | null,
 ): DiscoverySet {
   const available = row.builderSize === null ? own : constructorAvailable(tenMl, row.builderSize);
   // only sets on sale get here; a hidden one is refused before
@@ -108,6 +143,7 @@ function toShop(
     vialMl: asDiscoveryVialMl(row.vialMl),
     name: { ru: row.nameRu, uz: row.nameUz },
     price: row.price,
+    separateTotal,
     available,
     soldOut: available === 0,
     photo: row.photoHash,

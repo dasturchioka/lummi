@@ -14,7 +14,7 @@ import {
   normalizeRecipientPhone,
   SET_VIAL_ML,
 } from '@lummi/contracts/constants';
-import { deliveryEta, fill, formatPhone } from '@lummi/i18n';
+import { deliveryEta, fill, formatMoney, formatPhone } from '@lummi/i18n';
 import { setsMessages } from '@lummi/i18n/sets';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearch } from '@tanstack/react-router';
@@ -693,7 +693,11 @@ export function Checkout() {
             }}
             onBlur={() => setBirthBlurred(true)}
             aside={o.checkout.optional}
-            hint={fill(d.checkoutHint, { percent: String(data.birthday.percent) })}
+            hint={
+              data.birthday.gift === null
+                ? fill(d.checkoutHint, { percent: String(data.birthday.percent) })
+                : fill(d.checkoutHintGift, { amount: formatMoney(data.birthday.gift, language) })
+            }
             error={errors.birth}
           />
         ) : null}

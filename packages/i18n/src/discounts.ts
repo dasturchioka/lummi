@@ -12,9 +12,9 @@ export const discountsMessages = defineMessages(
       title: 'Мои скидки',
       coupon: 'Купон ко дню рождения',
       /** An active coupon: what it gives. `{max}` is money. */
-      couponTerms: 'На ароматы, до {max}. В корзине применится сам.',
+      couponTerms: 'На ароматы, до {max}',
       /** The Club's birthday gift by tier (ADR 0055). */
-      giftTerms: 'На один флакон 30 или 50 мл. В корзине применится сам.',
+      giftTerms: 'На флакон 30 или 50 мл',
       daysLeft: {
         one: 'Остался {n} день',
         few: 'Осталось {n} дня',
@@ -24,17 +24,13 @@ export const discountsMessages = defineMessages(
       lastDay: 'Последний день',
       /** `{date}`: «21 марта». */
       until: 'до {date}',
-      /** No coupon yet: «−20% · появится 11 марта, за 3 дня до дня рождения» (mockup 08). */
-      upcoming: '−{percent}% · появится {date}, за {days} до дня рождения',
-      upcomingOnTheDay: '−{percent}% · появится {date}, в день рождения',
+      /** No coupon yet: when it comes. */
+      arrives: 'появится {date}',
       days: { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' },
       birthDate: 'Дата рождения: {date}',
-      /** No date yet. */
-      invite: 'Укажите дату рождения, и за {days} до праздника здесь появится купон −{percent}%.',
-      inviteOnTheDay: 'Укажите дату рождения, и в день рождения здесь появится купон −{percent}%.',
-      inviteAction: 'Указать дату рождения',
+      inviteAction: 'Указать дату',
       /** Only staff correct the date; `{manager}` is the «Напишите менеджеру» link. */
-      wrongDate: 'Ошиблись в дате? {manager}',
+      wrongDate: 'Ошибка? {manager}',
       wrongDateManager: 'Напишите менеджеру',
       loadFailed: 'Не удалось загрузить скидки.',
       /** The one-time entry sheet. */
@@ -43,6 +39,10 @@ export const discountsMessages = defineMessages(
         'Пришлём купон −{percent}% за {days} до дня рождения. Дату можно указать только один раз, проверьте её.',
       sheetTextOnTheDay:
         'Пришлём купон −{percent}% в день рождения. Дату можно указать только один раз, проверьте её.',
+      sheetTextGift:
+        'За {days} до дня рождения подарим {amount} на один флакон 30 или 50 мл. Дату можно указать только один раз, проверьте её.',
+      sheetTextGiftOnTheDay:
+        'В день рождения подарим {amount} на один флакон 30 или 50 мл. Дату можно указать только один раз, проверьте её.',
       field: 'Дата рождения',
       /** The mask the field takes: day, month, year. */
       placeholder: 'ДД.ММ.ГГГГ',
@@ -53,12 +53,14 @@ export const discountsMessages = defineMessages(
       alreadySet: 'Дата рождения уже указана.',
       /** Checkout, under the optional field (mockup 06). */
       checkoutHint: 'Пришлём купон −{percent}% ко дню рождения. Дату можно указать один раз.',
+      checkoutHintGift:
+        'Подарим {amount} на флакон 30 или 50 мл ко дню рождения. Дату можно указать один раз.',
       /** A valid date read back in words before it is stored for good. `{date}`: «14 марта 1996». */
       confirmDate: '{date} — изменить потом нельзя, проверьте',
       /** The cart's discount switch (#39, ADR 0002; mockup 10-cart-discount). */
       choice: {
         title: 'Скидка',
-        hint: 'Одна скидка на заказ. Без промокода мы сами выбираем самую выгодную.',
+        hint: 'Одна скидка на заказ',
         /** Over the right-hand column of the rows. */
         total: 'Итого',
         /** A row, by its source: an upgrade right by where it came from. */
@@ -66,6 +68,7 @@ export const discountsMessages = defineMessages(
           set: 'Скидка за набор −{percent}%',
           single_10ml: 'Скидка за 10 мл −{percent}%',
           birthday_coupon: 'Купон ко дню рождения −{percent}%',
+          birthday_gift: 'Подарок ко дню рождения −{amount}',
           certificate: 'Сертификат −{amount}',
           friend_gift: 'Подарок от друга −{amount}',
           points: 'Баллы −{amount}',
@@ -148,8 +151,8 @@ export const discountsMessages = defineMessages(
     discounts: {
       title: 'Mening chegirmalarim',
       coupon: 'Tugʻilgan kun kuponi',
-      couponTerms: 'Iforlarga, {max}gacha. Savatda oʻzi qoʻllanadi.',
-      giftTerms: 'Bitta 30 yoki 50 ml flakonga. Savatda oʻzi qoʻllanadi.',
+      couponTerms: 'Iforlarga, {max}gacha',
+      giftTerms: '30 yoki 50 ml flakonga',
       daysLeft: {
         one: '{n} kun qoldi',
         few: '{n} kun qoldi',
@@ -158,16 +161,11 @@ export const discountsMessages = defineMessages(
       },
       lastDay: 'Oxirgi kun',
       until: '{date}gacha',
-      upcoming: '−{percent}% · {date}da, tugʻilgan kuningizdan {days} oldin keladi',
-      upcomingOnTheDay: '−{percent}% · {date}da, tugʻilgan kuningizda keladi',
+      arrives: '{date}da keladi',
       days: { one: '{n} kun', few: '{n} kun', many: '{n} kun', other: '{n} kun' },
       birthDate: 'Tugʻilgan sana: {date}',
-      invite:
-        'Tugʻilgan sanangizni kiriting: bayramdan {days} oldin bu yerda −{percent}% kupon paydo boʻladi.',
-      inviteOnTheDay:
-        'Tugʻilgan sanangizni kiriting: tugʻilgan kuningizda bu yerda −{percent}% kupon paydo boʻladi.',
-      inviteAction: 'Tugʻilgan sanani kiritish',
-      wrongDate: 'Sanada xato bormi? {manager}',
+      inviteAction: 'Sanani kiritish',
+      wrongDate: 'Xatomi? {manager}',
       wrongDateManager: 'Menejerga yozing',
       loadFailed: 'Chegirmalarni yuklab boʻlmadi.',
       sheetTitle: 'Tugʻilgan sana',
@@ -175,6 +173,10 @@ export const discountsMessages = defineMessages(
         'Tugʻilgan kuningizdan {days} oldin −{percent}% kupon yuboramiz. Sanani faqat bir marta kiritish mumkin, tekshirib oling.',
       sheetTextOnTheDay:
         'Tugʻilgan kuningizda −{percent}% kupon yuboramiz. Sanani faqat bir marta kiritish mumkin, tekshirib oling.',
+      sheetTextGift:
+        'Tugʻilgan kuningizdan {days} oldin bitta 30 yoki 50 ml flakonga {amount} sovgʻa beramiz. Sanani faqat bir marta kiritish mumkin, tekshirib oling.',
+      sheetTextGiftOnTheDay:
+        'Tugʻilgan kuningizda bitta 30 yoki 50 ml flakonga {amount} sovgʻa beramiz. Sanani faqat bir marta kiritish mumkin, tekshirib oling.',
       field: 'Tugʻilgan sana',
       placeholder: 'KK.OO.YYYY',
       save: 'Saqlash',
@@ -184,15 +186,18 @@ export const discountsMessages = defineMessages(
       alreadySet: 'Tugʻilgan sana allaqachon kiritilgan.',
       checkoutHint:
         'Tugʻilgan kuningizga −{percent}% kupon yuboramiz. Sanani faqat bir marta kiritish mumkin.',
+      checkoutHintGift:
+        'Tugʻilgan kuningizga 30 yoki 50 ml flakonga {amount} sovgʻa beramiz. Sanani faqat bir marta kiritish mumkin.',
       confirmDate: '{date} — keyin oʻzgartirib boʻlmaydi, tekshirib oling',
       choice: {
         title: 'Chegirma',
-        hint: 'Bitta buyurtmaga bitta chegirma. Promokodsiz eng foydalisini oʻzimiz tanlaymiz.',
+        hint: 'Bitta buyurtmaga — bitta chegirma',
         total: 'Jami',
         option: {
           set: 'Toʻplam chegirmasi −{percent}%',
           single_10ml: '10 ml uchun chegirma −{percent}%',
           birthday_coupon: 'Tugʻilgan kun kuponi −{percent}%',
+          birthday_gift: 'Tugʻilgan kun sovgʻasi −{amount}',
           certificate: 'Sertifikat −{amount}',
           friend_gift: 'Doʻstdan sovgʻa −{amount}',
           points: 'Ballar −{amount}',

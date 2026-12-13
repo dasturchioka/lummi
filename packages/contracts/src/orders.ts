@@ -115,7 +115,12 @@ export const checkoutSchema = z.object({
    * The date of birth (`YYYY-MM-DD`), asked once and optional (TZ §3.6): null until entered, when
    * checkout offers the field; `percent` is the coupon it brings (setting `birthday.percent`).
    */
-  birthday: z.object({ date: z.string().nullable(), percent: z.number().int() }),
+  birthday: z.object({
+    date: z.string().nullable(),
+    percent: z.number().int(),
+    /** The tier's fixed gift in so'm, which replaces the percent (ADR 0055); null without it. */
+    gift: z.number().int().positive().nullable(),
+  }),
   /** The delivery term in hours after the BTS handover (setting `delivery.etaHours`), for the checkout copy. */
   deliveryEtaHours: z.number().int().positive(),
 });

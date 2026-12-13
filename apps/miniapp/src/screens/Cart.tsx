@@ -106,6 +106,7 @@ function Nudge({
   if (suggestions.length > 0 && suggestions !== kept) setKept(suggestions);
   if (quote.itemsSubtotal === 0) return null;
   const reached = quote.amountToFreeDelivery === 0;
+  const cheapest = [...kept].sort((a, b) => a.price - b.price)[0];
   const open = !reached && suggestions.length > 0;
   const pct = cart.freeDeliveryProgress;
   return (
@@ -155,7 +156,24 @@ function Nudge({
       >
         <div className="min-h-0 overflow-hidden">
           <div className="mt-4 border-t border-line pt-3">
-            <p className="type-small text-muted">{t.cart.suggest}</p>
+            {cheapest && cheapest.savesDelivery > 0 ? (
+              <p
+                className="type-small font-semibold text-pretty text-gain"
+                data-testid="suggestion-free"
+              >
+                {fill(
+                  kept.every((s) => s.price === cheapest.price)
+                    ? t.cart.suggestFree
+                    : t.cart.suggestFreeFrom,
+                  {
+                    price: formatMoney(cheapest.price, language),
+                    amount: formatMoney(cheapest.savesDelivery, language),
+                  },
+                )}
+              </p>
+            ) : (
+              <p className="type-small text-muted">{t.cart.suggest}</p>
+            )}
             <ul className="mt-1 divide-y divide-line">
               {kept.map((s) => {
                 const adding = pendingSlug === s.slug;
@@ -179,16 +197,6 @@ function Nudge({
                           {formatMoney(s.price, language)}
                         </span>
                       </p>
-                      {s.savesDelivery > 0 ? (
-                        <p
-                          className="type-small mt-0.5 text-sage-ink"
-                          data-testid="suggestion-free"
-                        >
-                          {fill(t.cart.suggestFree, {
-                            amount: formatMoney(s.savesDelivery, language),
-                          })}
-                        </p>
-                      ) : null}
                     </div>
                     <button
                       type="button"
@@ -232,25 +240,35 @@ function StepUpOffer({
 }) {
   const { t, language } = usePrefs();
   const ml = String(offer.toMl);
-  const amount = formatMoney(offer.extra, language);
-  const template = offer.freeDelivery ? t.cart.stepUpFree : t.cart.stepUp;
-  const [before = '', after = ''] = fill(template, { ml, amount: '\u0000' }).split('\u0000');
+  const text = fill(t.cart.stepUp, { ml, amount: formatMoney(offer.extra, language) });
+  // «3×» for a whole multiple of what is in the cart, else what is added
+  const gain =
+    offer.toMl % offer.fromMl === 0
+      ? `${offer.toMl / offer.fromMl}×`
+      : `+${offer.toMl - offer.fromMl}\u00a0${t.card.ml}`;
   return (
     <button
       type="button"
       data-testid="cart-step-up"
-      aria-label={`${fill(template, { ml, amount })}: ${fill(t.cart.stepUpAction, { ml })}`}
+      aria-label={`${text}${offer.freeDelivery ? `, ${t.cart.stepUpFree}` : ''}: ${fill(t.cart.stepUpAction, { ml })}`}
       aria-disabled={busy || undefined}
       aria-busy={pending || undefined}
       onClick={() => {
         if (!busy) onTake();
       }}
-      className={`type-small inset-line mx-3 mb-3 flex min-h-11 w-[calc(100%-1.5rem)] items-center justify-between gap-3 rounded-btn px-3.5 py-2 text-left text-muted transition-colors duration-150 ${EASE_OUT} hover:bg-field active:bg-field active:duration-0`}
+      className={`mx-3 mb-3 flex min-h-14 w-[calc(100%-1.5rem)] items-center gap-3 rounded-btn bg-sage-wash px-3 py-2 text-left transition-[filter,scale] duration-150 ${EASE_OUT} hover:brightness-[0.97] active:scale-[0.99] active:duration-0`}
     >
-      <span className="text-pretty">
-        {before}
-        <span className="font-semibold whitespace-nowrap text-sage-ink">{amount}</span>
-        {after}
+      <span
+        aria-hidden="true"
+        className={`grid size-11 shrink-0 place-items-center rounded-pill bg-card font-bold whitespace-nowrap text-sage-ink tabular-nums ${gain.startsWith('+') ? 'text-[11px]' : 'text-[15px]'}`}
+      >
+        {gain}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="type-row block font-semibold text-ink tabular-nums">{text}</span>
+        {offer.freeDelivery ? (
+          <span className="type-small block font-semibold text-gain">{t.cart.stepUpFree}</span>
+        ) : null}
       </span>
       {pending ? <Spinner size={16} /> : <ChevronIcon size={16} className="shrink-0 text-ink" />}
     </button>

@@ -36,7 +36,13 @@ import { bottlesOf, readLiquidStock, type LiquidStock } from '../catalog/catalog
 import { readCostSettings } from '../cost/cost-settings';
 import { costSnapshot, type CostedItem } from '../cost/order-costs';
 import type { Edges } from '../edges';
-import { listBoxSets, loadDiscovery, withState, type DiscoveryState } from '../sets/sets';
+import {
+  listBoxSets,
+  listDiscoverySets,
+  loadDiscovery,
+  withState,
+  type DiscoveryState,
+} from '../sets/sets';
 import { isOwner } from '../staff/staff.guard';
 import { DB, EDGES } from '../tokens';
 import { retryOrTryAgain, uniqueViolation } from '../util/transient';
@@ -576,7 +582,7 @@ async function salesOut(
     ).map((s) => [s.id, s.name]),
   );
   const setNames = new Map(
-    (await listBoxSets(tx)).map((r) => [r.key, { ru: r.nameRu, uz: r.nameUz }]),
+    (await listDiscoverySets(tx)).map((r) => [r.key, { ru: r.nameRu, uz: r.nameUz }]),
   );
   return rows.map((r) => {
     const saleLines = lines.filter((l) => l.saleId === r.id);

@@ -136,6 +136,9 @@ export function DiscountChoice({
     // a certificate is an amount, the others a percent
     if (x.type === 'certificate' || x.type === 'friend_gift' || x.type === 'points')
       return fill(c.option[x.type], { amount: formatMoney(x.amount, language) });
+    // the Club's birthday gift is a sum too (ADR 0055): its terms carry no percent
+    if (x.type === 'birthday_coupon' && o.terms && o.terms.percent === null)
+      return fill(c.option.birthday_gift, { amount: formatMoney(x.amount, language) });
     const percent = String(o.terms?.percent ?? (x.type === 'upgrade_right' ? x.percent : ''));
     return fill(c.option[sourceOf(x)], { percent });
   };

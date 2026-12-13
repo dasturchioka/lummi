@@ -4,7 +4,7 @@ import { usePrefs } from '../lib/prefs';
 import { shareReferral } from '../lib/share';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { GiftIcon } from '../ui/icons';
+import { GiftBox } from '../ui/GiftBox';
 import { Skeleton } from '../ui/Skeleton';
 import { FriendGiftLine } from './FriendGiftLine';
 import { useMyReferral, useReferralText } from './queries';
@@ -52,28 +52,28 @@ export function ReferralSection() {
     setNote(result === 'copied' ? r.copied : null);
   };
 
+  const title = fill(r.title, { amount });
+  const [before = '', after = ''] = r.title.split('{amount}');
+  const friends = data.invited + data.pending + data.rewarded;
+
   return (
-    <section
-      className="mt-3 flex flex-col gap-2"
-      aria-label={r.title}
-      data-testid="referral-section"
-    >
-      <h2 className="type-label px-1 text-muted">{r.title}</h2>
-      <Card className="flex flex-col gap-3 px-4 py-3.5">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 shrink-0 text-sage-ink">
-            <GiftIcon size={20} />
-          </span>
-          <p className="type-small min-w-0 flex-1 text-pretty text-muted">
-            {fill(r.lead, {
-              amount,
-              min: formatMoney(data.giftMinOrder, language),
-              points: formatMoney(data.rewardPoints, language),
-            })}
+    <section className="mt-3 flex flex-col gap-2" aria-label={title} data-testid="referral-section">
+      <Card className="flex flex-col gap-3 px-4 py-4">
+        {/* the gift is what stops the eye: the sum alone, large, between the words about it */}
+        <div className="flex flex-col items-center gap-1 text-center">
+          <GiftBox size={72} />
+          {/* one line, the sum the largest thing in it; a narrower phone wraps between words */}
+          <h2 className="type-row font-semibold text-balance">
+            {before}
+            <span className="text-[24px] whitespace-nowrap tabular-nums">{amount}</span>
+            {after}
+          </h2>
+          <p className="type-small text-muted">
+            {fill(r.lead, { points: formatMoney(data.rewardPoints, language) })}
           </p>
         </div>
         <Button block onClick={() => void share()} data-testid="referral-share">
-          {fill(r.button, { amount })}
+          {r.button}
         </Button>
         {note ? (
           <p
@@ -84,23 +84,26 @@ export function ReferralSection() {
             {note}
           </p>
         ) : null}
-        <dl className="grid grid-cols-3 gap-2 text-center" data-testid="referral-counts">
-          {(
-            [
-              ['opened', data.invited],
-              ['ordered', data.pending + data.rewarded],
-              ['rewarded', data.rewarded],
-            ] as const
-          ).map(([key, n]) => (
-            <div key={key} className="rounded-thumb bg-field px-2 py-2">
-              <dd className="type-row font-semibold tabular-nums">{n}</dd>
-              <dt className="type-caption text-muted">{r[key]}</dt>
-            </div>
-          ))}
-        </dl>
-        <p className="type-small text-pretty text-muted" data-testid="referral-delay">
+        {/* three zeros say nothing: the counts appear with the first friend */}
+        {friends > 0 ? (
+          <dl className="grid grid-cols-3 gap-2 text-center" data-testid="referral-counts">
+            {(
+              [
+                ['opened', data.invited],
+                ['ordered', data.pending + data.rewarded],
+                ['rewarded', data.rewarded],
+              ] as const
+            ).map(([key, n]) => (
+              <div key={key} className="rounded-thumb bg-field px-2 py-2">
+                <dd className="type-row font-semibold tabular-nums">{n}</dd>
+                <dt className="type-caption text-muted">{r[key]}</dt>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <p className="type-caption text-center text-pretty text-muted" data-testid="referral-delay">
           {fill(r.note, {
-            points: formatMoney(data.rewardPoints, language),
+            min: formatMoney(data.giftMinOrder, language),
             days: String(data.rewardDelayDays),
           })}
         </p>

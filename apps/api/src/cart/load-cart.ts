@@ -14,6 +14,7 @@ import {
   SET_VIAL_ML,
   type DiscoveryVialMl,
   type LineKind,
+  isSetComplete,
 } from '@lummi/contracts/constants';
 import {
   and,
@@ -44,7 +45,13 @@ import {
 } from '../pricing/quote';
 import { judgePromoCode, type JudgedPromoCode, type PromoTerms } from '../promo/promo-codes';
 import { readSettings } from '../settings/settings.service';
-import { loadDiscovery, tenMlOf, type DiscoveryState, type TenMl } from '../sets/sets';
+import {
+  loadDiscovery,
+  tenMlOf,
+  type DiscoveryState,
+  type TenMl,
+  isFullVolumeSet,
+} from '../sets/sets';
 
 /** What every cart line carries: the quantity capped at available, the wish kept apart. */
 interface LineBase {
@@ -84,6 +91,8 @@ export interface DiscoveryLineView extends LineBase {
   vialMl: DiscoveryVialMl;
   setName: { ru: string; uz: string };
   items: SetItem[];
+  /** A full-volume set's bottles, one per item, which the order line records; null on a boxed set. */
+  volumeIds: number[] | null;
 }
 
 /**
@@ -279,6 +288,14 @@ export async function loadQuote(
       for (const id of r.fragranceIds ?? []) ids.add(id);
       idsByMl.set(builderMl(r), ids);
     }
+  // a full-volume set is filled when ordered: its bottles come from the same concentrate
+  for (const r of setRows) {
+    const set = r.kind === 'discovery_set' && r.setKey ? discovery.get(r.setKey) : undefined;
+    if (!set || !isFullVolumeSet(set.row)) continue;
+    const ids = idsByMl.get(set.row.vialMl) ?? new Set<number>();
+    for (const f of set.composition) ids.add(f.id);
+    idsByMl.set(set.row.vialMl, ids);
+  }
   const tenMlOfFragrance = new Map<string, TenMl>();
   for (const [ml, ids] of idsByMl)
     for (const t of await tenMlOf(tx, { ids: [...ids] }, ml))
@@ -348,10 +365,33 @@ export async function loadQuote(
     const sr = setById.get(lineId)!;
     const set = sr.kind === 'discovery_set' && sr.setKey ? discovery.get(sr.setKey) : undefined;
     if (set) {
-      const left = discoveryFree.get(set.key) ?? 0;
-      const view = capped(sr.qty, left);
-      if (!view.soldOut) discoveryFree.set(set.key, left - view.qty);
+      let volumeIds: number[] | null = null;
+      let view;
+      if (isFullVolumeSet(set.row)) {
+        const ml = set.row.vialMl;
+        const bottles = set.composition.flatMap((f) => tenMlOfFragrance.get(`${ml}:${f.id}`) ?? []);
+        const onSale =
+          !set.row.hidden &&
+          isSetComplete(set.key, set.composition.length) &&
+          bottles.length === set.composition.length;
+        view = capped(
+          sr.qty,
+          onSale ? Math.min(...bottles.map((b) => left(b.fragranceId, ml))) : 0,
+        );
+        if (!view.soldOut)
+          take(
+            bottles.map((b) => b.fragranceId),
+            ml,
+            view.qty,
+          );
+        volumeIds = bottles.map((b) => b.volumeId);
+      } else {
+        const free = discoveryFree.get(set.key) ?? 0;
+        view = capped(sr.qty, free);
+        if (!view.soldOut) discoveryFree.set(set.key, free - view.qty);
+      }
       setLines.push({
+        volumeIds,
         kind: 'discovery_set',
         key: set.key,
         vialMl: asDiscoveryVialMl(set.row.vialMl),

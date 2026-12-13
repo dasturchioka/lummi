@@ -137,3 +137,15 @@ export const infoPageInputSchema = z.object({
   draft: z.boolean(),
 });
 export type InfoPageInput = z.infer<typeof infoPageInputSchema>;
+
+/**
+ * The line under every product card (spec, copy rules). The owner edits it; until then the apps use
+ * the built-in one.
+ */
+export const DISCLAIMER_MAX = 120;
+export const disclaimerSchema = z.object({ ru: z.string(), uz: z.string() });
+export type Disclaimer = z.infer<typeof disclaimerSchema>;
+export const disclaimerInputSchema = z.object({
+  ru: text(DISCLAIMER_MAX),
+  uz: text(DISCLAIMER_MAX),
+});

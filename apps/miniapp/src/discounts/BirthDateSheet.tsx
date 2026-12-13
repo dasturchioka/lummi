@@ -1,4 +1,4 @@
-import { fill, plural } from '@lummi/i18n';
+import { fill, plural, formatMoney } from '@lummi/i18n';
 import { useState } from 'react';
 import { useOrdersText } from '../orders/queries';
 import { usePrefs } from '../lib/prefs';
@@ -19,12 +19,15 @@ export function BirthDateSheet({
   open,
   onOpenChange,
   percent,
+  gift,
   daysBefore,
   needsConsent,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   percent: number;
+  /** The Club's gift by tier in so'm; it replaces the percent. */
+  gift: number | null;
   daysBefore: number;
   needsConsent: boolean;
 }) {
@@ -99,9 +102,15 @@ export function BirthDateSheet({
         }}
       >
         <SheetDescription className="type-small text-pretty text-muted">
-          {daysBefore === 0
-            ? fill(d.sheetTextOnTheDay, { percent: String(percent) })
-            : fill(d.sheetText, { percent: String(percent), days })}
+          {gift === null
+            ? fill(daysBefore === 0 ? d.sheetTextOnTheDay : d.sheetText, {
+                percent: String(percent),
+                days,
+              })
+            : fill(daysBefore === 0 ? d.sheetTextGiftOnTheDay : d.sheetTextGift, {
+                amount: formatMoney(gift, language),
+                days,
+              })}
         </SheetDescription>
         <BirthDateField
           value={value}

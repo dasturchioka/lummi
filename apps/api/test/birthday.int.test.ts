@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { CreateOrderBody } from '@lummi/contracts';
+import type { CartDto, CreateOrderBody } from '@lummi/contracts';
 import { signContact } from '@lummi/contracts/sign-contact';
 import {
   and,
@@ -86,6 +86,7 @@ describe('the date of birth: entered once', () => {
         // entered 9 November 2026: 11 March 2027 is more than 14 days on
         nextBirthdayCoupon: { opensOn: '2027-03-11', percent: 20 },
         birthdayPercent: 20,
+        birthdayGift: null,
         birthdayDaysBefore: 3,
         needsConsent: false,
       },
@@ -180,6 +181,7 @@ describe('the date of birth: entered once', () => {
         birthdayCoupons: [],
         nextBirthdayCoupon: null,
         birthdayPercent: 20,
+        birthdayGift: null,
         needsConsent: true,
       },
     });
@@ -317,6 +319,21 @@ describe('the daily job at 10:00 Asia/Tashkent issues the coupon', () => {
       expect(byCustomer.get((await customerOf(vali)).id)).toBe(100_000);
       const texts = (await messages()).map((m) => m.text);
       expect(texts.some((x) => x.includes('100\u202f000\u202fsoʻm'))).toBe(true);
+    });
+
+    it('Profile and checkout announce the tier’s sum, not the percent', async () => {
+      await switchOn();
+      const s = await shopper();
+      await t.db
+        .update(customers)
+        .set({ clubTier: 'gold' })
+        .where(eq(customers.telegramId, ali.id));
+      const [region] = await t.db.select().from(regions).limit(1);
+      const checkout = await s.checkout.get({ query: { regionId: region!.id } });
+      expect(checkout.status).toBe(200);
+      expect(checkout.body).toMatchObject({ birthday: { date: null, gift: 50_000 } });
+      const res = await s.me.setBirthDate({ body: { birthDate: '1996-03-14', consent: true } });
+      expect(res).toMatchObject({ status: 200, body: { birthdayGift: 50_000 } });
     });
 
     it('a tier whose gift is 0 falls back to the percent coupon', async () => {
@@ -658,6 +675,17 @@ describe('the coupon in the cart and the order', () => {
       });
     });
 
+    it('is offered in the cart’s switch as a sum, with no percent', async () => {
+      const [a] = await slugs(1);
+      const { s } = await withGift();
+      await add(s, a!, 50);
+      const cart = await s.cart.get();
+      const option = (cart.body as CartDto).discountOptions.find(
+        (o) => o.discount?.type === 'birthday_coupon',
+      );
+      expect(option).toMatchObject({ discount: { amount: 30_000 }, terms: { percent: null } });
+    });
+
     it('does not cover a 10 ml bottle: nothing is applied', async () => {
       const [a] = await slugs(1);
       const { s } = await withGift();
@@ -985,7 +1013,11 @@ describe('the date of birth at checkout', () => {
 
   it('checkout offers it while there is none, with the coupon’s percent', async () => {
     const s = await shopper();
-    expect((await checkoutBody(s)).checkout.birthday).toEqual({ date: null, percent: 20 });
+    expect((await checkoutBody(s)).checkout.birthday).toEqual({
+      date: null,
+      percent: 20,
+      gift: null,
+    });
   });
 
   it('checkout carries the delivery term from the setting `delivery.etaHours`', async () => {
@@ -1010,7 +1042,11 @@ describe('the date of birth at checkout', () => {
     expect(await audits('customer.birth_date_set')).toMatchObject([
       { payload: { via: 'checkout', set: true } },
     ]);
-    expect((await checkoutBody(s)).checkout.birthday).toEqual({ date: '1996-03-14', percent: 20 });
+    expect((await checkoutBody(s)).checkout.birthday).toEqual({
+      date: '1996-03-14',
+      percent: 20,
+      gift: null,
+    });
   });
 
   it('is ignored once the customer has one: entered once', async () => {

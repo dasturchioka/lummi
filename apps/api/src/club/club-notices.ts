@@ -1,10 +1,22 @@
 import { formatLocalDate, lastDayOf, tashkentDay, utcToTashkent } from '@lummi/contracts';
-import { and, certificates, customers, gt, inArray, isNull, lte, pointsLots, sql } from '@lummi/db';
+import {
+  and,
+  certificates,
+  customers,
+  gt,
+  inArray,
+  isNull,
+  lte,
+  pointsLots,
+  sql,
+  type MarketingButton,
+} from '@lummi/db';
 import { fill, formatCalendarDate, formatDecimal, formatMoney } from '@lummi/i18n';
 import { botMessages } from '@lummi/i18n/bot';
+import { marketingMessages as marketingCopy } from '@lummi/i18n/marketing';
 import { Inject, Injectable } from '@nestjs/common';
 import { CustomersService } from '../auth/customers.service';
-import type { Env } from '../env';
+import { DEV_BOT_LINK, type Env } from '../env';
 import type { OutboxMessage } from '../outbox/outbox.service';
 import { readSettings } from '../settings/settings.service';
 import { openShopButton, planMarketing, twoLanguages } from '../notifications/marketing';
@@ -38,12 +50,14 @@ export class ClubNotices {
         'club.enabled',
         'club.pointsMaxPayPercent',
         'club.pointsExpiryWarnDays',
+        'club.pointsExpiryLastWarnDays',
         'club.certificateFirstReminderDays',
         'club.certificateLastReminderDays',
         'upgradeRights.reminderHour',
       ]);
       if (!s['club.enabled']) return;
       const hour = s['upgradeRights.reminderHour'];
+      const base = (this.env.BOT_LINK ?? DEV_BOT_LINK).replace(/\/$/, '');
       const percent = String(s['club.pointsMaxPayPercent']);
       // `queue` set: goes through the marketing queue (one limit, quiet hours, opt-out; TZ §2.8);
       // without it the message is sent straight away («баллы пришли» is not a scenario of the TZ)
@@ -51,6 +65,8 @@ export class ClubNotices {
         customerId: number;
         text: (language: 'ru' | 'uz') => string;
         queue?: { scenario: 'certificate_expiring' | 'points_expiring'; dedupeKey: string };
+        /** The queued message's own button; «Открыть магазин» without it. */
+        button?: (language: 'ru' | 'uz') => MarketingButton[];
       }[] = [];
 
       // the certificate: the reminder `days` before its last day, at the reminder hour
@@ -131,48 +147,67 @@ export class ClubNotices {
               }),
           });
 
-        // points that end soon, once per lot; one message per customer for all of theirs
-        const ending = await tx
-          .update(pointsLots)
-          .set({ expiryNotifiedAt: now })
-          .where(
-            and(
-              gt(pointsLots.remaining, 0),
-              isNull(pointsLots.expiryNotifiedAt),
-              lte(pointsLots.availableAt, now),
-              gt(pointsLots.expiresAt, now),
-              lte(
-                pointsLots.expiresAt,
-                new Date(now.getTime() + s['club.pointsExpiryWarnDays'] * DAY_MS),
+        // points that end soon: twice per lot (the first and the last warning), one message per
+        // customer for all of theirs. The last goes first: a lot already that close gets one, not two
+        const reorder = (l: 'ru' | 'uz'): MarketingButton[] => [
+          { text: marketingCopy[l].marketing.repeat.reorder, url: `${base}?startapp=catalog` },
+        ];
+        const within = (days: number) => new Date(now.getTime() + days * DAY_MS);
+        const stages = [
+          {
+            key: 'last',
+            marker: pointsLots.expiryLastNotifiedAt,
+            days: s['club.pointsExpiryLastWarnDays'],
+            stamp: { expiryLastNotifiedAt: now, expiryNotifiedAt: now },
+          },
+          {
+            key: 'first',
+            marker: pointsLots.expiryNotifiedAt,
+            days: s['club.pointsExpiryWarnDays'],
+            stamp: { expiryNotifiedAt: now },
+          },
+        ];
+        for (const stage of stages) {
+          const ending = await tx
+            .update(pointsLots)
+            .set(stage.stamp)
+            .where(
+              and(
+                gt(pointsLots.remaining, 0),
+                isNull(stage.marker),
+                lte(pointsLots.availableAt, now),
+                gt(pointsLots.expiresAt, now),
+                lte(pointsLots.expiresAt, within(stage.days)),
               ),
-            ),
-          )
-          .returning();
-        const endingBy = new Map<number, { amount: number; at: Date }>();
-        for (const lot of ending) {
-          const was = endingBy.get(lot.customerId);
-          endingBy.set(lot.customerId, {
-            amount: (was?.amount ?? 0) + lot.remaining,
-            at: was && was.at < lot.expiresAt ? was.at : lot.expiresAt,
-          });
+            )
+            .returning();
+          const endingBy = new Map<number, { amount: number; at: Date }>();
+          for (const lot of ending) {
+            const was = endingBy.get(lot.customerId);
+            endingBy.set(lot.customerId, {
+              amount: (was?.amount ?? 0) + lot.remaining,
+              at: was && was.at < lot.expiresAt ? was.at : lot.expiresAt,
+            });
+          }
+          for (const [customerId, e] of endingBy)
+            out.push({
+              customerId,
+              queue: {
+                scenario: 'points_expiring',
+                dedupeKey: `e${customerId}:${formatLocalDate(tashkentDay(now))}:${stage.key}`,
+              },
+              button: reorder,
+              text: (l) =>
+                fill(botMessages[l].bot.pointsExpiring, {
+                  amount: formatMoney(e.amount, l),
+                  until: formatCalendarDate(
+                    formatLocalDate(tashkentDay(new Date(e.at.getTime() - 1))),
+                    l,
+                  ),
+                  percent,
+                }),
+            });
         }
-        for (const [customerId, e] of endingBy)
-          out.push({
-            customerId,
-            queue: {
-              scenario: 'points_expiring',
-              dedupeKey: `e${customerId}:${formatLocalDate(tashkentDay(now))}`,
-            },
-            text: (l) =>
-              fill(botMessages[l].bot.pointsExpiring, {
-                amount: formatDecimal(e.amount, 0, l),
-                until: formatCalendarDate(
-                  formatLocalDate(tashkentDay(new Date(e.at.getTime() - 1))),
-                  l,
-                ),
-                percent,
-              }),
-          });
       }
       if (out.length === 0) return;
 
@@ -194,7 +229,10 @@ export class ClubNotices {
             scenario: o.queue.scenario,
             dedupeKey: o.queue.dedupeKey,
             plannedAt: now,
-            ...twoLanguages((l) => ({ text: o.text(l), buttons: openShopButton(l, url) })),
+            ...twoLanguages((l) => ({
+              text: o.text(l),
+              buttons: o.button?.(l) ?? openShopButton(l, url),
+            })),
           });
           continue;
         }

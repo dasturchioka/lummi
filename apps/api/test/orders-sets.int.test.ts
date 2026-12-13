@@ -395,12 +395,14 @@ describe("the owner's own Discovery sets (ADR 0044)", () => {
     expect(set).toMatchObject({ vialMl: 30, composition: expect.any(Array) });
     const client = await signedUp(ali, '998901234567');
     const shop = await client.sets.discovery({ query: { key: set.key } });
-    expect(shop.status === 200 && shop.body).toMatchObject({ vialMl: 30, available: 4 });
+    // no boxes of its own: it sells from the two bottles' concentrate (TZ Etap 2 §2.2)
+    expect(shop.status === 200 && shop.body).toMatchObject({ vialMl: 30, soldOut: false });
     expect((await client.cart.addDiscovery({ body: { qty: 1, key: set.key } })).status).toBe(200);
     expect((await client.orders.create({ body: orderBody(point.id, 350_000) })).status).toBe(201);
     const [line] = await t.db.select().from(orderLines);
     expect(line).toMatchObject({ kind: 'discovery_set', setKey: set.key, ml: 30 });
     expect(line!.setComposition).toHaveLength(2);
+    expect(line!.setVolumeIds).toHaveLength(2);
   });
 
   it('refuses a set of one or eleven, and a main set that is not five', async () => {

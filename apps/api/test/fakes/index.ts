@@ -1,4 +1,9 @@
-import { BotBlockedError, InvalidFileIdError, MessageGoneError } from '../../src/edges';
+import {
+  BotBlockedError,
+  InvalidFileIdError,
+  MessageGoneError,
+  type PreparedShare,
+} from '../../src/edges';
 import type {
   Clock,
   EditedMessage,
@@ -62,6 +67,12 @@ export class FakeTelegramSender implements TelegramSender {
   readonly failures = new Map<number, Error[]>();
   /** File ids Telegram no longer accepts. */
   readonly rejectedFileIds = new Set<string>();
+  /** Pictures prepared for `shareMessage`, with the user they are for. */
+  readonly prepared: { userId: number; share: PreparedShare }[] = [];
+  prepareShare(userId: number, share: PreparedShare): Promise<string | null> {
+    this.prepared.push({ userId, share });
+    return Promise.resolve(`prepared-${this.prepared.length}`);
+  }
   /** Callback queries answered, by id. */
   readonly answered: string[] = [];
   /** Callback answers with their toast text, in order. */

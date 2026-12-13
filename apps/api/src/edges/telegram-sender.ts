@@ -23,6 +23,15 @@ export interface SendResult {
   photoFileId?: string;
 }
 
+/** A photo a customer shares from the Mini App: its public JPEG, caption and one link button. */
+export interface PreparedShare {
+  photoUrl: string;
+  width: number;
+  height: number;
+  caption: string;
+  button: { text: string; url: string };
+}
+
 /** A new text (and keyboard) for a message the bot sent (editMessageText). */
 export interface EditedMessage {
   chatId: number;
@@ -50,6 +59,11 @@ export interface TelegramSender {
    * null when they have none or hide it. Never throws: a failure reads as no photo (#67).
    */
   profilePhotoFileId(telegramId: number): Promise<string | null>;
+  /**
+   * savePreparedInlineMessage: the id the Mini App gives `shareMessage` for this user. Never throws:
+   * null when Telegram refuses, and the Mini App shares the link instead.
+   */
+  prepareShare(userId: number, share: PreparedShare): Promise<string | null>;
 }
 
 /** Telegram answered 403: the user blocked the bot, or the bot was removed from the chat. Never retried. */
@@ -110,6 +124,9 @@ export class UnconfiguredTelegramSender implements TelegramSender {
   profilePhotoFileId(): Promise<string | null> {
     return Promise.resolve(null);
   }
+  prepareShare(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
 }
 
 /** The real sender: grammY Api with auto-retry (429 retry_after, 5xx) and a throttler (ADR 0021). */
@@ -125,6 +142,29 @@ export class GrammySender implements TelegramSender {
     await this.api
       .answerCallbackQuery(callbackQueryId, text ? { text } : {})
       .catch(() => undefined);
+  }
+
+  async prepareShare(userId: number, share: PreparedShare): Promise<string | null> {
+    try {
+      const prepared = await this.api.savePreparedInlineMessage(
+        userId,
+        {
+          type: 'photo',
+          id: 'pick',
+          photo_url: share.photoUrl,
+          thumbnail_url: share.photoUrl,
+          photo_width: share.width,
+          photo_height: share.height,
+          caption: share.caption,
+          reply_markup: { inline_keyboard: [[share.button]] },
+        },
+        { allow_user_chats: true, allow_group_chats: true, allow_channel_chats: true },
+      );
+      return prepared.id;
+    } catch (e) {
+      console.warn(`savePreparedInlineMessage refused: ${(e as Error).message}`);
+      return null;
+    }
   }
 
   async sendRich(chatId: number, html: string, options?: Record<string, unknown>) {

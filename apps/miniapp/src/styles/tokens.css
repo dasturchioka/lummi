@@ -18,6 +18,7 @@
   --c-on-sage: #2a2a2a; /* Graphite on a Sage fill (badge, confirmed disc), in both themes */
   --c-sage-wash: rgba(154, 165, 146, 0.18);
   --c-alert: #a8443a; /* warnings and errors: a soft brick red, 5:1 on Milk (Sardor, 2026-11-24) */
+  --c-gain: #276b2b; /* savings and points in: a clear green, 5:1 on Sage Wash (asked 2026-12-13) */
   --c-alert-wash: #f8e3df; /* light red plate behind a warning */
   --c-line: rgba(42, 42, 42, 0.11);
   --c-line-strong: rgba(42, 42, 42, 0.22);
@@ -66,6 +67,7 @@
   --c-sage-ink: #aeb8a6;
   --c-sage-wash: rgba(154, 165, 146, 0.16);
   --c-alert: #f0a49a;
+  --c-gain: #7fd18a;
   --c-alert-wash: rgba(224, 108, 94, 0.16);
   --c-line: rgba(245, 242, 236, 0.1);
   --c-line-strong: rgba(245, 242, 236, 0.22);

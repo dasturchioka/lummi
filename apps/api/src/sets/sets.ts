@@ -29,7 +29,9 @@ export async function reservedDiscovery(db: DbOrTx, key: string): Promise<number
   const { rows } = await db.execute<{ reserved: string | null }>(sql`
     select sum(ol.qty) as reserved
     from order_lines ol join orders o on o.id = ol.order_id
-    where o.status in (${statuses}) and ol.kind = 'discovery_set' and ol.set_key = ${key}`);
+    where o.status in (${statuses}) and ol.kind = 'discovery_set' and ol.set_key = ${key}
+      -- a line filled from the bottles' concentrate holds no box (a full-volume set)
+      and ol.set_volume_ids is null`);
   return Number(rows[0]?.reserved ?? 0);
 }
 
@@ -61,11 +63,36 @@ export async function listDiscoverySets(db: DbOrTx): Promise<DiscoverySetRow[]> 
 }
 
 /**
- * The Discovery sets that are boxes (not constructor sets, 2026-12-08): the ones with a
- * composition and stock of their own, which the stock page, the assembly and the Uzum sales work on.
+ * The Discovery sets that are boxes: the ones with a composition and assembled stock of their own,
+ * which the stock page, the assembly and the Uzum sales work on. Neither a constructor set
+ * (2026-12-08) nor a full-volume set has any.
  */
 export async function listBoxSets(db: DbOrTx): Promise<DiscoverySetRow[]> {
-  return (await listDiscoverySets(db)).filter((r) => !isConstructor(r));
+  return (await listDiscoverySets(db)).filter((r) => !isConstructor(r) && !isFullVolumeSet(r));
+}
+
+/** The smallest vial that makes a fixed set a full-volume one. */
+const FULL_VOLUME_ML = 30;
+
+/**
+ * TZ Etap 2 §2.2: a fixed set of full-size bottles has no boxes assembled ahead. It is on sale while
+ * every one of its fragrances fills a bottle, and each order line takes those bottles from the
+ * concentrate like a builder line (`order_lines.set_volume_ids`), each at its own density.
+ */
+export const isFullVolumeSet = (row: Pick<DiscoverySetRow, 'builderSize' | 'vialMl'>): boolean =>
+  row.builderSize === null && row.vialMl >= FULL_VOLUME_ML;
+
+/** The fragrances the full-volume sets among `keys` are filled from: checkout locks them first. */
+export async function fullVolumeSetFragrances(
+  db: DbOrTx,
+  keys: readonly string[],
+): Promise<number[]> {
+  const out: number[] = [];
+  for (const key of new Set(keys)) {
+    const row = await findDiscoverySet(db, key);
+    if (row && isFullVolumeSet(row)) out.push(...(await readComposition(db, key)).map((f) => f.id));
+  }
+  return out;
 }
 
 /**
@@ -139,7 +166,7 @@ export interface DiscoveryState {
   row: DiscoverySetRow;
   composition: SetFragranceRow[];
   reserved: number;
-  /** Own on hand minus own reserve; 0 while the composition is short of its size. A hidden set's boxes still count here (Uzum, the stock page); the shop refuses it on its own. */
+  /** Own on hand minus own reserve (a full-volume set: what its bottles allow); 0 while the composition is short of its size. A hidden set's boxes still count here (Uzum, the stock page); the shop refuses it on its own. */
   available: number;
 }
 
@@ -168,8 +195,21 @@ export async function withState(db: DbOrTx, row: DiscoverySetRow): Promise<Disco
     row,
     composition,
     reserved,
-    available: discoveryAvailable(row, reserved, composition.length),
+    available: isFullVolumeSet(row)
+      ? await fullVolumeAvailable(db, row, composition)
+      : discoveryAvailable(row, reserved, composition.length),
   };
+}
+
+/** As many full-volume sets as the scarcest of its bottles allows; 0 while short of its size. */
+async function fullVolumeAvailable(
+  db: DbOrTx,
+  row: DiscoverySetRow,
+  composition: readonly SetFragranceRow[],
+): Promise<number> {
+  if (!isSetComplete(row.key, composition.length)) return 0;
+  const bottles = await tenMlOf(db, { ids: composition.map((f) => f.id) }, row.vialMl);
+  return builderAvailable(bottles, composition.length);
 }
 
 export interface TenMl {

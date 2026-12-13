@@ -1,12 +1,14 @@
 import type { CartDto, FragranceListItem, PickerResultDto } from '@lummi/contracts';
 import { PICKER_TEXT_MAX } from '@lummi/contracts';
+import { FIVE_ML_SET_KEY, setRoute } from '@lummi/contracts/constants';
 import { fill, formatMoney } from '@lummi/i18n';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { addNote, lineQty } from '../cart/add-note';
 import { CART_KEY, useAddToCart } from '../cart/queries';
 import { usePrefs } from '../lib/prefs';
-import { botHomeLink, shareReferral } from '../lib/share';
+import { botHomeLink, sharePrepared, shareReferral } from '../lib/share';
 import { hapticSuccess } from '../lib/telegram';
 import { useMyReferral } from '../referral/queries';
 import { Button } from '../ui/Button';
@@ -16,7 +18,11 @@ import { NameLockup } from '../ui/NameLockup';
 import { armShopNote, showShopNote } from '../ui/ShopNoteHost';
 import { Thumb } from '../ui/Thumb';
 import { attribution } from '../ui/attribution';
+import { useOrders } from '../orders/queries';
+import { useDiscoverySets } from '../sets/queries';
 import { usePickerRequests, usePickerText, type PickerFailure } from './queries';
+import { prepareShare } from './share-upload';
+import { useDisclaimer } from '../content/disclaimer';
 
 type Kind = 'fresher' | 'cheaper' | 'more';
 
@@ -89,6 +95,7 @@ export function PickCard({
   onOpen: (slug: string) => void;
 }) {
   const { t, language } = usePrefs();
+  const disclaimer = useDisclaimer();
   const p = usePickerText();
   const notes = item.keyNotes[language].slice(0, 3).join(' · ');
   const volume = cheapestVolume(item);
@@ -124,7 +131,7 @@ export function PickCard({
         </p>
       ) : null}
       <p className="type-small mt-3 text-muted" data-testid="pick-disclaimer">
-        {t.card.disclaimer}
+        {disclaimer}
       </p>
       <div className="mt-3.5 grid grid-cols-2 gap-2">
         <Button
@@ -172,6 +179,14 @@ export function Result({
   const p = usePickerText();
   const { refine } = usePickerRequests();
   const referral = useMyReferral();
+  const navigate = useNavigate();
+  // a customer with no order yet is offered the small box to try them in (TZ Etap 2 §2.1)
+  const orders = useOrders().data?.pages[0]?.orders;
+  // the 5 ml box on sale: the owner may hide the first one and sell a constructor in its place
+  const onSale = (useDiscoverySets().data ?? []).filter((s) => s.vialMl === 5 && !s.soldOut);
+  const five = onSale.find((s) => s.key === FIVE_ML_SET_KEY) ?? onSale[0];
+  const tryFive = !!five && !!orders && orders.every((o) => o.status === 'cancelled');
+  const [sharing, setSharing] = useState(false);
   const [text, setText] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [shareNote, setShareNote] = useState<string | null>(null);
@@ -183,16 +198,35 @@ export function Result({
     attribution: attribution(t.card.basedOn, x.fragrance.brand),
     name: x.fragrance.name,
   }));
-  const cardKey = JSON.stringify([language, names]);
+  const family = [...new Set(picks.flatMap((x) => x.fragrance.family?.[language] ?? []))]
+    .slice(0, 3)
+    .join(' · ');
+  const gift = referral.data?.enabled
+    ? fill(p.share.gift, { amount: formatMoney(referral.data.giftAmount, language) })
+    : null;
+  const giftTerms = referral.data?.enabled
+    ? fill(p.share.giftTerms, { min: formatMoney(referral.data.giftMinOrder, language) })
+    : null;
+  const cardKey = JSON.stringify([language, names, family, gift, giftTerms]);
   useEffect(() => {
     // never the previous three while the new card is still being drawn
     image.current = null;
     if (picks.length === 0) return;
     let live = true;
     void import('./shareCard')
-      .then((m) => m.drawPickCard({ title: p.share.card, sub: p.share.sub, picks: names }))
+      .then((m) =>
+        m.drawPickCard({
+          title: p.share.card,
+          family,
+          sub: p.share.sub,
+          gift,
+          giftTerms,
+          picks: names,
+        }),
+      )
       .then((blob) => {
-        if (live && blob) image.current = new File([blob], 'lummi-pick.png', { type: 'image/png' });
+        if (live && blob)
+          image.current = new File([blob], 'lummi-pick.jpg', { type: 'image/jpeg' });
       })
       .catch(() => undefined);
     return () => {
@@ -222,9 +256,17 @@ export function Result({
   };
 
   const share = async () => {
-    const link = referral.data?.enabled ? referral.data.link : botHomeLink();
-    const outcome = await shareReferral(link, p.share.text, image.current);
-    setShareNote(outcome === 'copied' ? p.share.copied : null);
+    const card = image.current;
+    setSharing(true);
+    try {
+      // inside Telegram the picture travels as a message the bot prepares; else the old ways
+      if (card && (await sharePrepared(() => prepareShare(card)))) return setShareNote(null);
+      const link = referral.data?.enabled ? referral.data.link : botHomeLink();
+      const outcome = await shareReferral(link, p.share.text, card);
+      setShareNote(outcome === 'copied' ? p.share.copied : null);
+    } finally {
+      setSharing(false);
+    }
   };
 
   const trimmed = text.trim();
@@ -311,8 +353,23 @@ export function Result({
       </section>
 
       <div className="flex flex-col gap-2 pt-1">
+        {tryFive && picks.length > 0 ? (
+          <Button
+            block
+            onClick={() => void navigate({ to: setRoute(five!.key) })}
+            data-testid="picker-try-five"
+          >
+            {p.result.tryFive}
+          </Button>
+        ) : null}
         {picks.length > 0 ? (
-          <Button block variant="secondary" onClick={() => void share()} data-testid="picker-share">
+          <Button
+            block
+            variant="secondary"
+            loading={sharing}
+            onClick={() => void share()}
+            data-testid="picker-share"
+          >
             <ShareIcon size={18} />
             {p.result.share}
           </Button>

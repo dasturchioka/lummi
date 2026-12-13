@@ -189,6 +189,8 @@ describe('owner-only editing', () => {
       m.banners.remove({ params: { id: 1 } }),
       m.slogan.get(),
       m.slogan.set({ body: { ru: 'a', uz: 'b' } }),
+      manager.client.admin.content.disclaimer.get(),
+      manager.client.admin.content.disclaimer.set({ body: { ru: 'a', uz: 'b' } }),
       m.pages.list(),
       m.pages.update({
         params: { slug: 'faq' },
@@ -528,5 +530,23 @@ describe('slogan and pages', () => {
       body: { titleRu: 'a', titleUz: 'b', bodyRu: 'c', bodyUz: 'd', draft: true },
     });
     expect(res.status).toBe(404);
+  });
+});
+
+describe('the line under every product card', () => {
+  it('has no «оригинальный» until the owner writes their own, which customers then read', async () => {
+    const { client } = await t.signIn();
+    const before = await client.content.disclaimer();
+    if (before.status !== 200) throw new Error(`disclaimer ${before.status}`);
+    expect(`${before.body.ru} ${before.body.uz}`).not.toMatch(/оригинал|original|asl /i);
+
+    const res = await owner.client.admin.content.disclaimer.set({
+      body: { ru: 'Аромат по мотивам.', uz: "Ilhom asosida, o'ziga xos." },
+    });
+    expect(res).toMatchObject({ status: 200, body: { uz: 'Ilhom asosida, oʻziga xos.' } });
+    expect(await client.content.disclaimer()).toMatchObject({
+      body: { ru: 'Аромат по мотивам.' },
+    });
+    expect(await audits('content.disclaimer_changed')).toHaveLength(1);
   });
 });

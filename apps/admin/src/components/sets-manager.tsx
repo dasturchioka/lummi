@@ -136,10 +136,12 @@ function SetBlock({
         </Notice>
       )}
       <div className="grid items-start gap-6 lg:grid-cols-2 lg:grid-rows-[auto_auto_1fr]">
-        {set.builderSize === null ? (
-          <StockCard set={set} t={t} onSaved={() => router.refresh()} />
-        ) : (
+        {set.builderSize !== null ? (
           <Notice title={fill(s.constructorNote, { n: String(set.builderSize) })} />
+        ) : set.fromBottles ? (
+          <Notice title={fill(s.fromBottlesNote, { n: String(set.available) })} />
+        ) : (
+          <StockCard set={set} t={t} onSaved={() => router.refresh()} />
         )}
         <Section title={s.priceTitle} className="lg:row-span-3">
           {owner ? (
@@ -160,7 +162,7 @@ function SetBlock({
             <ReadOnly set={set} language={language} t={t} />
           )}
         </Section>
-        {set.builderSize === null && (
+        {set.builderSize === null && !set.fromBottles && (
           <AssembleCard set={set} t={t} onAssembled={() => router.refresh()} />
         )}
         {owner && (

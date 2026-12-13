@@ -151,6 +151,13 @@ export function Picker() {
     });
   }, [phase, answers, question, result, language]);
 
+  // a new pick starts from the saved aroma profile: its answers are already chosen (TZ Etap 2 §2.1)
+  const saved = mine.data?.profile?.answers;
+  useEffect(() => {
+    if (!saved || phase.kind !== 'survey' || phase.step !== 0) return;
+    setAnswers((prev) => (Object.keys(prev).length > 0 ? prev : saved));
+  }, [saved]);
+
   // Telegram's and Android's back go one question back, not out of the survey
   const previous: Phase | null =
     phase.kind === 'question'
@@ -195,7 +202,7 @@ export function Picker() {
   };
 
   const restart = () => {
-    setAnswers({});
+    setAnswers((prev) => (Object.keys(prev).length > 0 ? prev : (saved ?? {})));
     setQuestion('');
     setResult(null);
     setPhase({ kind: 'survey', step: 0 });
@@ -474,6 +481,13 @@ export function Picker() {
               />
             ))}
           </div>
+        ) : null}
+
+        {key !== 'tastes' && answers[key] ? (
+          // a kept answer needs no second tap on it to move on
+          <Button block onClick={() => goTo(step + 1)} data-testid="picker-next">
+            {p.next}
+          </Button>
         ) : null}
       </div>
     </Screen>

@@ -7,9 +7,11 @@ import {
   type PickerAnswers,
   type PickerResultDto,
 } from '@lummi/contracts';
+import { PickerShareService } from '../src/picker/share.service';
 import { eq, fragrances, orders, pickerSessions, settings } from '@lummi/db';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import sharp from 'sharp';
 import { importBtsPoints, type Snapshot } from '../src/bts/import-points';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { giftSampleOff } from './harness/gift-sample';
@@ -38,6 +40,8 @@ const ruUser: TestUser = { id: 401, first_name: 'Dilnoza', language_code: 'ru' }
 const uzUser: TestUser = { id: 402, first_name: 'Bobur', language_code: 'uz' };
 
 beforeEach(async () => {
+  // the share limit lives in the service's memory, which a database reset does not reach
+  t.app.get(PickerShareService)['recent'].clear();
   t.edges.clock.set(NOON);
   await t.reset();
   await t.seedCatalog();
@@ -52,6 +56,7 @@ beforeEach(async () => {
   ai.hang = false;
   delete ai.respond;
   ai.calls.length = 0;
+  t.edges.telegram.prepared.length = 0;
 });
 
 async function setting(key: string, value: unknown) {
@@ -590,5 +595,59 @@ describe("the owner's view", () => {
     const rows = await t.db.select().from(pickerSessions);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ refinements: 1, aiCalls: 2, aiCostSom: 80, lang: 'ru' });
+  });
+});
+
+describe('«Поделиться»: the card goes to Telegram as a prepared message', () => {
+  const card = (width = 1080, height = 1350) =>
+    sharp({ create: { width, height, channels: 3, background: '#f5f2ec' } })
+      .jpeg()
+      .toBuffer();
+  const upload = (token: string, body: Buffer) =>
+    fetch(`${t.baseUrl}/me/picker/card`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'image/jpeg' },
+      body: new Uint8Array(body),
+    });
+
+  it('prepares the picture with the referral link and serves it by an unguessable name', async () => {
+    await setting('referral.enabled', true);
+    const { token } = await t.signIn(ruUser);
+    const res = await upload(token, await card());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ preparedId: 'prepared-1' });
+
+    const [{ userId, share }] = t.edges.telegram.prepared as [
+      (typeof t.edges.telegram.prepared)[number],
+    ];
+    expect(userId).toBe(ruUser.id);
+    expect(share.button.url).toMatch(/\?startapp=r_/);
+    expect(share.caption).toContain(share.button.url);
+    expect(share.photoUrl).toMatch(
+      /^https:\/\/miniapp\.test\.invalid\/api\/share-cards\/[0-9a-f]{40}\.jpg\?v=/,
+    );
+    const path = new URL(share.photoUrl).pathname.replace('/api', '');
+    const served = await fetch(`${t.baseUrl}${path}`);
+    expect(served.status).toBe(200);
+    expect(served.headers.get('content-type')).toBe('image/jpeg');
+    expect((await fetch(`${t.baseUrl}/share-cards/${'0'.repeat(40)}.jpg`)).status).toBe(404);
+  });
+
+  it('takes five cards a minute from one customer, then says to wait', async () => {
+    const { token } = await t.signIn({ id: 7301, first_name: 'Loop', language_code: 'ru' });
+    const picture = await card();
+    for (let i = 0; i < 5; i++) expect((await upload(token, picture)).status).toBe(200);
+    expect((await upload(token, picture)).status).toBe(429);
+  });
+
+  it('keeps nothing but a card-sized JPEG, and nothing while the picker is off', async () => {
+    const { token } = await t.signIn(uzUser);
+    expect((await upload(token, await card(800, 800))).status).toBe(422);
+    expect((await upload(token, Buffer.from('not a picture'))).status).toBe(422);
+    expect((await upload(token, Buffer.alloc(1_100_000))).status).toBe(413);
+    expect((await upload('nonsense', await card())).status).toBe(401);
+    await setting('picker.enabled', false);
+    expect((await upload(token, await card())).status).toBe(403);
+    expect(t.edges.telegram.prepared).toHaveLength(0);
   });
 });

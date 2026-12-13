@@ -62,6 +62,11 @@ export const myDiscountsSchema = z.object({
   nextBirthdayCoupon: z.object({ opensOn: z.string(), percent: z.number().int() }).nullable(),
   /** The percent a coupon issued now would carry (setting `birthday.percent`), for the invitation. */
   birthdayPercent: z.number().int(),
+  /**
+   * The Club's gift for this customer's tier in so'm while the switch is on (ADR 0055): what a coupon
+   * issued now would carry instead of the percent. Null for the percent coupon.
+   */
+  birthdayGift: z.number().int().positive().nullable(),
   /** Days before the birthday the coupon arrives (setting `birthday.daysBefore`). */
   birthdayDaysBefore: z.number().int(),
   /** Consent is asked with the date while the customer has given none (TZ §3.6). */

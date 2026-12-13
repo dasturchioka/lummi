@@ -28,6 +28,7 @@ import { PhotoActions, UzumButton } from '../../ui/ProductActions';
 import { Screen } from '../../ui/Screen';
 import { StepUpRow, VolumeStatus, VolumeTiles } from '../../ui/VolumeTiles';
 import { Photo } from '../../ui/Photo';
+import { useDisclaimer } from '../../content/disclaimer';
 
 const TIME_ICON = {
   day: <SunIcon size={24} />,
@@ -344,6 +345,7 @@ export function FragranceView({
   footer?: ReactNode;
 }) {
   const { t, language } = usePrefs();
+  const disclaimer = useDisclaimer();
   // Start on the smallest volume that can be bought; all sold out -> the smallest one.
   const [ml, setMl] = useState(
     () => (card.volumes.find((v) => v.available > 0) ?? card.volumes[0])?.ml,
@@ -387,7 +389,7 @@ export function FragranceView({
             <span className="font-semibold text-ink">{t.card.whenToWear}:</span>{' '}
             {card.whenToWear[language]}
           </p>
-          <p className="type-small text-muted">{t.card.disclaimer}</p>
+          <p className="type-small text-muted">{disclaimer}</p>
         </section>
 
         <div className="mt-6">

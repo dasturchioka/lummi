@@ -21,6 +21,7 @@ import {
   listDiscoverySets,
   readComposition,
   withState,
+  isFullVolumeSet,
   type DiscoveryState,
 } from '../sets/sets';
 import { DB, EDGES } from '../tokens';
@@ -294,6 +295,7 @@ function toAdmin({ row, composition, reserved, available }: DiscoveryState): Adm
     description: { ru: row.descriptionRu ?? '', uz: row.descriptionUz ?? '' },
     isPlaceholder: row.isPlaceholder,
     builderSize: row.builderSize,
+    fromBottles: isFullVolumeSet(row),
     composition: composition.map((f) => ({ id: f.id, name: f.name, hidden: f.hidden })),
   };
 }

@@ -63,6 +63,8 @@ const EXCLUDED = new Set([
  */
 const DESTRUCTIVE = new Set([
   'settings.update',
+  // the legal line under every product: injected text must not rewrite it unasked
+  'content.disclaimer.set',
   'catalog.fragrances.update',
   'customers.setBirthDate',
   'orders.fulfil',

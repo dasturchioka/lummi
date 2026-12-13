@@ -3,6 +3,7 @@ import { PICKER_SEASONS, PICKER_TASTES, type PickerResultDto } from '@lummi/cont
 import { customers, eq, fragrances, inArray, type Db, type DbOrTx } from '@lummi/db';
 import { fill, formatMoney, type Language } from '@lummi/i18n';
 import { dictionaries } from '@lummi/i18n/all';
+import { readDisclaimer } from '../content/content.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Edges } from '../edges';
 import type { Env } from '../env';
@@ -153,7 +154,7 @@ export class PickerBot {
     }
     const brands = await this.brandsOf(result.picks.map((p) => p.fragrance.slug));
     const inspired = dictionaries[lang].bot.picker.inspired;
-    const disclaimer = `<footer>${escape(dictionaries[lang].card.disclaimer)}</footer>`;
+    const disclaimer = `<footer>${escape((await readDisclaimer(this.db))[lang])}</footer>`;
     let head = `<h3>${escape(result.fewMatches ? t.titleFew : t.title)}</h3>`;
     // one card a message, as in a direct-message catalogue: its photo, price and button together
     for (const { fragrance: f, why } of result.picks) {

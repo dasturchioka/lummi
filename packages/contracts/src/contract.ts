@@ -287,6 +287,8 @@ import {
   infoPageSchema,
   infoPageSlugParamsSchema,
   sloganInputSchema,
+  disclaimerInputSchema,
+  disclaimerSchema,
   sloganResponseSchema,
   sloganSchema,
 } from './content';
@@ -603,6 +605,12 @@ export const contract = c.router({
       pathParams: infoPageSlugParamsSchema,
       responses: { 200: infoPageSchema, 401: authErrorSchema, 404: infoPageErrorSchema },
       summary: 'One info page, RU and UZ',
+    },
+    disclaimer: {
+      method: 'GET',
+      path: '/content/disclaimer',
+      responses: { 200: disclaimerSchema, 401: authErrorSchema },
+      summary: 'The line under every product card, RU and UZ',
     },
   },
   catalog: {
@@ -1256,6 +1264,30 @@ const adminCore = c.router({
           422: contentErrorSchema,
         },
         summary: 'Owner only: save the Home slogan, RU and UZ',
+      },
+    },
+    disclaimer: {
+      get: {
+        method: 'GET',
+        path: '/admin/content/disclaimer',
+        responses: {
+          200: disclaimerSchema,
+          401: contentErrorSchema,
+          403: contentErrorSchema,
+        },
+        summary: 'Owner only: the line under every product card',
+      },
+      set: {
+        method: 'PUT',
+        path: '/admin/content/disclaimer',
+        body: disclaimerInputSchema,
+        responses: {
+          200: disclaimerSchema,
+          401: contentErrorSchema,
+          403: contentErrorSchema,
+          422: contentErrorSchema,
+        },
+        summary: 'Owner only: save the line under every product card, RU and UZ',
       },
     },
     pages: {

@@ -8,7 +8,8 @@ import { useRegistration } from '../lib/registration';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
-import { AlertIcon, GiftIcon } from '../ui/icons';
+import { GiftBox } from '../ui/GiftBox';
+import { AlertIcon } from '../ui/icons';
 import { Skeleton } from '../ui/Skeleton';
 import { BirthDateSheet } from './BirthDateSheet';
 import { RightCard } from './RightCard';
@@ -25,9 +26,7 @@ function CouponCard({ c }: { c: BirthdayCouponDto }) {
   const until = fill(d.until, { date: formatCalendarDate(c.lastDay, language) });
   return (
     <Card className="flex items-start gap-3 px-4 py-3.5" data-testid="birthday-coupon">
-      <span className="mt-0.5 shrink-0 text-sage-ink">
-        <GiftIcon size={20} />
-      </span>
+      <GiftBox size={44} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center justify-between gap-3">
           <span className="type-row font-semibold">{d.coupon}</span>
@@ -49,34 +48,44 @@ function CouponCard({ c }: { c: BirthdayCouponDto }) {
 }
 
 /**
- * No coupon now: the next one to come («−20% · появится 11 марта, за 3 дня до дня рождения») and
+ * No coupon now: what is coming (the sum or percent as the badge, one line on what it covers) and
  * the date it counts from, with the manager to write to about a wrong date (only staff correct
- * it); without a date, an invitation to enter it.
+ * it); without a date, a button to enter it.
  */
 function BirthdayCard({ data, onEnter }: { data: MyDiscountsDto; onEnter: () => void }) {
   const { language } = usePrefs();
   const d = useDiscountsText();
-  const days = plural(language, data.birthdayDaysBefore, d.days);
-  const percent = String(data.birthdayPercent);
   const next = data.nextBirthdayCoupon;
+  // the Club's gift by tier is a sum off one bottle, never a percent (ADR 0055)
+  const gift = data.birthdayGift;
+  const value =
+    gift === null ? `−${next?.percent ?? data.birthdayPercent}%` : formatMoney(gift, language);
+  const terms = [
+    gift === null ? null : d.giftTerms,
+    data.birthDate && next
+      ? fill(d.arrives, {
+          // next year's coupon says its year, or the day reads as this week
+          date: formatCalendarDate(
+            next.opensOn,
+            language,
+            next.opensOn.slice(0, 4) !== String(new Date().getFullYear()),
+          ),
+        })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <Card className="flex items-start gap-3 px-4 py-3.5" data-testid="birthday-card">
-      <span className="mt-0.5 shrink-0 text-ink">
-        <GiftIcon size={20} />
-      </span>
+      <GiftBox size={44} />
       <div className="min-w-0 flex-1">
-        <p className="type-row font-semibold">{d.coupon}</p>
+        <p className="flex items-center justify-between gap-3">
+          <span className="type-row font-semibold">{d.coupon}</span>
+          <Badge tone="discount">{value}</Badge>
+        </p>
+        {terms ? <p className="type-small mt-0.5 text-pretty text-muted">{terms}</p> : null}
         {data.birthDate ? (
           <>
-            {next ? (
-              <p className="type-small mt-0.5 text-pretty text-muted">
-                {fill(data.birthdayDaysBefore === 0 ? d.upcomingOnTheDay : d.upcoming, {
-                  percent: String(next.percent),
-                  date: formatCalendarDate(next.opensOn, language),
-                  days,
-                })}
-              </p>
-            ) : null}
             <p className="type-small mt-2 text-ink">
               {fill(d.birthDate, { date: formatCalendarDate(data.birthDate, language, true) })}
             </p>
@@ -85,23 +94,15 @@ function BirthdayCard({ data, onEnter }: { data: MyDiscountsDto; onEnter: () => 
             </p>
           </>
         ) : (
-          <>
-            <p className="type-small mt-0.5 text-pretty text-muted">
-              {fill(data.birthdayDaysBefore === 0 ? d.inviteOnTheDay : d.invite, {
-                percent,
-                days,
-              })}
-            </p>
-            <Button
-              size="sm"
-              variant="secondary"
-              className="mt-3"
-              onClick={onEnter}
-              data-testid="birth-date-enter"
-            >
-              {d.inviteAction}
-            </Button>
-          </>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-3"
+            onClick={onEnter}
+            data-testid="birth-date-enter"
+          >
+            {d.inviteAction}
+          </Button>
         )}
       </div>
     </Card>
@@ -174,6 +175,7 @@ export function DiscountsSection() {
           open={open}
           onOpenChange={setOpen}
           percent={data.birthdayPercent}
+          gift={data.birthdayGift}
           daysBefore={data.birthdayDaysBefore}
           needsConsent={data.needsConsent}
         />

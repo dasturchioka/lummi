@@ -5,6 +5,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let language: Language = 'ru';
+// the owner's line comes from the API; here the built-in one stands in
+vi.mock('../content/disclaimer', () => ({
+  useDisclaimer: () => miniappMessages[language].card.disclaimer,
+}));
 vi.mock('../lib/prefs', () => ({
   usePrefs: () => ({
     language,
@@ -55,6 +59,7 @@ const set = (over: Partial<DiscoverySet> = {}): DiscoverySet => ({
   photo: null,
   uzumUrl: null,
   builderSize: null,
+  separateTotal: null,
   description: { ru: '', uz: '' },
   fragrances: Array.from({ length: 5 }, (_, i) => ({
     slug: `f-${i}`,
@@ -87,6 +92,21 @@ describe('BuilderView', () => {
     expect(onToggle).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('checkbox', { name: /Fragrance 1/ }));
     expect(onToggle).toHaveBeenCalledWith('f-1');
+  });
+
+  it('a filled 30 ml constructor strikes what the chosen bottles cost one by one', () => {
+    const pair = builder(3, 2, 30);
+    for (const o of pair.options)
+      o.volumes = [{ ml: 30, effectivePrice: 189_000 } as (typeof o.volumes)[number]];
+    const { unmount } = render(<BuilderView builder={pair} picked={['f-1', 'f-2']} />);
+    expect(screen.getByTestId('separate-total').textContent).toContain('378');
+    unmount();
+    // not before both are chosen, and never when it would not be more than the set
+    render(<BuilderView builder={pair} picked={['f-1']} />);
+    expect(screen.queryByTestId('separate-total')).toBeNull();
+    cleanup();
+    render(<BuilderView builder={{ ...pair, price: 499_000 }} picked={['f-1', 'f-2']} />);
+    expect(screen.queryByTestId('separate-total')).toBeNull();
   });
 
   it('speaks Uzbek', () => {

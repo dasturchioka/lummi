@@ -57,6 +57,8 @@ import { AdvisorService } from './picker/advisor.service';
 import { PickerAdminController, PickerController } from './picker/picker.controller';
 import { PickerAdminService } from './picker/picker-admin.service';
 import { PickerService } from './picker/picker.service';
+import { PickerShareController } from './picker/share.controller';
+import { PickerShareService } from './picker/share.service';
 import { PickerBot } from './bot/picker-bot';
 import { PickerChat } from './bot/picker-chat';
 import { ClubService } from './club/club.service';
@@ -233,6 +235,7 @@ export class AppModule {
         SpendController,
         ReferralsAdminController,
         PickerController,
+        PickerShareController,
         AdvisorController,
         PickerAdminController,
         ReportsController,
@@ -294,6 +297,7 @@ export class AppModule {
         ClubAdminService,
         ReferralsService,
         PickerService,
+        PickerShareService,
         PickerBot,
         PickerChat,
         AdvisorService,

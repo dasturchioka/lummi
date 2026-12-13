@@ -1,4 +1,4 @@
-import { openLink, shareURL } from '@telegram-apps/sdk-react';
+import { isShareMessageError, openLink, shareMessage, shareURL } from '@telegram-apps/sdk-react';
 
 /**
  * The bot's link, no trailing slash. A deploy build must set `VITE_BOT_LINK` (the Dockerfile refuses an
@@ -20,6 +20,22 @@ export const shareFragrance = (slug: string, text: string): Promise<void> =>
   shareLink(fragranceLink(slug), text);
 
 export const shareDiscovery = (text: string): Promise<void> => shareLink(discoveryLink(), text);
+
+/**
+ * A message the bot prepared with its picture (Bot API 8.0): Telegram asks for the chat and sends
+ * it. False where the client cannot, so the caller falls back; a closed dialog counts as done.
+ */
+export async function sharePrepared(prepare: () => Promise<string | null>): Promise<boolean> {
+  try {
+    if (!shareMessage.isAvailable()) return false;
+    const id = await prepare();
+    if (!id) return false;
+    await shareMessage(id);
+    return true;
+  } catch (e) {
+    return isShareMessageError(e) && e.message.includes('USER_DECLINED');
+  }
+}
 
 /**
  * The referral's share (ADR 0053): with the branded picture where the platform shares files (the

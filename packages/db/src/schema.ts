@@ -1259,7 +1259,7 @@ export const orderLines = pgTable(
     check('order_lines_qty_check', sql`${t.qty} > 0`),
     check(
       'order_lines_kind_check',
-      sql`(${t.kind}::text = 'volume' and ${t.volumeId} is not null and ${t.setVolumeIds} is null) or (${t.kind}::text = 'builder_set' and ${t.volumeId} is null and cardinality(${t.setVolumeIds}) between 2 and 10 and jsonb_array_length(${t.setComposition}) between 2 and 10) or (${t.kind}::text = 'discovery_set' and ${t.volumeId} is null and ${t.setVolumeIds} is null and ${t.setKey} is not null and jsonb_array_length(${t.setComposition}) between 2 and 10)`,
+      sql`(${t.kind}::text = 'volume' and ${t.volumeId} is not null and ${t.setVolumeIds} is null) or (${t.kind}::text = 'builder_set' and ${t.volumeId} is null and cardinality(${t.setVolumeIds}) between 2 and 10 and jsonb_array_length(${t.setComposition}) between 2 and 10) or (${t.kind}::text = 'discovery_set' and ${t.volumeId} is null and (${t.setVolumeIds} is null or cardinality(${t.setVolumeIds}) = jsonb_array_length(${t.setComposition})) and ${t.setKey} is not null and jsonb_array_length(${t.setComposition}) between 2 and 10)`,
     ),
     check(
       'order_lines_money_check',
@@ -2507,9 +2507,13 @@ export const pointsLots = pgTable(
     reviewId: bigint('review_id', { mode: 'number' }).references(() => reviews.id),
     availableAt: timestamp('available_at', { withTimezone: true }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    /** When the customer was told a purchase lot arrived / that the lot is about to expire (once each). */
+    /**
+     * When the customer was told a purchase lot arrived, that it is about to expire, and that it is
+     * about to expire for the last time (once each).
+     */
     arrivedNotifiedAt: timestamp('arrived_notified_at', { withTimezone: true }),
     expiryNotifiedAt: timestamp('expiry_notified_at', { withTimezone: true }),
+    expiryLastNotifiedAt: timestamp('expiry_last_notified_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

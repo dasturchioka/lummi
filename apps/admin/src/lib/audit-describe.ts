@@ -133,6 +133,24 @@ function reasonText(c: Ctx, v: unknown): string | null {
 }
 
 /** So'm as the panel writes it; a figure that is not a whole number reads as a plain number. */
+/** An RU/UZ text the owner edited, one line per language that changed. */
+function describeTextPair(c: Ctx, label: string): string[] {
+  c.take('ru', 'uz');
+  const lines: string[] = [];
+  for (const lang of ['ru', 'uz'] as const) {
+    const pair = asPair(c.p[lang]);
+    if (pair && pair[0] !== pair[1])
+      lines.push(
+        fill(label, {
+          lang: lang.toUpperCase(),
+          old: valueText(c, pair[0]),
+          new: valueText(c, pair[1]),
+        }),
+      );
+  }
+  return lines;
+}
+
 const money = (c: Ctx, n: number) =>
   Number.isSafeInteger(n) ? formatMoney(n, c.language) : num(n);
 /** An exact amount in tiyin (a credit), with its sign outside `formatTiyin`. */
@@ -1193,22 +1211,8 @@ const describers: Record<string, Describer> = {
       c.t.audit.detail.photo,
     ];
   },
-  'content.slogan_changed': (c) => {
-    c.take('ru', 'uz');
-    const lines: string[] = [];
-    for (const lang of ['ru', 'uz'] as const) {
-      const pair = asPair(c.p[lang]);
-      if (pair && pair[0] !== pair[1])
-        lines.push(
-          fill(c.t.audit.detail.slogan, {
-            lang: lang.toUpperCase(),
-            old: valueText(c, pair[0]),
-            new: valueText(c, pair[1]),
-          }),
-        );
-    }
-    return lines;
-  },
+  'content.slogan_changed': (c) => describeTextPair(c, c.t.audit.detail.slogan),
+  'content.disclaimer_changed': (c) => describeTextPair(c, c.t.audit.detail.disclaimer),
   'content.page_updated': (c) => {
     c.take('changed', 'draft');
     const draft = asPair(c.p.draft);

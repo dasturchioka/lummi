@@ -22,6 +22,14 @@ export class ContentController {
     }));
   }
 
+  @TsRestHandler(contract.content.disclaimer)
+  disclaimer() {
+    return tsRestHandler(contract.content.disclaimer, async () => ({
+      status: 200 as const,
+      body: await this.content.disclaimer(),
+    }));
+  }
+
   @TsRestHandler(contract.content.pages)
   pages() {
     return tsRestHandler(contract.content.pages, async () => ({
@@ -128,6 +136,22 @@ export class ContentAdminController {
   setSlogan(@CurrentStaff() actor: StaffRow) {
     return tsRestHandler(adminContract.content.slogan.set, async ({ body }) => {
       const res = await this.content.setSlogan(actor, body);
+      return res.ok ? { status: 200 as const, body: res.value } : failure(res);
+    });
+  }
+
+  @TsRestHandler(adminContract.content.disclaimer.get)
+  getDisclaimer() {
+    return tsRestHandler(adminContract.content.disclaimer.get, async () => ({
+      status: 200 as const,
+      body: await this.content.disclaimer(),
+    }));
+  }
+
+  @TsRestHandler(adminContract.content.disclaimer.set)
+  setDisclaimer(@CurrentStaff() actor: StaffRow) {
+    return tsRestHandler(adminContract.content.disclaimer.set, async ({ body }) => {
+      const res = await this.content.setDisclaimer(actor, body);
       return res.ok ? { status: 200 as const, body: res.value } : failure(res);
     });
   }

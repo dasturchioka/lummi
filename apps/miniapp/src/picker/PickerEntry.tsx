@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { ChevronIcon } from '../ui/icons-core';
-import { BottleIcon } from '../ui/icons';
+import { PerfumeArt } from '../ui/PerfumeArt';
 import { usePickerText, useMyPicker } from './queries';
 
 /**
@@ -21,9 +21,7 @@ export function PickerEntry({ variant }: { variant: 'card' | 'row' }) {
         card ? 'py-3.5' : 'py-2.5'
       }`}
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-block text-ink">
-        <BottleIcon size={20} />
-      </span>
+      <PerfumeArt size={card ? 56 : 40} />
       <span className="min-w-0 flex-1">
         <span className="type-row block font-semibold text-balance">{t.entry.title}</span>
         {card ? <span className="type-small mt-0.5 block text-muted">{t.entry.sub}</span> : null}

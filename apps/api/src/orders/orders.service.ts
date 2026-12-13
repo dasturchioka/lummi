@@ -53,7 +53,7 @@ import {
   type LineSource,
   type StoredLine,
 } from '../cart/load-cart';
-import { lockDiscoverySets } from '../sets/sets';
+import { lockDiscoverySets, fullVolumeSetFragrances } from '../sets/sets';
 import { lockFragrances } from '../warehouse/stock-changes';
 import { giftSampleLine, giftSampleStillAvailable, pickGiftSample } from './gift-sample';
 import { toRegionDto } from '../delivery/dto';
@@ -75,6 +75,7 @@ import { clubPercentFor } from '../club/earning';
 import { spendPoints } from '../club/points';
 import { screenFriendGift } from '../club/referrals';
 import { enteredPromoGift, lockEnteredPromoCode, recordPromoUse } from '../promo/promo-codes';
+import { birthdayGiftFor } from '../birthday/birthday-coupons';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES, ENV } from '../tokens';
 import { RetryableConflictError, retryTransientOnce, TryAgainError } from '../util/transient';
@@ -181,6 +182,8 @@ export class OrdersService {
       'orders.giftMessageMaxLength',
       'orders.recipientPhoneCountryCodes',
       'birthday.percent',
+      'birthday.byTier',
+      'club.tiers',
       'delivery.etaHours',
     ]);
     const saved = await listSavedPoints(tx, c.id);
@@ -200,7 +203,11 @@ export class OrdersService {
       savedPoints: saved,
       defaultSavedPointId: defaultSavedPoint(saved)?.id ?? null,
       paymentAvailable: (await readShopCard(tx)) !== null,
-      birthday: { date: c.birthDate, percent: settings['birthday.percent'] },
+      birthday: {
+        date: c.birthDate,
+        percent: settings['birthday.percent'],
+        gift: birthdayGiftFor(settings, c.clubTier),
+      },
       deliveryEtaHours: settings['delivery.etaHours'],
     };
   }
@@ -337,6 +344,11 @@ export class OrdersService {
       await lockFragrances(tx, [
         ...ofVolumes.map((v) => v.fragranceId),
         ...wanted.flatMap((w) => (w.kind === 'builder_set' ? (w.fragranceIds ?? []) : [])),
+        // a full-volume set is filled from its fragrances too
+        ...(await fullVolumeSetFragrances(
+          tx,
+          wanted.flatMap((w) => (w.kind === 'discovery_set' && w.setKey ? [w.setKey] : [])),
+        )),
         ...(sample ? [sample.fragranceId] : []),
       ]);
       // then each Discovery set a line holds (a gift code's is the main one), in ascending key
@@ -517,7 +529,7 @@ export class OrdersService {
               };
             // A set line (ADR 0009): its five fragrances as bought. A builder set also records the
             // five 10 ml volumes its reserve takes one of each from; a Discovery set holds none
-            // (its own stock is its reserve), its `ml` is its vial size (ADR 0042), its key names
+            // (its own stock is its reserve) unless it is a full-volume one, its `ml` is its vial size (ADR 0042), its key names
             // it and its name is the owner's of the day (ADR 0044); the snapshot is the composition.
             return {
               ...base,
@@ -529,7 +541,7 @@ export class OrdersService {
               ml: l.kind === 'discovery_set' ? l.vialMl : l.ml,
               setKey: l.key,
               photo: l.photo,
-              setVolumeIds: l.kind === 'builder_set' ? l.items.map((i) => i.volumeId) : null,
+              setVolumeIds: l.kind === 'builder_set' ? l.items.map((i) => i.volumeId) : l.volumeIds,
               setComposition: l.items.map((i) => ({
                 fragranceId: i.fragranceId,
                 name: i.name,

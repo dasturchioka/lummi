@@ -11,8 +11,8 @@ export const pickerMessages = defineMessages(
   {
     picker: {
       entry: {
-        title: 'Подобрать аромат',
-        sub: 'Пять вопросов, и три аромата для вас',
+        title: 'Найдите свой аромат',
+        sub: '5 вопросов — и 3 аромата под вас',
         short: 'Подобрать аромат',
       },
       title: 'Подбор аромата',
@@ -92,6 +92,7 @@ export const pickerMessages = defineMessages(
         left: 'Осталось уточнений: {n}',
         noneLeft: 'Уточнения закончились. Можно подобрать заново.',
         restart: 'Подобрать заново',
+        tryFive: 'Попробовать в наборе 5 × 5 мл',
         share: 'Поделиться',
       },
       errors: {
@@ -125,6 +126,10 @@ export const pickerMessages = defineMessages(
         card: 'Мой подбор',
         sub: 'Три аромата в LUMMI.',
         text: 'Мой подбор ароматов в LUMMI.',
+        /** Under the shared card: what the friend taps, and the line on the card itself. */
+        button: 'Найти свой аромат',
+        gift: 'Найдите свой аромат — {amount} в подарок',
+        giftTerms: 'На первый заказ от {min}',
         copied: 'Ссылка скопирована',
       },
     },
@@ -132,8 +137,8 @@ export const pickerMessages = defineMessages(
   {
     picker: {
       entry: {
-        title: 'Ifor tanlash',
-        sub: 'Beshta savol va siz uchun uchta ifor',
+        title: 'Oʻz iforingizni toping',
+        sub: '5 ta savol — sizga mos 3 ta ifor',
         short: 'Ifor tanlash',
       },
       title: 'Ifor tanlash',
@@ -213,6 +218,7 @@ export const pickerMessages = defineMessages(
         left: 'Aniqlashtirish qoldi: {n}',
         noneLeft: 'Aniqlashtirishlar tugadi. Qaytadan tanlashingiz mumkin.',
         restart: 'Qaytadan tanlash',
+        tryFive: '5 × 5 ml toʻplamda sinab koʻrish',
         share: 'Ulashish',
       },
       errors: {
@@ -246,6 +252,9 @@ export const pickerMessages = defineMessages(
         card: 'Mening tanlovim',
         sub: 'LUMMI.da uchta ifor',
         text: 'LUMMI.dagi ifor tanlovim.',
+        button: 'Oʻz iforingni top',
+        gift: 'Oʻz iforingni top — {amount} sovgʻa',
+        giftTerms: 'Birinchi buyurtma {min}dan boʻlsa',
         copied: 'Havola nusxalandi',
       },
     },
