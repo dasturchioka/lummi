@@ -221,7 +221,12 @@ export async function lapsedDiscountOf(
 /** An entitlement's percent and last day (Tashkent), as «Мои скидки» and the cart name it. */
 function termsOf(e: Entitlement): NonNullable<DiscountOptionDto['terms']> {
   return {
-    percent: e.type === 'certificate' || e.type === 'friend_gift' ? null : e.percent,
+    percent:
+      e.type === 'certificate' ||
+      e.type === 'friend_gift' ||
+      (e.type === 'birthday_coupon' && e.fixedAmount !== null)
+        ? null
+        : e.percent,
     lastDay: formatLocalDate(lastDayOf(e.expiresAt)),
   };
 }

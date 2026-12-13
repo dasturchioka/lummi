@@ -52,6 +52,10 @@ _Avoid_: Kit, bundle, sampler, gift box
 A ready-made set whose five fragrances the owner chooses; a pre-packed box of 5 × 10 ml or 5 × 5 ml, each with its own key, name (RU/UZ), price, photo, composition and stock. The owner adds as many as he likes (ADR 0044); the **main set** («Discovery set», key `discovery`) prices the builder set, hidden or not; the owner can hide it like any other (2026-12-02). A hidden set is off sale in the shop, its boxes and history kept.
 _Avoid_: Starter set, sample set
 
+**Full-volume set**:
+A fixed set of 30 ml bottles (His & Hers). It has no boxes: it is filled from the fragrances' Ready concentrate when it ships (ADR 0067).
+_Avoid_: Pair set, gift set
+
 **Builder set**:
 A set whose five fragrances the customer picks, 10 ml each; priced the same as the main Discovery set.
 _Avoid_: Custom set, own set

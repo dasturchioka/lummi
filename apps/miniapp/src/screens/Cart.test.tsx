@@ -336,13 +336,13 @@ describe("CartView: the hints in so'm (TZ §2.9)", () => {
   it("a larger-volume offer says how many so'm more, no percent", () => {
     render(<CartView cart={withOffer(false)} />);
     const text = read(screen.getByTestId('cart-step-up'));
-    expect(text).toBe('Возьмите объём больше: 50 мл всего на 70 000 сум дороже');
+    expect(text).toBe('+20 мл50 мл — всего +70 000 сум');
     expect(text).not.toContain('%');
   });
 
   it('adds that delivery turns free when the swap alone lifts the cart', () => {
     render(<CartView cart={withOffer(true)} />);
-    expect(read(screen.getByTestId('cart-step-up'))).toContain('доставка станет бесплатной');
+    expect(read(screen.getByTestId('cart-step-up'))).toContain('Доставка бесплатно');
   });
 
   it('a tap asks the server to swap that line; none without an offer', () => {
@@ -358,15 +358,13 @@ describe("CartView: the hints in so'm (TZ §2.9)", () => {
   it('in Uzbek', () => {
     language = 'uz';
     render(<CartView cart={withOffer(false)} />);
-    expect(read(screen.getByTestId('cart-step-up'))).toBe(
-      'Kattaroq hajmni oling: 50 ml atigi 70 000 soʻm qimmatroq',
-    );
+    expect(read(screen.getByTestId('cart-step-up'))).toBe('+20 ml50 ml — atigi +70 000 soʻm');
   });
 
-  it('a suggestion says the delivery fee it saves', () => {
+  it('says once, over the 10 ml bottles, that one of them frees the delivery', () => {
     render(<CartView cart={CART_FIXTURES['worst-nudge']} />);
     const lines = screen.queryAllByTestId('suggestion-free');
-    expect(lines.length).toBeGreaterThan(0);
-    for (const l of lines) expect(read(l)).toBe('Доставка станет бесплатной (−25 000 сум)');
+    expect(lines).toHaveLength(1);
+    expect(read(lines[0]!)).toMatch(/^\+10 мл (за|от) .+ сум — доставка бесплатно \(25 000 сум\)$/);
   });
 });

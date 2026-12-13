@@ -1,7 +1,7 @@
 /**
  * The share picture of a pick (ADR 0066, 0053): 1080 × 1350, 4:5, Graphite on Milk like the
  * referral card. The wordmark, a title and the three fragrances (the «по мотивам» line over the
- * Cormorant name). No AI text, no customer data and no link on it: the link travels in the
+ * Cormorant name), their families and the friend's gift. No AI text, no customer data and no link on it: the link travels in the
  * message. Drawn on a canvas in the browser; loaded on demand.
  */
 const W = 1080;
@@ -13,7 +13,13 @@ const MUTED = '#6b6b66';
 
 export interface PickCardText {
   title: string;
+  /** The picks' scent families, «Восточный · Древесный»; empty when none is set. */
+  family: string;
   sub: string;
+  /** What a friend gets by finding their own, while the referral is on. */
+  gift: string | null;
+  /** The condition of that gift, so the card promises nothing it does not give. */
+  giftTerms: string | null;
   picks: { attribution: string; name: string }[];
 }
 
@@ -70,7 +76,13 @@ export async function drawPickCard(text: PickCardText): Promise<Blob | null> {
 
   ctx.fillStyle = GRAPHITE;
   ctx.font = '400 40px "Tenor Sans", serif';
-  tracked(ctx, text.title.toUpperCase(), W / 2, 400, 8);
+  tracked(ctx, text.title.toUpperCase(), W / 2, 390, 8);
+  if (text.family) {
+    ctx.fillStyle = MUTED;
+    ctx.textAlign = 'center';
+    ctx.font = '500 32px Manrope, sans-serif';
+    ctx.fillText(text.family, W / 2, 450, W - 120);
+  }
 
   const top = 540;
   const step = 230;
@@ -92,7 +104,16 @@ export async function drawPickCard(text: PickCardText): Promise<Blob | null> {
   ctx.fillStyle = MUTED;
   ctx.textAlign = 'center';
   ctx.font = '500 36px Manrope, sans-serif';
-  ctx.fillText(text.sub, W / 2, 1250);
+  ctx.fillText(text.sub, W / 2, text.gift ? 1190 : 1250);
+  if (text.gift) {
+    ctx.fillStyle = GRAPHITE;
+    ctx.font = '600 40px Manrope, sans-serif';
+    ctx.fillText(text.gift, W / 2, 1255, W - 120);
+    ctx.fillStyle = MUTED;
+    ctx.font = '500 30px Manrope, sans-serif';
+    ctx.fillText(text.giftTerms ?? '', W / 2, 1305, W - 120);
+  }
 
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+  // JPEG: Telegram takes nothing else for a shared photo by URL
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92));
 }

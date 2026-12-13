@@ -45,9 +45,9 @@ import { DB, EDGES } from '../tokens';
 /**
  * The bottles each order line holds, one row per line and volume (`order_id, position, volume_id,
  * qty`): a volume line (the gift sample and a promo gift too) its quantity of its volume, a builder
- * set line one 10 ml of each of its five fragrances per set (ADR 0009). The one definition of a
- * line's bottles: the Reserve sums their fills over orders not yet handed to BTS, and a status
- * change moves the concentrate by them (ADR 0010, 0043). The Discovery set has its own stock.
+ * set line one bottle of each of its fragrances per set (ADR 0009), and so does a full-volume set's
+ * line, the only Discovery line that records them. The one definition of a line's bottles: the Reserve sums their fills over orders not yet handed to BTS, and a status
+ * change moves the concentrate by them (ADR 0010, 0043). A boxed Discovery set has its own stock.
  */
 export const lineVolumeUnits = sql`
   select ol.order_id, ol.position, ol.volume_id, ol.qty
@@ -56,7 +56,7 @@ export const lineVolumeUnits = sql`
   union all
   select ol.order_id, ol.position, v.id, ol.qty
   from order_lines ol cross join lateral unnest(ol.set_volume_ids) as v(id)
-  where ol.kind = 'builder_set'`;
+  where ol.kind in ('builder_set', 'discovery_set')`;
 
 /** `lineVolumeUnits` with each bottle's fragrance and ml: what a line fills from which concentrate. */
 export const lineFills = sql`

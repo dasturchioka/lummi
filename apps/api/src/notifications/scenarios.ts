@@ -176,7 +176,8 @@ export async function planScenarios(
       from orders o
       join customers c on c.id = o.customer_id
       join lateral (select l.set_composition from order_lines l
-        where l.order_id = o.id and l.kind = 'discovery_set' order by l.position limit 1) l on true
+        where l.order_id = o.id and l.kind = 'discovery_set' and l.set_volume_ids is null
+        order by l.position limit 1) l on true
       join lateral (select max(e.created_at) as at from order_events e
         where e.order_id = o.id and e.to_status = 'delivered') d on d.at is not null
       where ${reachable} and o.status = 'delivered' and d.at >= ${setSince} and d.at <= ${due}

@@ -141,7 +141,6 @@ export function Profile() {
           <ListRow
             leading={<HeartIcon size={20} />}
             label={favouritesMessages[language].favourites.title}
-            hint={favouritesMessages[language].favourites.rowHint}
             trailing={<ChevronIcon size={18} />}
             onClick={() => void router.navigate({ to: '/favourites' })}
           />

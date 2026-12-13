@@ -20,7 +20,7 @@ import { readSettings } from '../settings/settings.service';
 import { describeError } from '../logging/describe-error';
 import { DB, EDGES, ENV } from '../tokens';
 import { WorkerRuntime } from '../worker/runtime';
-import { readBirthdayRules } from './birthday-coupons';
+import { birthdayGiftFor, readBirthdayRules } from './birthday-coupons';
 import { birthDaysOpenOn, openWindow, passesGuard, type CouponWindow } from './birthday-dates';
 
 /** The repeatable job's id: one per queue, upserted on every worker start. */
@@ -114,10 +114,7 @@ export class BirthdayCouponJob {
         'birthday.byTier',
         'club.tiers',
       ]);
-      // ADR 0055: with the switch on, the Club tier's fixed gift replaces the percent coupon; a
-      // customer with no tier yet is the first tier's. A gift of 0 falls back to the percent coupon.
-      const tier = terms['club.tiers'].find((t) => t.key === c.clubTier) ?? terms['club.tiers'][0]!;
-      const gift = terms['birthday.byTier'] && tier.birthdayGift > 0 ? tier.birthdayGift : null;
+      const gift = birthdayGiftFor(terms, c.clubTier);
       const [coupon] = await tx
         .insert(birthdayCoupons)
         .values({

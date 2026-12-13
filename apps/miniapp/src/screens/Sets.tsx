@@ -30,7 +30,7 @@ import { LabelDivider } from '../ui/LabelDivider';
 import { NameLockup } from '../ui/NameLockup';
 import { DISC, EASE_OUT } from '../ui/photoDisc';
 import { AlertIcon, ArrowLeftIcon, BoxIcon, CheckIcon, ChevronIcon, PlusIcon } from '../ui/icons';
-import { Money } from '../ui/Money';
+import { SetPrice } from '../ui/SetPrice';
 import { setLead } from '../sets/lead';
 import { ReviewsBlock } from './reviews/ReviewsBlock';
 import { PhotoActions, UzumButton } from '../ui/ProductActions';
@@ -39,6 +39,7 @@ import { SetPhoto } from '../ui/SetPhoto';
 import { Skeleton } from '../ui/Skeleton';
 import { EmptyState, ErrorState } from '../ui/States';
 import { Photo } from '../ui/Photo';
+import { useDisclaimer } from '../content/disclaimer';
 
 /** A status line that rises above the dock for a moment and never moves the buttons. */
 function useNote(): [string | undefined, (n: string) => void] {
@@ -113,6 +114,7 @@ export function DiscoverySetView({
   reviews?: ReactNode;
 }) {
   const { t, language } = usePrefs();
+  const disclaimer = useDisclaimer();
   const s = useSetsText();
   const ready = isSetComplete(set.key, set.fragrances.length);
   // each set's own name (ADR 0044) and its box's lead (ADR 0042); the heart and the share link
@@ -175,7 +177,7 @@ export function DiscoverySetView({
             </p>
           ) : null}
           <p className="mt-2 text-ink">
-            <Money amount={set.price} />
+            <SetPrice set={set} />
           </p>
         </header>
 
@@ -220,7 +222,7 @@ export function DiscoverySetView({
         ) : null}
         {reviews}
         <UzumButton url={set.uzumUrl} />
-        <p className="type-small mt-6 text-muted">{t.card.disclaimer}</p>
+        <p className="type-small mt-6 text-muted">{disclaimer}</p>
       </article>
     </Screen>
   );
@@ -299,14 +301,34 @@ const VIAL_CROP = 'absolute top-[-28.3%] left-[-158.3%] aspect-[3/4] w-[416.7%] 
  * order they were chosen; the next empty one has the ink outline. Under it the count and the
  * set's price, then the Sage thread, the one measure of how full the box is.
  */
+/**
+ * A full-volume constructor, once filled: what its bottles cost one by one at today's prices, to
+ * strike through beside the set's own (TZ Etap 2 §2.2); null when that is not more. Display only:
+ * the server prices the order.
+ */
+function separateTotalOf(
+  chosen: readonly FragranceListItem[],
+  size: number,
+  ml: number,
+  price: number,
+): number | null {
+  if (ml < 30 || chosen.length < size) return null;
+  const bottles = chosen.map((f) => f.volumes.find((v) => v.ml === ml)?.effectivePrice);
+  if (bottles.some((p) => p === undefined)) return null;
+  const total = bottles.reduce<number>((sum, p) => sum + p!, 0);
+  return total > price ? total : null;
+}
+
 function SetBox({
   chosen,
   price,
   size,
+  ml,
 }: {
   chosen: FragranceListItem[];
   price: number;
   size: number;
+  ml: number;
 }) {
   const s = useSetsText();
   const n = chosen.length;
@@ -350,7 +372,9 @@ function SetBox({
         <p className="type-small text-ink tabular-nums" data-testid="chosen">
           {fill(s.chosen, { n: String(n), size: String(size) })}
         </p>
-        <Money amount={price} className="text-ink" />
+        <span className="text-ink">
+          <SetPrice set={{ price, separateTotal: separateTotalOf(chosen, size, ml, price) }} />
+        </span>
       </div>
       <div
         role="progressbar"
@@ -577,7 +601,7 @@ export function BuilderView({
         />
       ) : (
         <>
-          <SetBox chosen={chosen} price={builder.price} size={size} />
+          <SetBox chosen={chosen} price={builder.price} size={size} ml={builder.ml} />
           <ul
             aria-label={heading}
             className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-card"

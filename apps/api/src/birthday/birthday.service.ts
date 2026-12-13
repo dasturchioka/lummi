@@ -6,7 +6,12 @@ import { readSettings } from '../settings/settings.service';
 import { DB, EDGES } from '../tokens';
 import { readPricingSettings } from '../pricing/pricing-settings';
 import { myUpgradeRights } from '../upgrade-rights/upgrade-rights';
-import { activeBirthdayCoupons, readBirthdayRules, toCouponDto } from './birthday-coupons';
+import {
+  activeBirthdayCoupons,
+  birthdayGiftFor,
+  readBirthdayRules,
+  toCouponDto,
+} from './birthday-coupons';
 import {
   BIRTH_YEAR_MIN,
   formatLocalDate,
@@ -108,7 +113,12 @@ export class BirthdayService {
   private async discountsIn(tx: DbOrTx, customerId: number, now: Date): Promise<MyDiscountsDto> {
     const [c] = await tx.select().from(customers).where(eq(customers.id, customerId));
     if (!c) throw new Error(`customer ${customerId} vanished`);
-    const settings = await readSettings(tx, ['birthday.percent', 'birthday.daysBefore']);
+    const settings = await readSettings(tx, [
+      'birthday.percent',
+      'birthday.daysBefore',
+      'birthday.byTier',
+      'club.tiers',
+    ]);
     const active = await activeBirthdayCoupons(tx, customerId, now);
     let next: MyDiscountsDto['nextBirthdayCoupon'] = null;
     if (active.length === 0 && c.birthDate !== null && c.birthDateSetAt !== null) {
@@ -132,6 +142,7 @@ export class BirthdayService {
       fullSizeMl: (await readPricingSettings(tx)).fullSizeVolumesMl,
       nextBirthdayCoupon: next,
       birthdayPercent: settings['birthday.percent'],
+      birthdayGift: birthdayGiftFor(settings, c.clubTier),
       birthdayDaysBefore: settings['birthday.daysBefore'],
       needsConsent: c.dataConsentAt === null,
     };

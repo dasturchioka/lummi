@@ -118,7 +118,10 @@ export async function issueDiscoveryCertificate(
   now: Date,
 ) {
   if (!(await certificateReplacesSetRight(tx, order))) return null;
-  const bought = lines.some((l) => l.kind === 'discovery_set' && !l.promoGift && !l.giftSample);
+  // a full-volume set (it records its bottles) is no Discovery set: it earns none (ADR 0067)
+  const bought = lines.some(
+    (l) => l.kind === 'discovery_set' && l.setVolumeIds === null && !l.promoGift && !l.giftSample,
+  );
   if (!bought) return null;
   const s = await readSettings(tx, ['club.certificate.amount', 'club.certificate.validDays']);
   if (s['club.certificate.amount'] <= 0) return null;

@@ -10,7 +10,13 @@ import { ReceiptsService } from '../src/receipts/receipts.service';
 import { orderBody, samarkandPoint, shopper, slugs as slugsOf } from './harness/orders';
 import { payWithCredit } from './harness/payments';
 import { giftSampleOff } from './harness/gift-sample';
-import { concentrateMg, FILL_MG, stockBottles } from './harness/stock';
+import {
+  concentrateMg,
+  FILL_MG,
+  fragranceIdOf,
+  setConcentrateMg,
+  stockBottles,
+} from './harness/stock';
 import { createTestApp, type TestApp } from './harness/test-app';
 import type { TestUser } from './harness/sign-init-data';
 
@@ -172,5 +178,92 @@ describe('on hand through the status machine: sets (ADR 0009, 0010)', () => {
     expect(out.kind).toBe('done');
     expect(await discoveryOnHand()).toBe(5);
     expect(await tenMlOnHand(five)).toEqual([6, 6, 6, 6, 6]);
+  });
+});
+
+describe('a full-volume set: filled when ordered, never from boxes (TZ Etap 2 §2.2)', () => {
+  /** «His & Hers»: two fragrances in 30 ml bottles, with no box assembled. */
+  async function pair(price = 249_000) {
+    const slugs = await slugsOf(t, 2);
+    const ids: number[] = [];
+    for (const s of slugs) ids.push(await fragranceIdOf(t, s));
+    const owner = await t.ownerSession();
+    const res = await owner.client.admin.sets.create({
+      body: { name: { ru: 'His & Hers', uz: 'His & Hers' }, vialMl: 30, price, composition: ids },
+    });
+    if (res.status !== 201) throw new Error(`create ${res.status}`);
+    return { key: res.body.key, slugs };
+  }
+  const concentrate = (slugs: string[]) => Promise.all(slugs.map((s) => concentrateMg(t, s)));
+  async function order(key: string, qty = 1) {
+    const client = await shopper(t, ali, '998901234567');
+    const point = await samarkandPoint(t);
+    await client.cart.addDiscovery({ body: { qty, key } });
+    const checkout = await client.checkout.get({ query: { regionId: point.regionId } });
+    if (checkout.status !== 200) throw new Error(`checkout ${checkout.status}`);
+    const res = await client.orders.create({
+      body: orderBody(point.id, checkout.body.quote.total),
+    });
+    if (res.status !== 201) throw new Error(`order ${res.status}`);
+    return { client, number: res.body.number };
+  }
+  const shop = async (client: Awaited<ReturnType<typeof order>>['client'], key: string) => {
+    const res = await client.sets.discovery({ query: { key } });
+    if (res.status !== 200) throw new Error('set');
+    return res.body;
+  };
+
+  it('is on sale with no boxes, shows the separate prices, and is gone when a fragrance runs out', async () => {
+    const { key, slugs } = await pair();
+    const client = await shopper(t, ali, '998901234567');
+    const set = await shop(client, key);
+    const bottles = await Promise.all(
+      slugs.map(async (s) => {
+        const card = await client.catalog.fragrance({ params: { slug: s } });
+        if (card.status !== 200) throw new Error('card');
+        return card.body.volumes.find((v) => v.ml === 30)!.price;
+      }),
+    );
+    expect(set).toMatchObject({
+      soldOut: false,
+      price: 249_000,
+      separateTotal: bottles[0]! + bottles[1]!,
+    });
+    await setConcentrateMg(t, slugs[1]!, FILL_MG[30] - 1);
+    expect(await shop(client, key)).toMatchObject({ soldOut: true, available: 0 });
+  });
+
+  it('holds and then takes 30 ml of each fragrance in grams; a return gives it back', async () => {
+    const { key, slugs } = await pair();
+    for (const s of slugs) await setConcentrateMg(t, s, 3 * FILL_MG[30]);
+    const before = await concentrate(slugs);
+    const { client, number } = await order(key, 2);
+    // two sets held: one more of each is left
+    expect(await shop(client, key)).toMatchObject({ available: 1 });
+    expect(await concentrate(slugs)).toEqual(before);
+
+    const id = await walkTo(number, 'handed_to_bts');
+    expect(await concentrate(slugs)).toEqual(before.map((mg) => mg - 2 * FILL_MG[30]));
+    expect(await shop(client, key)).toMatchObject({ available: 1 });
+
+    const out = await machine().transition(id, 'cancel', await staff(), 'handed_to_bts', {
+      reason: 'not_collected_at_bts',
+    });
+    expect(out.kind).toBe('done');
+    expect(await concentrate(slugs)).toEqual(before);
+    expect(await shop(client, key)).toMatchObject({ available: 3 });
+  });
+
+  it('a cancel before the handover releases the reserve', async () => {
+    const { key, slugs } = await pair();
+    for (const s of slugs) await setConcentrateMg(t, s, FILL_MG[30]);
+    const { client, number } = await order(key);
+    expect(await shop(client, key)).toMatchObject({ soldOut: true });
+    const res = await client.orders.cancel({
+      params: { number },
+      body: { expectedStatus: 'awaiting_payment' },
+    });
+    expect(res.status).toBe(200);
+    expect(await shop(client, key)).toMatchObject({ soldOut: false, available: 1 });
   });
 });

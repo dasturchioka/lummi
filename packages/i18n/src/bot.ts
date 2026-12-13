@@ -162,7 +162,7 @@ export const botMessages = defineMessages(
       pointsArrived:
         'Вам пришли баллы LUMMI Club: {amount}. Ими можно оплатить до {percent}% стоимости товаров в заказе.',
       pointsExpiring:
-        'Баллы LUMMI Club в размере {amount} сгорят {until}. Потратьте их на заказ: до {percent}% стоимости товаров.',
+        'Баллы LUMMI Club ({amount}) сгорят {until}. Потратьте их на заказ: баллами можно оплатить до {percent}% стоимости товаров.',
       /** LUMMI Club tier moves (TZ Etap 2 §2.4): `{name}` is the owner's tier name, `{percent}` the points back. */
       clubTier: {
         up: 'Поздравляем! Ваш уровень в LUMMI Club — «{name}»: теперь {percent}% баллами с каждого заказа. 🎁',
@@ -431,7 +431,7 @@ export const botMessages = defineMessages(
       pointsArrived:
         'LUMMI Club ballari keldi: {amount}. Ular bilan buyurtmadagi tovarlar narxining {percent}% igacha toʻlash mumkin.',
       pointsExpiring:
-        'LUMMI Clubdagi {amount} ball {until} kuni kuyadi. Ularni buyurtmaga sarflang: tovarlar narxining {percent}% igacha.',
+        'LUMMI Clubdagi {amount} ballaringiz {until} kuni yonib ketadi. Ularni buyurtmaga sarflang: tovarlar narxining {percent}% igacha toʻlash mumkin.',
       clubTier: {
         up: 'Tabriklaymiz! LUMMI Clubdagi darajangiz — «{name}»: endi har buyurtmadan {percent}% ball. 🎁',
         warn: 'LUMMI Clubdagi «{name}» darajangiz {date} kuni pasayishi mumkin: uni saqlash uchun shu sanagacha buyurtma bering.',

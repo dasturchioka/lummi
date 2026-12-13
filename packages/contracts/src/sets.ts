@@ -50,7 +50,12 @@ export const discoverySetSchema = z.object({
   vialMl: discoveryVialMlSchema,
   name: setNameSchema,
   price: z.number().int().nonnegative(),
-  /** The set's own on hand minus its reserve. 0 = sold out. */
+  /**
+   * What a full-volume set's bottles cost bought one by one today, shown struck through next to its
+   * price (TZ Etap 2 §2.2); null on any other set, and when that is not more than the set.
+   */
+  separateTotal: z.number().int().positive().nullable(),
+  /** The set's own on hand minus its reserve (a full-volume set: what its bottles allow). 0 = sold out. */
   available: z.number().int().nonnegative(),
   soldOut: z.boolean(),
   /** Content hash of the owner's photo; null = the box photo shipped with the app. */
@@ -132,6 +137,8 @@ export const adminDiscoverySetSchema = z.object({
   /** Empty strings when the owner wrote none. */
   description: z.object({ ru: z.string(), uz: z.string() }),
   isPlaceholder: z.boolean(),
+  /** A full-volume set: no boxes to count or assemble, `available` comes from its fragrances' concentrate. */
+  fromBottles: z.boolean(),
   /** A constructor set (2026-12-08): how many fragrances the customer picks; null on a fixed set. A constructor set has no composition and no boxes. */
   builderSize: z.number().int().min(SET_MIN_SIZE).max(SET_MAX_SIZE).nullable(),
   /** Ordered; below the set's size (`isSetComplete`) until the owner completes it. `hidden`: the catalog hides it (the box still sells). */

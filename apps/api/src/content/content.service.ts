@@ -11,6 +11,7 @@ import {
   type InfoPageListItem,
   type PromoBanner,
   type Slogan,
+  type Disclaimer,
 } from '@lummi/contracts';
 import {
   contentTexts,
@@ -37,6 +38,7 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { storeUploadedPhoto } from '../catalog/photo-pipeline';
+import { dictionaries } from '@lummi/i18n/all';
 import type { Edges } from '../edges';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES } from '../tokens';
@@ -50,6 +52,15 @@ const fail = (reason: ContentFailure['reason'], fields?: string[]): ContentFailu
 });
 
 export const SLOGAN_KEY = 'home.slogan';
+export const DISCLAIMER_KEY = 'product.disclaimer';
+
+/** The line under every product card: the owner's, else the built-in one. */
+export async function readDisclaimer(db: DbOrTx): Promise<Disclaimer> {
+  const [row] = await db.select().from(contentTexts).where(eq(contentTexts.key, DISCLAIMER_KEY));
+  return row
+    ? { ru: row.ru, uz: row.uz }
+    : { ru: dictionaries.ru.card.disclaimer, uz: dictionaries.uz.card.disclaimer };
+}
 /**
  * Serialises every change to the slider (on, off, move), so two at once never pass
  * `ACTIVE_BANNERS_MAX` or take the same place. Taken before any row lock, so they never deadlock.
@@ -167,6 +178,10 @@ export class ContentService {
   async slogan(): Promise<Slogan | null> {
     const [row] = await this.db.select().from(contentTexts).where(eq(contentTexts.key, SLOGAN_KEY));
     return row ? { ru: row.ru, uz: row.uz } : null;
+  }
+
+  disclaimer(): Promise<Disclaimer> {
+    return readDisclaimer(this.db);
   }
 
   async pages(): Promise<InfoPageListItem[]> {
@@ -409,25 +424,38 @@ export class ContentService {
 
   // ---- admin: slogan ----
 
-  async setSlogan(actor: StaffRow, input: Slogan): Promise<ContentOutcome<Slogan>> {
+  setSlogan(actor: StaffRow, input: Slogan): Promise<ContentOutcome<Slogan>> {
+    return this.setText(actor, SLOGAN_KEY, 'content.slogan_changed', input);
+  }
+
+  setDisclaimer(actor: StaffRow, input: Disclaimer): Promise<ContentOutcome<Disclaimer>> {
+    return this.setText(actor, DISCLAIMER_KEY, 'content.disclaimer_changed', input);
+  }
+
+  private async setText(
+    actor: StaffRow,
+    key: string,
+    action: string,
+    input: { ru: string; uz: string },
+  ): Promise<ContentOutcome<{ ru: string; uz: string }>> {
     const next = { ru: input.ru, uz: normalizeUzbek(input.uz) };
     return this.db.transaction(async (tx) => {
       const [old] = await tx
         .select()
         .from(contentTexts)
-        .where(eq(contentTexts.key, SLOGAN_KEY))
+        .where(eq(contentTexts.key, key))
         .for('update');
       if (old && old.ru === next.ru && old.uz === next.uz)
         return { ok: true, value: next } as const;
       await tx
         .insert(contentTexts)
-        .values({ key: SLOGAN_KEY, ...next })
+        .values({ key, ...next })
         .onConflictDoUpdate({ target: contentTexts.key, set: { ...next, updatedAt: new Date() } });
       await this.audit.record(tx, {
         actor: { type: 'staff', id: actor.id },
-        action: 'content.slogan_changed',
+        action,
         targetType: 'content_text',
-        targetId: SLOGAN_KEY,
+        targetId: key,
         payload: { ru: [old?.ru ?? null, next.ru], uz: [old?.uz ?? null, next.uz] },
       });
       return { ok: true, value: next } as const;

@@ -66,7 +66,6 @@ export const marketingMessages = defineMessages(
       },
       profile: {
         row: 'Предложения от LUMMI',
-        hint: 'Напоминания и подборки в боте. Сообщения о заказах приходят всегда.',
         on: 'Да',
         off: 'Нет',
       },
@@ -132,7 +131,6 @@ export const marketingMessages = defineMessages(
       },
       profile: {
         row: 'LUMMI takliflari',
-        hint: 'Botdagi eslatma va tavsiyalar. Buyurtma xabarlari doim keladi.',
         on: 'Ha',
         off: 'Yoʻq',
       },

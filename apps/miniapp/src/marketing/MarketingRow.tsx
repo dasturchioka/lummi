@@ -32,7 +32,6 @@ export function MarketingRow() {
       id="row-marketing"
       leading={<BellIcon size={20} />}
       label={t.row}
-      hint={t.hint}
       trailing={
         <Segmented
           labelledBy="row-marketing"

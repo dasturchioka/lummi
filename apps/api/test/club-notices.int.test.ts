@@ -138,6 +138,47 @@ describe('points ending', () => {
   });
 });
 
+describe('two warnings before the points end (TZ Etap 2 §2.4)', () => {
+  it('warns 14 days before and again 3 days before, in so’m, with «Заказать снова»', async () => {
+    const { id } = await customer();
+    // ends on 20 December: 10 days away, inside the first warning only
+    await lot(id, {
+      kind: 'manual',
+      amount: 12_450,
+      at: '2026-12-01T00:00:00Z',
+      ends: '2026-12-20T12:00:00Z',
+    });
+    await tick();
+    const first = await sent(/сгорят/);
+    expect(first).toHaveLength(1);
+    expect(first[0]!.text).toContain('12\u202f450\u202fсум');
+    expect(JSON.stringify(first[0])).toContain('Заказать снова');
+    t.edges.clock.set(new Date('2026-12-16T05:00:00Z'));
+    await tick();
+    expect(await sent(/сгорят/)).toHaveLength(1);
+    t.edges.clock.set(new Date('2026-12-18T05:00:00Z'));
+    await tick();
+    expect(await sent(/сгорят/)).toHaveLength(2);
+    t.edges.clock.set(new Date('2026-12-19T05:00:00Z'));
+    await tick();
+    expect(await sent(/сгорят/)).toHaveLength(2);
+  });
+
+  it('a lot already inside the last window gets one warning, not two', async () => {
+    const { id } = await customer();
+    await lot(id, {
+      kind: 'manual',
+      amount: 5_000,
+      at: '2026-12-01T00:00:00Z',
+      ends: '2026-12-12T12:00:00Z',
+    });
+    await tick();
+    t.edges.clock.set(new Date('2026-12-11T05:00:00Z'));
+    await tick();
+    expect(await sent(/сгорят/)).toHaveLength(1);
+  });
+});
+
 describe('certificate reminders', () => {
   it('reminds 7 days before the last day, then 1 day before, once each, and not once it is used up', async () => {
     const { id } = await customer();

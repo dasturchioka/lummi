@@ -85,6 +85,7 @@ export const clientRoutes = {
     home: route('GET', '/content/home', [200, 401]),
     pages: route('GET', '/content/pages', [200, 401]),
     page: route('GET', '/content/pages/:slug', [200, 401, 404]),
+    disclaimer: route('GET', '/content/disclaimer', [200, 401]),
   },
   campaigns: {
     open: route('POST', '/campaigns/open', [200, 401, 404, 429]),

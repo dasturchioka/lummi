@@ -8,16 +8,22 @@ import { serverApi } from '@/lib/server-api';
 
 export default async function ContentPage() {
   const api = await serverApi();
-  const [banners, slogan, pages, set] = await Promise.all([
+  const [banners, slogan, disclaimer, pages, set] = await Promise.all([
     api.content.banners.list(),
     api.content.slogan.get(),
+    api.content.disclaimer.get(),
     api.content.pages.list(),
     // the slider preview's first slide; the page still works without it
     api.sets.get(),
   ]);
   if (banners.status === 401) redirect('/login');
   if (banners.status === 403) redirect('/'); // owner only
-  if (banners.status !== 200 || slogan.status !== 200 || pages.status !== 200) {
+  if (
+    banners.status !== 200 ||
+    slogan.status !== 200 ||
+    disclaimer.status !== 200 ||
+    pages.status !== 200
+  ) {
     throw new Error('content failed to load');
   }
   const { t, language } = await getAdminMessages();
@@ -32,6 +38,7 @@ export default async function ContentPage() {
           language={language}
         />
         <SloganEditor slogan={slogan.body.slogan ?? { ru: '', uz: '' }} t={t} />
+        <SloganEditor kind="disclaimer" slogan={disclaimer.body} t={t} />
         <PagesList pages={pages.body} t={t} language={language} />
       </div>
     </>

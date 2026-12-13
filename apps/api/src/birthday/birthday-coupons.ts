@@ -1,4 +1,4 @@
-import type { BirthdayCouponDto } from '@lummi/contracts';
+import type { BirthdayCouponDto, SettingValue } from '@lummi/contracts';
 import { and, asc, birthdayCoupons, eq, gt, isNull, sql, type DbOrTx } from '@lummi/db';
 import type { HeldEntitlement } from '../entitlements/entitlements';
 import type { Entitlement } from '../pricing/quote';
@@ -27,6 +27,22 @@ export async function readBirthdayRules(tx: DbOrTx): Promise<BirthdayRules> {
     firstCouponAfterDays: s['birthday.firstCouponAfterDays'],
     issueHour: s['birthday.issueHour'],
   };
+}
+
+/**
+ * ADR 0055: with the switch on, the Club tier's fixed gift replaces the percent coupon; a customer
+ * with no tier yet is the first tier's. Null (or a gift of 0) means the percent coupon. The job
+ * issues by this, and Profile and checkout announce by it, so they never disagree.
+ */
+export function birthdayGiftFor(
+  s: {
+    'birthday.byTier': SettingValue<'birthday.byTier'>;
+    'club.tiers': SettingValue<'club.tiers'>;
+  },
+  tierKey: string | null,
+): number | null {
+  const tier = s['club.tiers'].find((t) => t.key === tierKey) ?? s['club.tiers'][0]!;
+  return s['birthday.byTier'] && tier.birthdayGift > 0 ? tier.birthdayGift : null;
 }
 
 /** The customer's coupons no order holds and still within validity, soonest to end first. */

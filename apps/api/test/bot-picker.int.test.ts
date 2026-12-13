@@ -94,7 +94,7 @@ describe('the chat picker', () => {
       expect(html).toContain('type="web_app"');
       expect(html).toContain('ПО МОТИВАМ');
       expect(html).toContain('/api/media/public/0123456789abcdef-800.webp');
-      expect(html).toContain('не оригинальный парфюм');
+      expect(html).toContain('это продукт бренда LUMMI');
     }
     const more = /pk:r:\d+:m/.exec(greetingButtons())?.[0];
     expect(more).toBeDefined();

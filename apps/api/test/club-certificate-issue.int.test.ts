@@ -9,6 +9,7 @@ import { OrderStatusService, type TransitionActor } from '../src/order-status/or
 import { ReceiptsService } from '../src/receipts/receipts.service';
 import { orderBody, samarkandPoint, shopper } from './harness/orders';
 import { payWithCredit } from './harness/payments';
+import { fragranceIdOf } from './harness/stock';
 import { giftSampleOff } from './harness/gift-sample';
 import { createTestApp, type TestApp } from './harness/test-app';
 import type { TestUser } from './harness/sign-init-data';
@@ -76,10 +77,15 @@ async function walkTo(number: number, status: Exclude<OrderStatus, 'awaiting_pay
 }
 
 /** A Discovery set order (`discovery` boxes) and/or a builder order (`builder` sets) as a shopper. */
-async function place(opts: { discovery?: number; builder?: { slugs: string[]; qty: number } }) {
+async function place(opts: {
+  discovery?: number;
+  setKey?: string;
+  builder?: { slugs: string[]; qty: number };
+}) {
   const client = await shopper(t, ali, '998901234567');
   const point = await samarkandPoint(t);
-  if (opts.discovery) await client.cart.addDiscovery({ body: { qty: opts.discovery } });
+  if (opts.discovery)
+    await client.cart.addDiscovery({ body: { qty: opts.discovery, key: opts.setKey } });
   if (opts.builder) await client.cart.addBuilder({ body: opts.builder });
   const checkout = await client.checkout.get({ query: { regionId: point.regionId } });
   if (checkout.status !== 200) throw new Error(`checkout ${checkout.status}`);
@@ -123,6 +129,27 @@ describe('the Discovery set certificate (TZ Etap 2 §2.3; ADR 0050)', () => {
     const delivered = (await t.db.select().from(outbox)).filter((m) => /доставлен/i.test(m.text));
     expect(delivered).toHaveLength(1);
     expect(delivered[0]!.text).toMatch(/сертификат LUMMI Club на 50\D000\sсум — до 9 декабря/);
+  });
+
+  it('is not given for a full-volume set, which is no Discovery set (ADR 0067)', async () => {
+    await clubOn();
+    const list = await (await shopper(t, ali, '998901234567')).catalog.list();
+    if (list.status !== 200) throw new Error(`list ${list.status}`);
+    const ids: number[] = [];
+    for (const f of list.body.items.slice(0, 2)) ids.push(await fragranceIdOf(t, f.slug));
+    const owner = await t.ownerSession();
+    const set = await owner.client.admin.sets.create({
+      body: {
+        name: { ru: 'His & Hers', uz: 'His & Hers' },
+        vialMl: 30,
+        price: 349_000,
+        composition: ids,
+      },
+    });
+    if (set.status !== 201) throw new Error(`create ${set.status}`);
+    const { number } = await place({ discovery: 1, setKey: set.body.key });
+    await walkTo(number, 'delivered');
+    expect(await t.db.select().from(certificates)).toHaveLength(0);
   });
 
   it('is one per customer, however many sets they buy', async () => {

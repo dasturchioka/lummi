@@ -568,16 +568,30 @@ export const settingDefinitions = {
   },
   'club.pointsExpiryWarnDays': {
     schema: z.number().int().min(1).max(60),
-    default: 7,
+    default: 14,
     area: 'shop',
     unit: 'days',
     label: {
-      ru: 'Баллы: предупреждение о сгорании, дней',
-      uz: 'Ballar: kuyish ogohlantirishi, kun',
+      ru: 'Баллы: первое предупреждение о сгорании, дней',
+      uz: 'Ballar: kuyish haqida birinchi ogohlantirish, kun',
     },
     hint: {
-      ru: 'За сколько дней до сгорания бот предупреждает о баллах (раз, на одну партию).',
-      uz: 'Ballar kuyishidan necha kun oldin bot ogohlantiradi (har partiyaga bir marta).',
+      ru: 'За сколько дней до сгорания бот предупреждает о баллах в первый раз (раз на партию).',
+      uz: 'Ballar kuyishidan necha kun oldin bot birinchi marta ogohlantiradi (har partiyaga bir marta).',
+    },
+  },
+  'club.pointsExpiryLastWarnDays': {
+    schema: z.number().int().min(1).max(60),
+    default: 3,
+    area: 'shop',
+    unit: 'days',
+    label: {
+      ru: 'Баллы: второе предупреждение о сгорании, дней',
+      uz: 'Ballar: kuyish haqida ikkinchi ogohlantirish, kun',
+    },
+    hint: {
+      ru: 'За сколько дней до сгорания бот напоминает второй раз. Меньше, чем у первого.',
+      uz: 'Ballar kuyishidan necha kun oldin bot ikkinchi marta eslatadi. Birinchisidan kam boʻlishi kerak.',
     },
   },
   'club.codeAttemptsPerHour': {

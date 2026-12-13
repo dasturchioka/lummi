@@ -28,6 +28,7 @@ vi.mock('../lib/telegram', () => ({ hapticSuccess: () => undefined }));
 const navigate = vi.fn();
 const openFragrance = vi.fn();
 vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigate,
   useRouter: () => ({ navigate, history: { canGoBack: () => false, back: vi.fn() } }),
   Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => (
     <a href={to} {...rest}>
@@ -43,9 +44,22 @@ vi.mock('../lib/navigation', () => ({
 const shareReferral = vi.fn(async (..._a: unknown[]) => 'shared' as 'shared' | 'copied' | 'failed');
 vi.mock('../lib/share', () => ({
   shareReferral: (...a: unknown[]) => shareReferral(...a),
+  sharePrepared: (prepare: () => Promise<string | null>) => sharePrepared(prepare),
   botHomeLink: () => 'https://t.me/lummi_dev_bot',
 }));
-vi.mock('./shareCard', () => ({ drawPickCard: async () => null }));
+const card = new Blob(['jpeg'], { type: 'image/jpeg' });
+const drawPickCard = vi.fn(async (..._a: unknown[]) => card as Blob | null);
+vi.mock('./shareCard', () => ({ drawPickCard: (text: unknown) => drawPickCard(text) }));
+const sharePrepared = vi.fn(async (_prepare: () => Promise<string | null>) => false);
+const prepareShare = vi.fn(async (..._a: unknown[]) => 'prepared-1' as string | null);
+vi.mock('./share-upload', () => ({ prepareShare: (file: File) => prepareShare(file) }));
+let orders: { status: string }[] = [];
+vi.mock('../orders/queries', () => ({
+  useOrders: () => ({ data: { pages: [{ orders, next: null }] } }),
+}));
+vi.mock('../sets/queries', () => ({
+  useDiscoverySets: () => ({ data: [{ key: 'set-6', vialMl: 5, soldOut: false }] }),
+}));
 
 const getPicker = vi.fn();
 const startPicker = vi.fn();
@@ -141,6 +155,9 @@ function renderIn(ui: ReactNode) {
 }
 
 beforeEach(() => forgetPicker());
+beforeEach(() => {
+  orders = [];
+});
 beforeEach(() => {
   getPicker.mockResolvedValue(ok(mine()));
   referral.mockResolvedValue(ok({ enabled: false }));
@@ -468,9 +485,29 @@ describe('the errors', () => {
 });
 
 describe('the share', () => {
+  it('sends the picture as a prepared message where Telegram can', async () => {
+    startPicker.mockResolvedValue(ok(result()));
+    sharePrepared.mockImplementationOnce(async (prepare) => !!(await prepare()));
+    renderIn(<Picker />);
+    answerAll();
+    fireEvent.click(screen.getByTestId('picker-skip'));
+    await screen.findByTestId('picker-result');
+    await waitFor(() => expect(drawPickCard).toHaveBeenCalled());
+    await Promise.resolve();
+    fireEvent.click(screen.getByTestId('picker-share'));
+    await waitFor(() => expect(prepareShare).toHaveBeenCalled());
+    expect((prepareShare.mock.calls[0]![0] as File).type).toBe('image/jpeg');
+    expect(shareReferral).not.toHaveBeenCalled();
+  });
+
   it('uses the referral link when the program is on', async () => {
     referral.mockResolvedValue(
-      ok({ enabled: true, link: 'https://t.me/lummi_dev_bot?startapp=r_ABCD2345' }),
+      ok({
+        enabled: true,
+        giftAmount: 25_000,
+        giftMinOrder: 99_000,
+        link: 'https://t.me/lummi_dev_bot?startapp=r_ABCD2345',
+      }),
     );
     await toResult();
     await waitFor(() => expect(referral).toHaveBeenCalled());
@@ -491,6 +528,43 @@ describe('the share', () => {
   });
 });
 
+describe('the 5 × 5 ml set after the result', () => {
+  const show = async () => {
+    startPicker.mockResolvedValue(ok(result()));
+    renderIn(<Picker />);
+    answerAll();
+    fireEvent.click(screen.getByTestId('picker-skip'));
+    await screen.findByTestId('picker-result');
+  };
+
+  it('is offered to a customer who has not ordered yet and opens the set', async () => {
+    orders = [{ status: 'cancelled' }];
+    await show();
+    fireEvent.click(screen.getByTestId('picker-try-five'));
+    expect(navigate).toHaveBeenCalledWith({ to: '/sets/set-6' });
+  });
+
+  it('is not offered after an order', async () => {
+    orders = [{ status: 'delivered' }];
+    await show();
+    expect(screen.queryByTestId('picker-try-five')).toBeNull();
+  });
+});
+
+describe('a new pick from the saved profile', () => {
+  it('starts with the saved answers chosen and walks on without answering again', async () => {
+    getPicker.mockResolvedValue(ok(mine({ profile: result() })));
+    startPicker.mockResolvedValue(ok(result()));
+    renderIn(<Picker />);
+    await screen.findByTestId('picker-next');
+    expect(screen.getByTestId('choice-femme').getAttribute('aria-checked')).toBe('true');
+    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByTestId('picker-next'));
+    fireEvent.click(screen.getByTestId('picker-skip'));
+    await screen.findByTestId('picker-result');
+    expect(startPicker).toHaveBeenCalledWith({ body: expect.objectContaining({ answers }) });
+  });
+});
+
 describe('the entry and the profile', () => {
   it('shows the entry on Home and in the catalog when the picker is on', async () => {
     renderIn(
@@ -501,7 +575,7 @@ describe('the entry and the profile', () => {
     );
     expect(await screen.findByTestId('picker-entry-card')).toBeTruthy();
     expect(screen.getByTestId('picker-entry-row').getAttribute('href')).toBe('/picker');
-    expect(screen.getByTestId('picker-entry-card').textContent).toContain('Подобрать аромат');
+    expect(screen.getByTestId('picker-entry-card').textContent).toContain('Найдите свой аромат');
   });
 
   it('hides the entry and the profile card when it is off', async () => {

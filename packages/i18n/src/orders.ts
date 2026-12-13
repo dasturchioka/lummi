@@ -105,8 +105,7 @@ export const ordersMessages = defineMessages(
       removeConfirm: 'Удалить',
       removeKeep: 'Оставить',
       /** Nothing saved yet: what will appear here and why. */
-      empty:
-        'После первого заказа здесь появятся его пункт BTS и получатель, и следующий заказ вы оформите в одно касание.',
+      empty: 'Появятся после первого заказа',
       loadFailed: 'Не удалось загрузить пункты.',
     },
     /** The payment screen (#28; mockups 07, 12, 13). */
@@ -386,8 +385,7 @@ export const ordersMessages = defineMessages(
         'Buyurtmalar oʻzgarmaydi. Bu yerga yana buyurtma bersangiz, punkt qayta saqlanadi.',
       removeConfirm: 'Oʻchirish',
       removeKeep: 'Qoldirish',
-      empty:
-        'Birinchi buyurtmadan keyin bu yerda uning BTS punkti va qabul qiluvchisi paydo boʻladi, keyingi buyurtmani esa bir bosishda rasmiylashtirasiz.',
+      empty: 'Birinchi buyurtmadan keyin paydo boʻladi',
       loadFailed: 'Punktlarni yuklab boʻlmadi.',
     },
     payment: {

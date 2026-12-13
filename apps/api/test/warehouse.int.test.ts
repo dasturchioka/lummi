@@ -1233,7 +1233,7 @@ describe('set assembly (ADR 0043)', () => {
     });
   });
 
-  it("packs a pair of 30 ml vials: 30.9 ml from each fragrance, a 30 ml flacon per vial, the owner's set row", async () => {
+  it('refuses to pack a full-volume set: it is filled when ordered (TZ Etap 2 §2.2)', async () => {
     const ids = (await t.db.select({ id: fragrances.id }).from(fragrances).limit(2)).map(
       (f) => f.id,
     );
@@ -1241,17 +1241,9 @@ describe('set assembly (ADR 0043)', () => {
       body: { name: { ru: 'Пара', uz: 'Juftlik' }, vialMl: 30, price: 199_000, composition: ids },
     });
     if (made.status !== 201) throw new Error(`create ${made.status}`);
-    const flacon = await consumable(t, 'flacon', 30);
-    await setConsumable(t, flacon.id, 10);
     const res = await assembleKey(made.body.key, 1);
-    // one 30 ml vial from each: 30 × 1.03 = 30.9 ml; two flacons in all
-    expect(res.status === 201 && res.body).toEqual({ concentrateMl: 30.9, flacons: 2, onHand: 1 });
-    // three times the 10 ml fill (8 786 mg at the calculator's density)
-    for (const id of ids) expect(await concentrateMg(t, id)).toBe(853_000 - 3 * 8_786);
-    expect((await consumable(t, 'flacon', 30)).onHand).toBe(8);
-    const [audit] = await audits('warehouse.set_assembled');
-    expect(audit).toMatchObject({ targetId: made.body.key });
-    expect(audit?.payload).toMatchObject({ vialMl: 30, quantity: 1, flacons: 2 });
+    expect(res.status).toBe(422);
+    for (const id of ids) expect(await concentrateMg(t, id)).toBe(853_000);
   });
 
   it('refuses when a fragrance is short of free concentrate, naming the first in the set; the reserve stays', async () => {

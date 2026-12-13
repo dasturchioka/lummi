@@ -10,7 +10,6 @@ export const favouritesMessages = defineMessages(
   {
     favourites: {
       title: 'Избранное',
-      rowHint: 'Ароматы, которые вам понравились',
       emptyTitle: 'Сохраняйте ароматы сердечком',
       emptyText: 'Нажмите на сердечко у аромата, и он появится здесь.',
       toCatalog: 'В каталог',
@@ -20,7 +19,6 @@ export const favouritesMessages = defineMessages(
   {
     favourites: {
       title: 'Sevimlilar',
-      rowHint: 'Sizga yoqqan iforlar',
       emptyTitle: 'Iforlarni yurakcha bilan saqlang',
       emptyText: 'Ifordagi yurakchani bosing, u shu yerda paydo boʻladi.',
       toCatalog: 'Katalogga',

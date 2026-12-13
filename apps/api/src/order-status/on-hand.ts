@@ -17,13 +17,17 @@ export interface OnHandMove {
   sign: 1 | -1;
 }
 
+/** A Discovery line that takes an assembled box; a full-volume set's line records its bottles instead. */
+const isBoxLine = (l: OrderLineRow): boolean =>
+  l.kind === 'discovery_set' && l.setVolumeIds === null;
+
 /** The bottles these lines of one order fill, per fragrance and ml; a volume line's take a box too. */
 async function fillsOf(
   tx: DbOrTx,
   orderId: number,
   lines: readonly OrderLineRow[],
 ): Promise<FillLine[]> {
-  const positions = lines.filter((l) => l.kind !== 'discovery_set').map((l) => l.position);
+  const positions = lines.filter((l) => !isBoxLine(l)).map((l) => l.position);
   if (positions.length === 0) return [];
   const { rows } = await tx.execute<{
     position: number;
@@ -74,12 +78,12 @@ export async function changeOnHand(
   const moved = await fillsOf(tx, orderId, move.lines);
   const locked = await lockStock(tx, {
     fragranceIds: all.map((f) => f.fragranceId),
-    setKeys: lines.filter((l) => l.kind === 'discovery_set').map(setOf),
+    setKeys: lines.filter(isBoxLine).map(setOf),
     links: linksOf(moved),
   });
   const sets = new Map<string, number>();
   for (const l of move.lines)
-    if (l.kind === 'discovery_set') sets.set(setOf(l), (sets.get(setOf(l)) ?? 0) + l.qty);
+    if (isBoxLine(l)) sets.set(setOf(l), (sets.get(setOf(l)) ?? 0) + l.qty);
   // bottles coming back put back what their handover took (ADR 0046), not today's density's
   const fillAs =
     move.sign > 0

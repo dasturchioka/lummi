@@ -3,7 +3,7 @@ import { fill, formatCalendarDate, formatMoney } from '@lummi/i18n';
 import { usePrefs } from '../lib/prefs';
 import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
-import { GiftIcon } from '../ui/icons';
+import { GiftBox } from '../ui/GiftBox';
 import { Skeleton } from '../ui/Skeleton';
 import { useClubText, useMyClub } from './queries';
 
@@ -52,7 +52,7 @@ function BalanceCard({ club }: { club: MyClubDto }) {
   return (
     <Card className="px-4 py-3.5" data-testid="club-balance">
       <p className="type-small text-muted">{c.balance}</p>
-      <p className="type-title mt-0.5 tabular-nums" data-testid="club-usable">
+      <p className="mt-0.5 text-[22px] font-semibold tabular-nums" data-testid="club-usable">
         {formatMoney(b.usable, language)}
       </p>
       <p className="type-small mt-1 text-pretty text-muted">
@@ -93,9 +93,7 @@ function CertificateCard({ club }: { club: MyClubDto }) {
   if (!cert) return null;
   return (
     <Card className="flex items-start gap-3 px-4 py-3.5" data-testid="club-certificate">
-      <span className="mt-0.5 shrink-0 text-sage-ink">
-        <GiftIcon size={20} />
-      </span>
+      <GiftBox size={44} />
       <div className="min-w-0 flex-1">
         <p className="type-row font-semibold">
           {fill(c.certificate, { amount: formatMoney(cert.amount, language) })}
@@ -111,38 +109,36 @@ function CertificateCard({ club }: { club: MyClubDto }) {
 function History({ club }: { club: MyClubDto }) {
   const { language } = usePrefs();
   const c = useClubText();
+  // an empty history says nothing: the card comes with the first movement
+  if (club.history.length === 0) return null;
   return (
     <Card className="px-4 py-3.5" data-testid="club-history">
       <p className="type-row font-semibold">{c.history}</p>
-      {club.history.length === 0 ? (
-        <p className="type-small mt-1 text-muted">{c.noHistory}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-line">
-          {club.history.map((h) => {
-            const known = h.reason && h.reason in c.reason;
-            const why = known
-              ? c.reason[h.reason as keyof typeof c.reason]
-              : (h.reason ?? c.kind[h.kind]);
-            return (
-              <li key={h.id} className="flex items-baseline justify-between gap-3 py-2">
-                <span className="min-w-0">
-                  <span className="type-small block text-ink">{why}</span>
-                  <span className="type-caption block text-muted">
-                    {h.orderNumber ? `${fill(c.order, { number: String(h.orderNumber) })} · ` : ''}
-                    {formatCalendarDate(formatLocalDate(tashkentDay(new Date(h.at))), language)}
-                  </span>
+      <ul className="mt-2 divide-y divide-line">
+        {club.history.map((h) => {
+          const known = h.reason && h.reason in c.reason;
+          const why = known
+            ? c.reason[h.reason as keyof typeof c.reason]
+            : (h.reason ?? c.kind[h.kind]);
+          return (
+            <li key={h.id} className="flex items-baseline justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="type-small block text-ink">{why}</span>
+                <span className="type-caption block text-muted">
+                  {h.orderNumber ? `${fill(c.order, { number: String(h.orderNumber) })} · ` : ''}
+                  {formatCalendarDate(formatLocalDate(tashkentDay(new Date(h.at))), language)}
                 </span>
-                <span
-                  className={`type-small font-semibold tabular-nums ${h.delta > 0 ? 'text-sage-ink' : 'text-alert'}`}
-                >
-                  {h.delta > 0 ? '+' : '−'}
-                  {formatMoney(Math.abs(h.delta), language)}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+              </span>
+              <span
+                className={`type-small font-semibold tabular-nums ${h.delta > 0 ? 'text-gain' : 'text-alert'}`}
+              >
+                {h.delta > 0 ? '+' : '−'}
+                {formatMoney(Math.abs(h.delta), language)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </Card>
   );
 }

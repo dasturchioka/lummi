@@ -58,7 +58,7 @@ import { fragranceStock, readStockContext } from './fragrance-stock';
 import { gramsFromMg, mgFromGrams, mgFromMl, mixingNeeds, mlFromMg, oilReceiptCost } from './oil';
 import { applyStock, linkOf, lockFragrances, lockStock } from './stock-changes';
 import { recordStockMove } from './stock-moves';
-import { findDiscoverySet, readComposition } from '../sets/sets';
+import { findDiscoverySet, readComposition, isFullVolumeSet } from '../sets/sets';
 
 export type WarehouseFailure =
   | { ok: false; reason: 'not_found' | 'voided' | 'draft' | 'not_draft' | 'try_again' }
@@ -762,8 +762,10 @@ export async function assembleDiscoverySet(
   now: Date,
 ): Promise<WarehouseOutcome<SetAssemblyResult>> {
   const set = await findDiscoverySet(tx, key);
-  // a constructor set (2026-12-08) is picked by the customer: there is no box to assemble
-  if (!set || set.builderSize !== null) return { ok: false, reason: 'not_found' } as const;
+  // a constructor set (2026-12-08) is picked by the customer and a full-volume set is filled when
+  // ordered: there is no box to assemble
+  if (!set || set.builderSize !== null || isFullVolumeSet(set))
+    return { ok: false, reason: 'not_found' } as const;
   const vialMl = set.vialMl;
   const composition = await readComposition(tx, key);
   if (!isSetComplete(key, composition.length))

@@ -5,6 +5,10 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let language: Language = 'ru';
+// the owner's line comes from the API; here the built-in one stands in
+vi.mock('../../content/disclaimer', () => ({
+  useDisclaimer: () => miniappMessages[language].card.disclaimer,
+}));
 vi.mock('../../lib/prefs', () => ({
   usePrefs: () => ({
     language,
@@ -100,7 +104,9 @@ describe('FragranceView', () => {
     show(card());
     expect(screen.getByText('по мотивам Louis Vuitton')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Symphony' })).toBeTruthy();
-    expect(screen.getByText('Аромат LUMMI по мотивам, не оригинальный парфюм')).toBeTruthy();
+    expect(
+      screen.getByText('Аромат LUMMI создан по мотивам, это продукт бренда LUMMI'),
+    ).toBeTruthy();
     expect(screen.getByText('до 24 часов')).toBeTruthy();
     expect(screen.getByText('Сильный')).toBeTruthy();
     expect(screen.getByText('Круглый год')).toBeTruthy();
@@ -114,7 +120,9 @@ describe('FragranceView', () => {
     show(card());
     expect(screen.getByText('Louis Vuitton asosida')).toBeTruthy();
     expect(screen.getByText('24 soatgacha')).toBeTruthy();
-    expect(screen.getByText('LUMMI ifori ilhom asosida yaratilgan, asl parfyum emas')).toBeTruthy();
+    expect(
+      screen.getByText('LUMMI ifori ilhom asosida yaratilgan, u LUMMI brendi mahsuloti'),
+    ).toBeTruthy();
   });
 
   it('starts on the first volume in stock and swaps photo, price and availability on selection', () => {

@@ -8,6 +8,7 @@ import { useDiscoverySet, useDiscoverySets } from '../../sets/queries';
 import { HeartButton } from '../../ui/HeartButton';
 import { ChevronIcon } from '../../ui/icons';
 import { Money } from '../../ui/Money';
+import { SetPrice } from '../../ui/SetPrice';
 import { SetPhoto } from '../../ui/SetPhoto';
 import { SetTray } from '../../ui/SetTray';
 
@@ -58,7 +59,7 @@ export function DiscoveryCard({
           </span>
           <span className="type-small mt-1 block text-pretty text-muted">{lead}</span>
           <span className="mt-2 flex min-h-5 items-center gap-2">
-            {set ? <Money amount={set.price} /> : null}
+            {set ? <SetPrice set={set} /> : null}
             {set?.soldOut ? <span className="type-caption text-muted">{s.soldOut}</span> : null}
           </span>
         </span>
