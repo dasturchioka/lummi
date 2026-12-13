@@ -126,7 +126,7 @@ function SavedRow({ s, onRemove }: { s: SavedPointDto; onRemove: (s: SavedPointD
       <span className={`mt-0.5 shrink-0 ${s.hidden ? 'text-faint' : 'text-ink'}`}>
         <PinIcon size={20} />
       </span>
-      <PairText s={s} />
+      <PairText s={s} brief />
       <button
         type="button"
         aria-label={fill(o.saved.remove, { name: s.point.name })}
@@ -231,9 +231,6 @@ export function SavedPointsSection() {
       <h2 id="saved-points-title" className="type-section text-ink">
         {o.saved.title}
       </h2>
-      {list.length > 0 ? (
-        <p className="type-small mt-1 text-pretty text-muted">{o.saved.note}</p>
-      ) : null}
       <div className="mt-3">
         {query.isPending ? (
           <Card className="flex items-start gap-3 px-4 py-3.5" aria-busy="true">
