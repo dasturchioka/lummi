@@ -34,12 +34,12 @@ async function setting(value: boolean) {
 const from = { id: user.id, is_bot: false, first_name: user.first_name, language_code: 'ru' };
 const chat = { id: user.id, type: 'private', first_name: user.first_name };
 const base = () => ({ message_id: ++updateId, date: 1_700_000_000, chat, from });
-const startBot = () =>
+const startBot = (payload = '') =>
   t.postUpdate({
     update_id: ++updateId,
     message: {
       ...base(),
-      text: '/start',
+      text: payload ? `/start ${payload}` : '/start',
       entities: [{ type: 'bot_command', offset: 0, length: 6 }],
     },
   });
@@ -67,6 +67,17 @@ describe('the chat picker', () => {
     await startBot();
     await vi.waitFor(() => expect(greetingButtons()).toContain('web_app'));
     expect(greetingButtons()).not.toContain('pk:s');
+  });
+
+  it('opens on the first question from the `?start=picker` link', async () => {
+    await startBot('picker');
+    await vi.waitFor(() => expect(t.edges.telegram.sent.at(-1)?.text).toContain('1 из 5'));
+    expect(t.edges.telegram.sent).toHaveLength(1);
+    await setting(false);
+    t.edges.telegram.reset();
+    await startBot('picker');
+    await vi.waitFor(() => expect(greetingButtons()).toContain('web_app'));
+    expect(t.edges.telegram.sent.at(-1)?.text).not.toContain('1 из 5');
   });
 
   it('asks the questions and answers with a rich message, then refines it', async () => {

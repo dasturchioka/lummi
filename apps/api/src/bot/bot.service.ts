@@ -216,6 +216,13 @@ export class BotService implements OnApplicationShutdown {
     // with an AI key the bot starts a talk; without one it greets as before
     const talks = await this.pickerChat.available(ctx.tx);
     if (talks) await this.pickerChat.reset(ctx.tx, customer.id, customer.language);
+    // `?start=picker` (lummi.uz/links, «Подобрать аромат»): the first question instead of the
+    // greeting; with the picker off it is a plain /start
+    if (payload === 'picker' && picker) {
+      const tap = { chatId: ctx.from.id, messageId: 0, data: 's' };
+      ctx.afterCommit.push(() => this.pickerBot.onTap(tap, customer.id));
+      return;
+    }
     await this.outbox.enqueue(ctx.tx, {
       chatId: ctx.from.id,
       text: talks ? t.picker.chatGreeting : t.greeting,
