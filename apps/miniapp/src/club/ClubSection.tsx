@@ -20,21 +20,29 @@ function TierCard({ club }: { club: MyClubDto }) {
         <span className="type-row font-semibold">
           {club.tier ? fill(c.tier, { name: nameOf(club.tier, language) }) : c.noTier}
         </span>
-        {club.tier ? <Badge tone="discount">{club.tier.percent}%</Badge> : null}
+        {club.tier ? (
+          <Badge tone="discount">{fill(c.cashback, { percent: String(club.tier.percent) })}</Badge>
+        ) : null}
       </p>
-      {club.tier ? (
-        <p className="type-small mt-0.5 text-muted">
-          {fill(c.cashback, { percent: String(club.tier.percent) })}
-        </p>
-      ) : null}
       {next && next.remaining > 0 ? (
-        <p className="type-small mt-2 text-ink" data-testid="club-next">
-          {fill(c.toNext, {
-            name: nameOf(next, language),
-            amount: formatMoney(next.remaining, language),
-            days: String(club.tierWindowDays),
-          })}
-        </p>
+        <>
+          {/* how far along already: the closer the next tier looks, the sooner it is taken */}
+          <div aria-hidden="true" className="mt-2.5 h-1.5 overflow-hidden rounded-pill bg-block">
+            <div
+              className="h-full origin-left rounded-pill bg-sage-ink"
+              style={{
+                transform: `scaleX(${Math.max(0.04, 1 - next.remaining / Math.max(1, next.minSpend))})`,
+              }}
+            />
+          </div>
+          <p className="type-small mt-2 font-semibold text-ink" data-testid="club-next">
+            {fill(c.toNext, {
+              name: nameOf(next, language),
+              amount: formatMoney(next.remaining, language),
+              percent: String(next.percent),
+            })}
+          </p>
+        </>
       ) : null}
       {club.downgradeOn ? (
         <p className="type-small mt-2 text-pretty text-muted" data-testid="club-downgrade">

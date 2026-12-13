@@ -1,7 +1,6 @@
 import type { BirthdayCouponDto, MyDiscountsDto } from '@lummi/contracts';
 import { fill, formatCalendarDate, formatMoney, plural } from '@lummi/i18n';
 import { useState } from 'react';
-import { WithManagerLink } from '../orders/CancelOrder';
 import { useOpenFragrance } from '../lib/navigation';
 import { usePrefs } from '../lib/prefs';
 import { useRegistration } from '../lib/registration';
@@ -84,16 +83,7 @@ function BirthdayCard({ data, onEnter }: { data: MyDiscountsDto; onEnter: () => 
           <Badge tone="discount">{value}</Badge>
         </p>
         {terms ? <p className="type-small mt-0.5 text-pretty text-muted">{terms}</p> : null}
-        {data.birthDate ? (
-          <>
-            <p className="type-small mt-2 text-ink">
-              {fill(d.birthDate, { date: formatCalendarDate(data.birthDate, language, true) })}
-            </p>
-            <p className="type-small mt-0.5 text-muted">
-              <WithManagerLink text={d.wrongDate} link={d.wrongDateManager} />
-            </p>
-          </>
-        ) : (
+        {data.birthDate ? null : (
           <Button
             size="sm"
             variant="secondary"

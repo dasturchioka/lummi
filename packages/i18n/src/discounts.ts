@@ -14,7 +14,7 @@ export const discountsMessages = defineMessages(
       /** An active coupon: what it gives. `{max}` is money. */
       couponTerms: 'На ароматы, до {max}',
       /** The Club's birthday gift by tier (ADR 0055). */
-      giftTerms: 'На флакон 30 или 50 мл',
+      giftTerms: 'Флакон 30/50 мл',
       daysLeft: {
         one: 'Остался {n} день',
         few: 'Осталось {n} дня',
@@ -25,13 +25,9 @@ export const discountsMessages = defineMessages(
       /** `{date}`: «21 марта». */
       until: 'до {date}',
       /** No coupon yet: when it comes. */
-      arrives: 'появится {date}',
+      arrives: 'ваш {date}',
       days: { one: '{n} день', few: '{n} дня', many: '{n} дней', other: '{n} дня' },
-      birthDate: 'Дата рождения: {date}',
       inviteAction: 'Указать дату',
-      /** Only staff correct the date; `{manager}` is the «Напишите менеджеру» link. */
-      wrongDate: 'Ошибка? {manager}',
-      wrongDateManager: 'Напишите менеджеру',
       loadFailed: 'Не удалось загрузить скидки.',
       /** The one-time entry sheet. */
       sheetTitle: 'Дата рождения',
@@ -152,7 +148,7 @@ export const discountsMessages = defineMessages(
       title: 'Mening chegirmalarim',
       coupon: 'Tugʻilgan kun kuponi',
       couponTerms: 'Iforlarga, {max}gacha',
-      giftTerms: '30 yoki 50 ml flakonga',
+      giftTerms: '30/50 ml flakonga',
       daysLeft: {
         one: '{n} kun qoldi',
         few: '{n} kun qoldi',
@@ -161,12 +157,9 @@ export const discountsMessages = defineMessages(
       },
       lastDay: 'Oxirgi kun',
       until: '{date}gacha',
-      arrives: '{date}da keladi',
+      arrives: '{date}da sizniki',
       days: { one: '{n} kun', few: '{n} kun', many: '{n} kun', other: '{n} kun' },
-      birthDate: 'Tugʻilgan sana: {date}',
       inviteAction: 'Sanani kiritish',
-      wrongDate: 'Xatomi? {manager}',
-      wrongDateManager: 'Menejerga yozing',
       loadFailed: 'Chegirmalarni yuklab boʻlmadi.',
       sheetTitle: 'Tugʻilgan sana',
       sheetText:

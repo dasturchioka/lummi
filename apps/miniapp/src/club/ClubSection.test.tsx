@@ -86,7 +86,7 @@ describe('Profile «LUMMI Club»', () => {
     data = club();
     render(<ClubSection />);
     expect(text('club-tier')).toContain('Ваш уровень: Клуб');
-    expect(text('club-next')).toContain('До уровня «Золото»');
+    expect(text('club-next')).toContain('вы Золото');
     expect(text('club-next')).toContain('200 000');
     expect(text('club-usable')).toContain('15 000');
     expect(text('club-pending')).toContain('7 000');
@@ -113,7 +113,7 @@ describe('Profile «LUMMI Club»', () => {
     data = club();
     render(<ClubSection />);
     expect(text('club-tier')).toContain('Darajangiz: Klub');
-    expect(text('club-next')).toContain('«Oltin»');
+    expect(text('club-next')).toContain('siz Oltin');
   });
 
   it('asks for no next tier at the top', () => {

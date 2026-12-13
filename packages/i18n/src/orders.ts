@@ -95,7 +95,6 @@ export const ordersMessages = defineMessages(
     /** «Мои пункты BTS» in the profile (#25). */
     saved: {
       title: 'Мои пункты BTS',
-      note: 'Сохраняем после каждого заказа, чтобы в следующий раз оформить в одно касание.',
       hidden: 'Пункт больше не принимает заказы',
       remove: 'Удалить: {name}',
       removeFailed: 'Не удалось удалить. Попробуйте ещё раз.',
@@ -376,7 +375,6 @@ export const ordersMessages = defineMessages(
     },
     saved: {
       title: 'Mening BTS punktlarim',
-      note: 'Har bir buyurtmadan keyin saqlaymiz, keyingi safar bir bosishda rasmiylashtirasiz.',
       hidden: 'Punkt endi buyurtma qabul qilmaydi',
       remove: 'Oʻchirish: {name}',
       removeFailed: 'Oʻchirib boʻlmadi. Qaytadan urinib koʻring.',
