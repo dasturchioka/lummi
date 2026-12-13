@@ -73,6 +73,14 @@
 		header /index.html Cache-Control "no-cache"
 		file_server
 	}
+	# The Instagram bio page, a static file of its own next to the Mini App.
+	@links path /links /links/
+	handle @links {
+		root * /srv/miniapp
+		header Cache-Control "no-cache"
+		rewrite * /links/index.html
+		file_server
+	}
 	# App routes have no extension (/orders/42): they get index.html, which must never be stale.
 	# The Mini App host stays frameable on purpose: Telegram Web embeds it.
 	handle {
