@@ -1,23 +1,16 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { showBackButton } from '../lib/back-button';
 import { Advisor } from '../screens/Advisor';
 import { useAdvisorText } from './queries';
 
-/**
- * The room the sheet may take: the visual viewport, so the composer stays above the keyboard
- * instead of under it, and how far the sheet must rise to sit on that keyboard.
- */
-function useViewport(): { height: number; bottom: number } | null {
-  const [box, setBox] = useState<{ height: number; bottom: number } | null>(null);
+/** The visual viewport: the chat keeps to it, so the composer stays above the keyboard. */
+function useViewport(): { height: number; top: number } | null {
+  const [box, setBox] = useState<{ height: number; top: number } | null>(null);
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    const read = () =>
-      setBox({
-        height: vv.height,
-        bottom: Math.max(0, window.innerHeight - vv.height - vv.offsetTop),
-      });
+    const read = () => setBox({ height: vv.height, top: vv.offsetTop });
     read();
     vv.addEventListener('resize', read);
     vv.addEventListener('scroll', read);
@@ -30,19 +23,22 @@ function useViewport(): { height: number; bottom: number } | null {
 }
 
 /**
- * The advisor chat over the screen it was opened from: it rises on the drawer curve (0.42 s) over a
- * dimmed catalog, whose top edge stays in sight, and leaves faster (0.24 s). The X, Escape, a tap
- * on the dim and Telegram's back button close it.
+ * The advisor chat as a page of its own: the ✦ button's Graphite circle grows until it covers the
+ * whole screen, then the chat appears on it; closing runs it back into the button. The screen it was
+ * opened from stays mounted underneath. The X, Escape and Telegram's back button close it.
  */
 export default function AdvisorSheet({
   open,
   onOpenChange,
   onProduct,
+  origin,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** A card is being opened: the chat should be there again on the way back. */
   onProduct: () => void;
+  /** The button's centre on screen; none when the chat is put back after a card: no growing then. */
+  origin?: { x: number; y: number };
 }) {
   const a = useAdvisorText();
   const box = useViewport();
@@ -50,31 +46,38 @@ export default function AdvisorSheet({
     () => (open ? showBackButton(true, () => onOpenChange(false)) : undefined),
     [open, onOpenChange],
   );
-  const room = box ? `${box.height}px` : '100dvh';
+  const at = origin
+    ? ({ '--grow-x': `${origin.x}px`, '--grow-y': `${origin.y}px` } as CSSProperties)
+    : undefined;
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-overlay data-[state=closed]:animate-[fade-out_0.24s_ease-out_forwards] data-[state=open]:animate-[fade-in_0.3s_ease-out]" />
+        {/* unseen under the page: it holds the screen below from scrolling */}
+        <Dialog.Overlay className="fixed inset-0 z-40" />
         <Dialog.Content
           data-testid="advisor-sheet"
           aria-describedby={undefined}
-          // focusing the input would raise the keyboard before the sheet has arrived
+          // focusing the input would raise the keyboard before the page has arrived
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
           }}
-          style={{
-            height: `calc(${room} - max(56px, var(--safe-t, 0px) + 12px))`,
-            bottom: box?.bottom ?? 0,
-          }}
-          className="fixed inset-x-0 z-50 mx-auto flex w-full max-w-[520px] flex-col overflow-hidden rounded-t-[20px] bg-ground text-ink outline-none data-[state=closed]:animate-[sheet-out_0.24s_cubic-bezier(0.32,0.72,0,1)_forwards] data-[state=open]:animate-[sheet-in_0.42s_cubic-bezier(0.32,0.72,0,1)]"
+          style={at}
+          className={`fixed inset-0 z-50 bg-bar text-ink outline-none ${origin ? 'grow' : 'grow grow-still'}`}
         >
           <Dialog.Title className="sr-only">{a.title}</Dialog.Title>
-          <div
-            className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-pill bg-line-strong"
-            aria-hidden="true"
-          />
-          <Advisor sheet={{ onClose: () => onOpenChange(false), onProduct }} />
+          <div className="grow-page h-full bg-ground">
+            <div
+              className="mx-auto flex w-full max-w-[520px] flex-col overflow-hidden"
+              style={{
+                height: box ? `${box.height}px` : '100dvh',
+                marginTop: box?.top ?? 0,
+                paddingTop: 'max(8px, var(--safe-t, 0px))',
+              }}
+            >
+              <Advisor sheet={{ onClose: () => onOpenChange(false), onProduct }} />
+            </div>
+          </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

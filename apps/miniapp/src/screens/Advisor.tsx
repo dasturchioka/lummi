@@ -125,7 +125,7 @@ function Frame({
 }
 
 /**
- * The AI advisor chat (full screen, or in a sheet over the catalog): the greeting and suggestions, the talk, up to three cards
+ * The AI advisor chat (its route, or the page the ✦ button grows into): the greeting and suggestions, the talk, up to three cards
  * per answer with the legal line on each, «Свежее / Дешевле / Ещё», and the five-question survey as
  * the way out when the AI cannot answer. The server writes the talk and picks and prices every
  * fragrance; this screen only shows them. Telegram's back button comes from the shell.

@@ -12,7 +12,7 @@ const AdvisorSheet = lazy(() => import('./AdvisorSheet'));
 let reopen: string | undefined;
 
 /**
- * The floating ✦ on Home and in the catalog: opens the advisor chat over the screen. Nothing while the advisor is
+ * The floating ✦ on Home and in the catalog: grows into the advisor chat page. Nothing while the advisor is
  * off, still loading or failed to load: the button never shows an error of its own. Always
  * Graphite with a Sage star, whichever theme, like the tab bar it floats above. It sits clear of the
  * tab bar and of the 520 px column's edge on a wide window.
@@ -29,12 +29,15 @@ export default function AdvisorFab() {
   });
   // once opened the sheet stays mounted, so it can slide away
   const [used, setUsed] = useState(open);
+  const [origin, setOrigin] = useState<{ x: number; y: number }>();
   if (!data?.enabled) return null;
   return (
     <>
       <button
         type="button"
-        onClick={() => {
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setOrigin({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
           setUsed(true);
           setOpen(true);
         }}
@@ -51,7 +54,12 @@ export default function AdvisorFab() {
       </button>
       {used ? (
         <Suspense fallback={null}>
-          <AdvisorSheet open={open} onOpenChange={setOpen} onProduct={() => (reopen = entry())} />
+          <AdvisorSheet
+            open={open}
+            onOpenChange={setOpen}
+            onProduct={() => (reopen = entry())}
+            origin={origin}
+          />
         </Suspense>
       ) : null}
     </>
