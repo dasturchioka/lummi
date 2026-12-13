@@ -533,6 +533,6 @@ Constants that do not follow the theme: `--brand-graphite`, `--brand-milk`, `--b
 - **Don't** draw the top header. Telegram owns it.
 - **Don't** add tracked-caps lines above headings. Label caps exist only for the brand attribution, the set label over a set's name, and the box-lid label.
 
-### Advisor sheet (2026-12-12)
+### Advisor page (2026-12-13)
 
-The ✦ button opens the chat as a sheet over the current screen: up 0.42 s on the drawer curve `cubic-bezier(0.32, 0.72, 0, 1)`, down 0.24 s, over a dim; at least 56 px of the screen under it stays visible. It follows the visual viewport, so the input sits on the keyboard.
+The ✦ button opens the chat as a page of its own: its Graphite circle grows until it covers the whole screen (0.42 s, `cubic-bezier(0.32, 0.72, 0, 1)`), then the chat fades in on Milk. Closing fades the chat out and runs the circle back into the button. No slide from below and no dimmed catalog. Back from a card opened in the chat it is shown at once; under reduced motion it only fades. It follows the visual viewport, so the input sits on the keyboard.

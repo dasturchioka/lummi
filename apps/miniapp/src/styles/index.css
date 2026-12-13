@@ -307,6 +307,53 @@
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/*
+ * The advisor page grows out of its button (the ✦ circle, 56 px) until it covers the screen, the
+ * chat comes in once it has, and closing runs the same way back. 150% reaches the far corner.
+ */
+@keyframes grow-in {
+  from {
+    clip-path: circle(28px at var(--grow-x) var(--grow-y));
+  }
+  to {
+    clip-path: circle(150% at var(--grow-x) var(--grow-y));
+  }
+}
+@keyframes grow-out {
+  from {
+    clip-path: circle(150% at var(--grow-x) var(--grow-y));
+  }
+  to {
+    clip-path: circle(28px at var(--grow-x) var(--grow-y));
+  }
+}
+.grow[data-state='open'] {
+  animation: grow-in 420ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.grow[data-state='open'] > .grow-page {
+  animation: fade-in 240ms ease-out 300ms backwards;
+}
+.grow[data-state='closed'] {
+  animation: grow-out 320ms cubic-bezier(0.32, 0.72, 0, 1) 100ms both;
+}
+.grow[data-state='closed'] > .grow-page {
+  animation: fade-out 140ms ease-out forwards;
+}
+.grow-still[data-state='open'],
+.grow-still[data-state='open'] > .grow-page {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .grow[data-state='open'] {
+    animation: fade-in 200ms ease-out;
+  }
+  .grow[data-state='open'] > .grow-page {
+    animation: none;
+  }
+  .grow[data-state='closed'] {
+    animation: fade-out 160ms ease-out forwards;
+  }
+}
 @keyframes sheet-in {
   from {
     transform: translateY(100%);
