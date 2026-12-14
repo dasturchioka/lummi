@@ -140,8 +140,8 @@ fi
 
 target=$(cfg BACKUP_RSYNC_TARGET)
 if [[ -z $target ]]; then
-  log 'WARN: BACKUP_RSYNC_TARGET is not set: the second copy is skipped (the target is pending, ADR 0025)'
-  skipped+=(second-copy)
+  # One server only, by the owner's choice (2026-12-14): logged, not alerted.
+  log 'BACKUP_RSYNC_TARGET is not set: no second copy'
 else
   need rsync 'apt install rsync'
   target=${target%/}

@@ -187,13 +187,28 @@ Then add `COMPOSE_PROFILES=userbot` to `.env` and `$dc up -d userbot`. Deploys k
 - Bot Settings > Configure Mini App > set `https://<DOMAIN>/` as the bot's main Mini App (needed for `?startapp=` links).
 - The description, the about line and the commands menu (RU + UZ) are set by the bot at every start only with `BOT_SET_PROFILE=true` (`BotService.setProfile`; off by default; a hand-set value is overwritten, so turn it on once the customer has approved the texts). Otherwise set them in BotFather. The bot's name and photo are set by hand here.
 
+## Moving to another bot
+
+Verified on the production cutover of 2026-12-12 (@lummi_uz_bot to @Lummiuz_bot, v1.0.28).
+
+1. Add the new bot to the orders group as an admin (post messages, manage topics, delete messages).
+2. BotFather, new bot: `/setdomain` = `admin.<DOMAIN>`; Configure Mini App = `https://<DOMAIN>/`.
+3. On the server, back up `/opt/lummi/.env`, then put the new `BOT_TOKEN` in it. A human types it (`read -rs`); it never goes through chat or logs. Set `BOT_LINK` and `ADMIN_BOT_USERNAME` to the new bot.
+4. Update the repo variable `PROD_BOT_LINK`, then cut a new `v*` tag: `VITE_BOT_LINK` is baked into the web image at build, so only a new tag rebuilds it.
+5. Verify with `getMe`, `getWebhookInfo` and `getChatMember` (the orders group). The webhook registers itself when the API boots.
+6. Customers must press /start on the new bot: `write_access` and `bot_blocked` are per bot, and stored `file_id`s and order-card message ids belong to the old bot.
+7. Keep the old bot running until the printed QR codes and links are replaced.
+8. Revoke (BotFather `/revoke`) any token that was ever pasted in a chat.
+
+Rollback: restore the `.env` backup and the old `PROD_BOT_LINK`, then redeploy the previous tag.
+
 ## Production now (shared VPS 185.209.228.62, since 2026-11-23)
 
 Until the customer's own server, production runs on the staging host next to staging, laid out the same way:
 
 - Domain `lummi.uz` on Cloudflare (DNS only, no proxy): A records `lummi.uz`, `api.`, `admin.`, `media.` → 185.209.228.62, no AAAA.
 - Host nginx `/etc/nginx/sites-available/lummi.uz.conf` terminates TLS (certbot cert `lummi.uz` for the four hosts, renewed by the certbot timer) and proxies to `127.0.0.1:4280` with `X-Forwarded-For $remote_addr`.
-- Deploy dir `/opt/lummi` (owner `lummi-deploy`, 700), `.env` mode 600: `COMPOSE_PROJECT_NAME=lummi`, `CADDY_SCHEME=http://`, `CADDY_HTTP_PUBLISH=127.0.0.1:4280:80`, `CADDY_HTTPS_PUBLISH=127.0.0.1:4243:443`, `LUMMI_SUBNET=172.29.0.0/24`, `USERBOT_SUBNET=172.29.1.0/24` (staging holds 172.28.x), `TRUSTED_PROXIES=172.29.0.1/32`, `BOT_LINK`/`ADMIN_BOT_USERNAME` = @lummi_uz_bot, `USERBOT_REQUIRE_VERIFIED=true`. Secrets were generated on the server.
+- Deploy dir `/opt/lummi` (owner `lummi-deploy`, 700), `.env` mode 600: `COMPOSE_PROJECT_NAME=lummi`, `CADDY_SCHEME=http://`, `CADDY_HTTP_PUBLISH=127.0.0.1:4280:80`, `CADDY_HTTPS_PUBLISH=127.0.0.1:4243:443`, `LUMMI_SUBNET=172.29.0.0/24`, `USERBOT_SUBNET=172.29.1.0/24` (staging holds 172.28.x), `TRUSTED_PROXIES=172.29.0.1/32`, `BOT_LINK`/`ADMIN_BOT_USERNAME` = @Lummiuz_bot (since 2026-12-12; was @lummi_uz_bot), `USERBOT_REQUIRE_VERIFIED=true`. Secrets were generated on the server.
 - Deploy: push a `v*` tag (`.github/workflows/deploy-production.yml`). It reuses a CI pass of the same tree, builds the four images tagged with the tag name (the web image bakes `vars.PROD_BOT_LINK`, so it never shares a tag with staging), and runs `deploy/remote-deploy.sh` with `DEPLOY_DIR=/opt/lummi`. GitHub environment `production` allows only `v*` tags; secrets `PROD_SSH_HOST`, `PROD_SSH_USER` (`lummi-deploy`), `PROD_SSH_KEY` (its own key, comment `lummi-prod-deploy`), `PROD_SSH_KNOWN_HOSTS`; variables `PROD_DOMAIN`, `PROD_BOT_LINK`.
 - Manual commands: `cd /opt/lummi && dc='docker compose --env-file .env --env-file .deploy.env'`; then the owner, BotFather and userbot steps above, with `/opt/lummi` in place of `/opt/lummi-staging`.
 - Image cleanup on either deploy keeps every tag in `/opt/lummi*/.deploy.env{,.prev}`, so one stack never deletes the other's roll-back images.
@@ -242,14 +257,14 @@ What runs every day at 03:00 Asia/Tashkent (`deploy/backup/backup.sh`):
 1. `pg_dump -Fc` (compressed) piped straight into `age`, so no plaintext dump touches the disk: `/var/backups/lummi/daily/lummi-<date>.dump.age`. The file must carry the `age` header and be larger than an empty dump, or the run fails. Sunday's dump is copied to `weekly/`. Rotation is **by the date in the file name**: 14 days of daily, 8 weeks of weekly (`BACKUP_KEEP_DAILY`, `BACKUP_KEEP_WEEKLY`).
 2. The `.env` and the userbot session, each `age`-encrypted into `secrets/` under a dated name. The session file is in the `userbot-data` volume (ticket #19): `BACKUP_USERBOT_SESSION=/var/lib/docker/volumes/<project>_userbot-data/_data/<session file>`. The session is full access to the customer's own Telegram account; ADR 0025 lets it leave the server **only** inside this encrypted backup, to the second location in Uzbekistan.
 3. **Receipts** (`files/private`, payer names and card masks): one `age` file per receipt in a local tree `private-enc/`. Only new or changed receipts are encrypted again, so `rsync` stays incremental. A receipt deleted at the source is deleted from `private-enc/` and from the second copy (a purge reaches the copy), never more than `BACKUP_MAX_PURGE` (50) at once: a run that would delete more stops, because an unmounted volume looks like a purge of everything.
-4. The second copy over ssh (key-only, `ConnectTimeout`, `ServerAliveInterval`, rsync `--timeout`) to `BACKUP_RSYNC_TARGET`, which must be inside Uzbekistan (ADR 0025): `dumps/`, `secrets/` and the public photos are **add only** (no `--delete`, `--ignore-existing`); `private/` is the encrypted receipt mirror and is the only tree the VPS may delete in. Until the customer names a target, leave it empty: the run is reported as having skipped `second-copy`, and the owner and developer are told once a day.
+4. The second copy over ssh (key-only, `ConnectTimeout`, `ServerAliveInterval`, rsync `--timeout`) to `BACKUP_RSYNC_TARGET`, which must be inside Uzbekistan (ADR 0025): `dumps/`, `secrets/` and the public photos are **add only** (no `--delete`, `--ignore-existing`); `private/` is the encrypted receipt mirror and is the only tree the VPS may delete in. An empty target means there is no second copy: the run only logs it and alerts nobody (owner's choice, 2026-12-14), so a lost server takes the backups with it.
 5. A good run writes `/var/backups/lummi/last-success` and reports to the API (`POST /internal/backup/report`, through `docker exec` into the api container; the secret never appears on a command line).
 
 ### Alerts: every failure and every skip is heard
 
 - `lummi-backup.service` has `OnFailure=lummi-backup-failure.service`, which sends a fixed text through the bot to `BACKUP_ALERT_CHAT_ID` for any failure: a command error, the 2-hour `TimeoutStartSec`, a kill.
 - Failures nothing on the host can report (the timer disabled, the host down at 03:00, the script stuck before it could fail) are caught by the API: no report for longer than the setting `ops.backupStaleSeconds` (default 26 h) alerts the owner and the developer once per gap.
-- A skipped step (second copy, userbot session, receipts) alerts once a day through the same report.
+- A skipped step (userbot session, receipts) alerts once a day through the same report.
 
 ### Disk
 
