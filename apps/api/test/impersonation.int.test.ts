@@ -76,6 +76,23 @@ describe('«Войти как сотрудник»', () => {
     expect(ended[0]).toMatchObject({ actorType: 'staff', actorId: owner.staff.id });
   });
 
+  it('what the owner does inside is logged as the manager, marked as the owner', async () => {
+    const owner = await t.ownerSession();
+    const manager = await readyManager(owner);
+    const entered = await owner.client.admin.staff.impersonate({ params: { id: manager.id } });
+    const asManager = cookieNamed(entered, 'lummi_admin') ?? '';
+    // the mark is the session's own: dropping the owner cookie does not take it off
+    const res = await t
+      .withCookie(asManager)
+      .admin.changePassword({ body: { currentPassword: FINAL, newPassword: `${FINAL}-new` } });
+    expect(res.status).toBe(200);
+    const rows = await t.db.select().from(auditLog).where(eq(auditLog.actorId, manager.id));
+    const marked = rows.filter(
+      (r) => (r.payload as { openedBy?: number }).openedBy === owner.staff.id,
+    );
+    expect(marked).toHaveLength(1);
+  });
+
   it('refuses a manager still on a temporary password, a switched-off one, an owner, an unknown id and a manager asking', async () => {
     const owner = await t.ownerSession();
     const temp = await owner.client.admin.staff.create({

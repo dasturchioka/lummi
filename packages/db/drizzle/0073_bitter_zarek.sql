@@ -1,0 +1,2 @@
+ALTER TABLE "staff_sessions" ADD COLUMN "opened_by" bigint;--> statement-breakpoint
+ALTER TABLE "staff_sessions" ADD CONSTRAINT "staff_sessions_opened_by_staff_id_fk" FOREIGN KEY ("opened_by") REFERENCES "public"."staff"("id") ON DELETE set null ON UPDATE no action;

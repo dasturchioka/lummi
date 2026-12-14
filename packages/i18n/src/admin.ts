@@ -893,6 +893,7 @@ export const adminMessages = defineMessages(
           until: 'Закрыто до {until}',
           address: 'Адрес {ip}, закрыто до {until}',
           viaClaude: 'Через Claude',
+          byOwner: 'Сделал владелец из этого аккаунта',
           mcpClient: 'Приложение: {client}',
           mcpRefused: {
             not_owner: 'Не владелец',
@@ -4608,6 +4609,7 @@ export const adminMessages = defineMessages(
           until: '{until} gacha yopilgan',
           address: 'Manzil {ip}, {until} gacha yopilgan',
           viaClaude: 'Claude orqali',
+          byOwner: 'Egasi shu akkauntga kirib qilgan',
           mcpClient: 'Ilova: {client}',
           mcpRefused: {
             not_owner: 'Doʻkon egasi emas',

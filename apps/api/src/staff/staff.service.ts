@@ -344,7 +344,7 @@ export class StaffService {
   /**
    * «Войти как сотрудник»: the manager's session for an owner. Only an active manager with a
    * password of their own (a temporary one would force the change on the owner). The start is
-   * audited under the owner's name; what is done inside is the manager's, as in their own panel.
+   * audited under the owner's name; what is done inside is logged as the manager, marked `openedBy`.
    */
   async startImpersonation(
     actor: StaffRow,
@@ -358,7 +358,7 @@ export class StaffService {
     if (target.role !== 'manager') return { ok: false, reason: 'conflict' };
     if (!target.active) return { ok: false, reason: 'inactive' };
     if (target.mustChangePassword) return { ok: false, reason: 'conflict' };
-    const session = await this.sessions.issue(target.id);
+    const session = await this.sessions.issue(target.id, undefined, this.db, actor.id);
     await this.audit.record(this.db, {
       actor: { type: 'staff', id: actor.id },
       action: 'staff.impersonation_started',

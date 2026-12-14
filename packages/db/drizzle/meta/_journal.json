@@ -512,6 +512,13 @@
       "when": 1797178275655,
       "tag": "0072_dazzling_hammerhead",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797208682820,
+      "tag": "0073_bitter_zarek",
+      "breakpoints": true
     }
   ]
 }

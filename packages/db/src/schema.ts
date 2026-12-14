@@ -268,6 +268,10 @@ export const staffSessions = pgTable(
     channel: text('channel', { enum: STAFF_SESSION_CHANNELS }).notNull().default('panel'),
     /** The OAuth client the access token was issued to; null for the panel. */
     oauthClientId: text('oauth_client_id'),
+    /** The owner who opened this member's panel («Войти как сотрудник»); null for their own sign-in. */
+    openedBy: bigint('opened_by', { mode: 'number' }).references(() => staff.id, {
+      onDelete: 'set null',
+    }),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdAt: createdAt(),

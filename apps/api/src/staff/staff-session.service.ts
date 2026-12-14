@@ -35,6 +35,7 @@ export interface McpSessionOptions {
 export interface ResolvedSession {
   staff: StaffRow;
   channel: StaffSessionChannel;
+  openedBy: number | null;
 }
 
 /** Server-side admin sessions (ADR 0017): an opaque random token in the cookie, its hash in the DB. */
@@ -55,6 +56,7 @@ export class StaffSessionService {
     staffId: number,
     mcp?: McpSessionOptions,
     tx: DbOrTx = this.db,
+    openedBy?: number,
   ): Promise<{ token: string; expiresAt: Date; maxAgeSeconds: number }> {
     const maxAgeSeconds = mcp
       ? mcp.ttlSeconds
@@ -65,6 +67,7 @@ export class StaffSessionService {
       staffId,
       tokenHash: hash(token),
       expiresAt,
+      openedBy,
       ...(mcp ? { channel: mcp.channel, oauthClientId: mcp.oauthClientId } : {}),
     });
     return { token, expiresAt, maxAgeSeconds };
@@ -78,7 +81,7 @@ export class StaffSessionService {
   /** The member and the channel the session was opened on (panel cookie or MCP token). */
   async resolveSession(token: string): Promise<ResolvedSession | null> {
     const [row] = await this.db
-      .select({ staff, channel: staffSessions.channel })
+      .select({ staff, channel: staffSessions.channel, openedBy: staffSessions.openedBy })
       .from(staffSessions)
       .innerJoin(staff, eq(staff.id, staffSessions.staffId))
       .where(

@@ -37,8 +37,10 @@ export class StaffController {
   ) {
     return tsRestHandler(adminContract.staff.impersonate, async ({ params }) => {
       const ownerToken = readCookie(req.headers.cookie, STAFF_COOKIE);
+      // no panel cookie, nothing to come back to: refused before a session is issued
+      if (!ownerToken) return failure('conflict');
       const out = await this.staff.startImpersonation(actor, params.id);
-      if (!out.ok || !ownerToken) return failure(out.ok ? 'conflict' : out.reason);
+      if (!out.ok) return failure(out.reason);
       const options = {
         httpOnly: true,
         sameSite: 'lax' as const,

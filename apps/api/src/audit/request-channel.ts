@@ -10,22 +10,32 @@ import { Observable } from 'rxjs';
 import type { StaffRequest } from '../staff/staff.guard';
 
 /**
- * The channel a staff request came through (ADR 0045). `StaffGuard` puts it on the request; this
- * interceptor runs the handler inside it, so `AuditService` can mark what Claude did with
- * `payload.via`, whatever service records it.
+ * What `AuditService` has to know about a staff request, whatever service records it:
+ * `StaffGuard` puts both on the request and this interceptor runs the handler inside them.
+ * `channel` marks what Claude did (ADR 0045); `openedBy` marks what an owner did inside a
+ * member's panel («Войти как сотрудник»).
  */
-const channel = new AsyncLocalStorage<StaffSessionChannel>();
+interface StaffMarks {
+  channel?: StaffSessionChannel;
+  openedBy?: number;
+}
 
-export const currentStaffChannel = (): StaffSessionChannel | undefined => channel.getStore();
+const marks = new AsyncLocalStorage<StaffMarks>();
+
+export const currentStaffMarks = (): StaffMarks => marks.getStore() ?? {};
 
 @Injectable()
 export class StaffChannelInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     if (context.getType() !== 'http') return next.handle();
-    const via = context.switchToHttp().getRequest<StaffRequest>().staffChannel;
-    if (!via || via === 'panel') return next.handle();
+    const req = context.switchToHttp().getRequest<StaffRequest>();
+    const found: StaffMarks = {
+      ...(req.staffChannel && req.staffChannel !== 'panel' ? { channel: req.staffChannel } : {}),
+      ...(req.staffOpenedBy ? { openedBy: req.staffOpenedBy } : {}),
+    };
+    if (Object.keys(found).length === 0) return next.handle();
     return new Observable((subscriber) =>
-      channel.run(via, () => next.handle().subscribe(subscriber)),
+      marks.run(found, () => next.handle().subscribe(subscriber)),
     );
   }
 }

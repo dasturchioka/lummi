@@ -1338,6 +1338,11 @@ export function describeAudit(t: AdminMessages, language: Language, e: AuditEntr
     used.add('channel');
     lines.unshift(t.audit.detail.viaClaude);
   }
+  // done by an owner inside this member's panel: the name on the entry is not who pressed
+  if (e.payload.openedBy !== undefined) {
+    used.add('openedBy');
+    lines.unshift(t.audit.detail.byOwner);
+  }
   for (const [key, value] of Object.entries(e.payload)) {
     if (used.has(key)) continue;
     lines.push(fill(t.audit.detail.field, { label: label(t, key), value: valueText(c, value) }));
