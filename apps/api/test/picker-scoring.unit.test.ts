@@ -497,6 +497,8 @@ describe('the chat turn sent to OpenAI', () => {
       history: [{ role: 'user', text: 'xotinimga atir' }],
       known: { audience: 'femme' },
       shown: false,
+      catalog: '',
+      facts: '',
     });
     const { schema, strict } = request.text.format;
     expect(strict).toBe(true);

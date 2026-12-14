@@ -147,20 +147,48 @@ export class PickerBot {
 
   private async show(chatId: number, lang: Language, result: PickerResultDto): Promise<void> {
     const t = dictionaries[lang].picker.result;
-    const base = this.env.MINIAPP_URL!.replace(/\/+$/, '');
     if (result.picks.length === 0) {
       await this.send(chatId, t.none, []);
       return;
     }
-    const brands = await this.brandsOf(result.picks.map((p) => p.fragrance.slug));
+    await this.cards(
+      chatId,
+      lang,
+      result.picks,
+      `<h3>${escape(result.fewMatches ? t.titleFew : t.title)}</h3>`,
+    );
+    if (result.clarificationsLeft > 0) {
+      const words = dictionaries[lang].bot.picker;
+      // «write to me» only when someone reads it: without an AI key there is no talk
+      await this.send(chatId, this.edges.pickerAi.configured ? words.after : words.afterButtons, [
+        (['f', 'c', 'm'] as const).map((k) => ({
+          text: t[REFINEMENTS[k]],
+          callback_data: `pk:r:${result.id}:${k}`,
+        })),
+      ]);
+    }
+  }
+
+  /** One rich message per fragrance: a pick's three, or the card an answer is about. */
+  async cards(
+    chatId: number,
+    lang: Language,
+    picks: PickerResultDto['picks'],
+    title = '',
+  ): Promise<void> {
+    const t = dictionaries[lang].picker.result;
+    const base = this.env.MINIAPP_URL!.replace(/\/+$/, '');
+    const brands = await this.brandsOf(picks.map((p) => p.fragrance.slug));
     const inspired = dictionaries[lang].bot.picker.inspired;
     const disclaimer = `<footer>${escape((await readDisclaimer(this.db))[lang])}</footer>`;
-    let head = `<h3>${escape(result.fewMatches ? t.titleFew : t.title)}</h3>`;
+    let head = title;
     // one card a message, as in a direct-message catalogue: its photo, price and button together
-    for (const { fragrance: f, why } of result.picks) {
+    for (const { fragrance: f, why } of picks) {
       const price = f.from
         ? `${formatMoney(f.from.price, lang)} · ${f.from.ml} ${dictionaries[lang].card.ml}`
-        : '';
+        : f.soldOut
+          ? dictionaries[lang].bot.picker.soldOutNow
+          : '';
       // the bottle of the volume the price belongs to
       const hash = f.volumes.find((v) => v.ml === f.from?.ml)?.photo ?? f.photo;
       const photo = hash
@@ -182,16 +210,6 @@ export class PickerBot {
         await this.edges.telegram.sendRich(chatId, head + body);
       }
       head = '';
-    }
-    if (result.clarificationsLeft > 0) {
-      const words = dictionaries[lang].bot.picker;
-      // «write to me» only when someone reads it: without an AI key there is no talk
-      await this.send(chatId, this.edges.pickerAi.configured ? words.after : words.afterButtons, [
-        (['f', 'c', 'm'] as const).map((k) => ({
-          text: t[REFINEMENTS[k]],
-          callback_data: `pk:r:${result.id}:${k}`,
-        })),
-      ]);
     }
   }
 

@@ -228,7 +228,10 @@ export function Advisor({
     else chat.addNote(a.resetFailed);
   };
 
-  const latestPicks = [...items].reverse().find((i) => i.kind === 'picks')?.id;
+  // the cards under an answer are not a pick: the refine buttons stay with the last real one
+  const latestPicks = [...items]
+    .reverse()
+    .find((i) => i.kind === 'picks' && i.sessionId !== null)?.id;
   const talking = items.some((i) => i.kind === 'user');
   const quiet = (i: number) => {
     const before = items[i - 1];

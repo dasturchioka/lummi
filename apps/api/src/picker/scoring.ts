@@ -391,7 +391,7 @@ const CYRILLIC_AS_LATIN: Record<string, string> = {
  * How a name sounds, roughly, whatever it is typed in: «авентус» is «Aventus», «шанель» is
  * «Chanel», «Impérial» is «imperial».
  */
-function sound(word: string): string {
+export function sound(word: string): string {
   return word
     .toLowerCase()
     .replace(/[а-яё]/g, (l) => CYRILLIC_AS_LATIN[l] ?? 'e')
