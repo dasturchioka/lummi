@@ -1,3 +1,4 @@
+import { setKeySchema } from './sets';
 import { z } from 'zod';
 import { EXPENSE_TYPES, MARKETING_CHANNELS } from './constants';
 
@@ -89,17 +90,21 @@ export const marketingErrorSchema = z.object({
   fields: z.array(z.string()).optional(),
 });
 
-/** «Подарок блогеру»: bottles leave the stock and the cost goes in as an expense (§2.13 п. 2). */
+/** «Подарок блогеру»: bottles and set boxes leave the stock and the cost goes in as an expense (§2.13 п. 2). */
 export const giftBodySchema = z.object({
   spentOn: day,
   campaignId: z.number().int().positive().nullable(),
   items: z
     .array(
-      z.object({
-        fragranceId: z.number().int().positive(),
-        ml: z.union([z.literal(10), z.literal(30), z.literal(50)]),
-        qty: z.number().int().min(1).max(50),
-      }),
+      z.union([
+        z.object({
+          fragranceId: z.number().int().positive(),
+          ml: z.union([z.literal(10), z.literal(30), z.literal(50)]),
+          qty: z.number().int().min(1).max(50),
+        }),
+        // an assembled Discovery set, out of its own boxes (as an Uzum sale takes it)
+        z.object({ setKey: setKeySchema, qty: z.number().int().min(1).max(50) }),
+      ]),
     )
     .min(1)
     .max(20),

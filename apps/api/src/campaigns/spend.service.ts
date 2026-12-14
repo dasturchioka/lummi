@@ -6,6 +6,7 @@ import type {
   ExpensesQuery,
   GiftBody,
 } from '@lummi/contracts';
+import { asDiscoveryVialMl } from '@lummi/contracts/constants';
 import {
   and,
   campaignLinks,
@@ -27,7 +28,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { readLiquidStock } from '../catalog/catalog.service';
 import { readCostSettings } from '../cost/cost-settings';
-import { bottleCost } from '../cost/unit-cost';
+import { bottleCost, setCost } from '../cost/unit-cost';
+import { listBoxSets, loadDiscovery } from '../sets/sets';
 import { DB } from '../tokens';
 import { applyStock, linksOf, lockStock, type FillLine } from '../warehouse/stock-changes';
 import { EDGES } from '../tokens';
@@ -47,7 +49,7 @@ const fail = (reason: Failure['reason'], fields?: string[]): Failure => ({
 
 /**
  * The owner's marketing campaigns and expenses (TZ Etap 2 §2.13 п. 1–2, ADR 0059). Owner only,
- * every change audited. A gift to a blogger takes the bottles out of the stock and books their
+ * every change audited. A gift to a blogger takes the bottles (or set boxes) out of the stock and books their
  * cost as an expense; deleting that expense is refused (the stock already left).
  */
 @Injectable()
@@ -306,36 +308,74 @@ export class SpendService {
     return this.db.transaction(async (tx) => {
       const name = await this.campaignName(tx, body.campaignId);
       if (name === undefined) return fail('not_found', ['campaignId']);
-      const ids = [...new Set(body.items.map((i) => i.fragranceId))].sort((a, b) => a - b);
-      const frs = await tx.select().from(fragrances).where(inArray(fragrances.id, ids));
+      const bottles = body.items.flatMap((i) => ('setKey' in i ? [] : [i]));
+      const boxes = new Map<string, number>();
+      for (const i of body.items)
+        if ('setKey' in i) boxes.set(i.setKey, (boxes.get(i.setKey) ?? 0) + i.qty);
+      // only a set with boxes of its own can be given: not a constructor, not a full-volume one
+      const boxSets = boxes.size ? await listBoxSets(tx) : [];
+      const setRows = new Map(boxSets.map((r) => [r.key, r]));
+      if ([...boxes.keys()].some((k) => !setRows.has(k))) return fail('not_found', ['items']);
+      const ids = [...new Set(bottles.map((i) => i.fragranceId))].sort((a, b) => a - b);
+      const frs = ids.length
+        ? await tx.select().from(fragrances).where(inArray(fragrances.id, ids))
+        : [];
       if (frs.length !== ids.length) return fail('not_found', ['items']);
       const byId = new Map(frs.map((f) => [f.id, f]));
       const settings = await readCostSettings(tx);
       let amount = 0;
       const lines: { name: string; ml: number; qty: number }[] = [];
-      for (const i of body.items) {
+      for (const i of bottles) {
         const f = byId.get(i.fragranceId)!;
         if (f.oilPrice === null) return fail('no_cost', ['items']);
         amount += bottleCost(f.oilPrice, i.ml, settings, f.densityMgPerMl).total * i.qty;
         lines.push({ name: f.name, ml: i.ml, qty: i.qty });
       }
-      const fills: FillLine[] = body.items.map((i) => ({
+      const fills: FillLine[] = bottles.map((i) => ({
         fragranceId: i.fragranceId,
         ml: i.ml,
         qty: i.qty,
         boxed: true,
       }));
-      const locked = await lockStock(tx, { fragranceIds: ids, links: linksOf(fills) });
+      const setKeys = [...boxes.keys()].sort();
+      const locked = await lockStock(tx, { fragranceIds: ids, setKeys, links: linksOf(fills) });
+      for (const key of setKeys) {
+        const set = await loadDiscovery(tx, key);
+        const qty = boxes.get(key)!;
+        // its own boxes, less the ones customers' orders hold
+        if (qty > set.available) return fail('stock_short', ['items']);
+        const oil = await tx
+          .select({ price: fragrances.oilPrice, density: fragrances.densityMgPerMl })
+          .from(fragrances)
+          .where(
+            inArray(
+              fragrances.id,
+              set.composition.map((f) => f.id),
+            ),
+          );
+        const prices = oil.flatMap((o) => (o.price === null ? [] : [o.price]));
+        if (prices.length !== set.composition.length) return fail('no_cost', ['items']);
+        const ml = asDiscoveryVialMl(set.row.vialMl);
+        amount +=
+          setCost(
+            prices,
+            ml,
+            settings,
+            oil.map((o) => o.density),
+          ).total * qty;
+        lines.push({ name: setRows.get(key)!.nameRu, ml, qty });
+      }
       // like an Uzum sale: the liquid reserved for customers' orders is not ours to give away
       const stock = await readLiquidStock(tx, ids);
       for (const id of ids) {
-        const need = body.items
+        const need = bottles
           .filter((i) => i.fragranceId === id)
           .reduce((mg, i) => mg + stock.fill(id, i.ml) * i.qty, 0);
         if (need > stock.free(id)) return fail('stock_short', ['items']);
       }
       await applyStock(tx, locked, {
         fills,
+        sets: setKeys.map((key) => ({ key, change: -boxes.get(key)! })),
         sign: -1,
         move: {
           kind: 'correction',

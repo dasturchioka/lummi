@@ -9,7 +9,7 @@ import {
 import { buyNowParam } from '@lummi/contracts/buy-now';
 import { fill, plural } from '@lummi/i18n';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   SetUnavailableError,
   useAddBuilder,
@@ -29,12 +29,22 @@ import { DockNote } from '../ui/DockNote';
 import { LabelDivider } from '../ui/LabelDivider';
 import { NameLockup } from '../ui/NameLockup';
 import { DISC, EASE_OUT } from '../ui/photoDisc';
-import { AlertIcon, ArrowLeftIcon, BoxIcon, CheckIcon, ChevronIcon, PlusIcon } from '../ui/icons';
+import {
+  AlertIcon,
+  ArrowLeftIcon,
+  BoxIcon,
+  CheckIcon,
+  ChevronIcon,
+  PlusIcon,
+  SearchIcon,
+} from '../ui/icons';
 import { SetPrice } from '../ui/SetPrice';
 import { setLead } from '../sets/lead';
 import { ReviewsBlock } from './reviews/ReviewsBlock';
 import { PhotoActions, UzumButton } from '../ui/ProductActions';
 import { Screen } from '../ui/Screen';
+import { SearchInput } from '../ui/SearchInput';
+import { useBuilderSearch, type BuilderSearch } from './sets/useBuilderSearch';
 import { SetPhoto } from '../ui/SetPhoto';
 import { Skeleton } from '../ui/Skeleton';
 import { EmptyState, ErrorState } from '../ui/States';
@@ -493,6 +503,89 @@ function DockAlert({ text, action }: { text: string; action?: ReactNode }) {
   );
 }
 
+/**
+ * The builder's rows under their search field. The field sticks to the top once the box has
+ * scrolled away, and comes up there on focus, so the keyboard leaves the found rows in view.
+ */
+function PickList({
+  label,
+  options,
+  search,
+  row,
+}: {
+  label: string;
+  options: FragranceListItem[];
+  search?: BuilderSearch;
+  row: (item: FragranceListItem) => ReactNode;
+}) {
+  const { t } = usePrefs();
+  const top = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const shown = search?.found
+    ? search.found.flatMap((slug) => options.find((o) => o.slug === slug) ?? [])
+    : options;
+  const searching = !!search && search.text.trim() !== '';
+  return (
+    <>
+      {search ? (
+        <>
+          <div ref={top} aria-hidden="true" />
+          <div
+            role="search"
+            className="sticky top-0 z-10 -mx-1 bg-ground px-1 py-2"
+            style={{
+              paddingTop: 'calc(var(--safe-t, 0px) + 8px)',
+              marginTop: 'calc(4px - var(--safe-t, 0px))',
+            }}
+          >
+            <SearchInput
+              value={search.text}
+              onChange={(text) => {
+                search.onChange(text);
+                // Typed from further down the list: the best matches are at its top, go there.
+                const el = top.current;
+                if (el && el.getBoundingClientRect().top < 0)
+                  el.scrollIntoView?.({ block: 'start' });
+              }}
+              inputRef={field}
+              onFocus={() => top.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+            />
+          </div>
+        </>
+      ) : null}
+      {/* Kept tall while searching, so a short result does not pull the field back down. */}
+      <div
+        className={searching ? 'min-h-[70dvh]' : undefined}
+        onTouchMove={() => {
+          if (document.activeElement === field.current) field.current?.blur();
+        }}
+      >
+        {search?.onRetry ? (
+          <ErrorState onRetry={search.onRetry} />
+        ) : shown.length === 0 ? (
+          <EmptyState
+            icon={<SearchIcon size={28} />}
+            title={t.search.emptyTitle}
+            text={t.search.emptyText}
+          />
+        ) : (
+          <ul
+            aria-label={label}
+            aria-busy={search?.stale || undefined}
+            className={`divide-y divide-line overflow-hidden rounded-card bg-card transition-opacity duration-200 ${
+              search?.stale ? 'opacity-60' : ''
+            }`}
+          >
+            {shown.map((o) => (
+              <li key={o.slug}>{row(o)}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
+  );
+}
+
 /** What the builder shows for one server builder; the fixtures render it too. */
 export function BuilderView({
   builder,
@@ -502,6 +595,7 @@ export function BuilderView({
   note,
   failed = false,
   gone,
+  search,
   onBack = () => undefined,
   onToggle = () => undefined,
   onFull = () => undefined,
@@ -518,6 +612,8 @@ export function BuilderView({
   failed?: boolean;
   /** The 409: these chosen fragrances ran out of 10 ml (names; empty when they are not known). */
   gone?: string[];
+  /** The field over the list and what it found. */
+  search?: BuilderSearch;
   onBack?: () => void;
   onToggle?: (slug: string) => void;
   /** A tap on a fragrance while five are already chosen. */
@@ -602,22 +698,20 @@ export function BuilderView({
       ) : (
         <>
           <SetBox chosen={chosen} price={builder.price} size={size} ml={builder.ml} />
-          <ul
-            aria-label={heading}
-            className="mt-3 divide-y divide-line overflow-hidden rounded-card bg-card"
-          >
-            {builder.options.map((o) => (
-              <li key={o.slug}>
-                <PickRow
-                  item={o}
-                  chosen={picked.includes(o.slug)}
-                  full={full}
-                  onToggle={onToggle}
-                  onLocked={onFull}
-                />
-              </li>
-            ))}
-          </ul>
+          <PickList
+            label={heading}
+            options={builder.options}
+            search={search}
+            row={(o) => (
+              <PickRow
+                item={o}
+                chosen={picked.includes(o.slug)}
+                full={full}
+                onToggle={onToggle}
+                onLocked={onFull}
+              />
+            )}
+          />
         </>
       )}
       <div className="h-4" />
@@ -639,6 +733,7 @@ function BuilderScreenOf({ setKey, title }: { setKey?: string; title?: string })
   const s = useSetsText();
   const query = useBuilder(setKey);
   const add = useAddBuilder(setKey);
+  const search = useBuilderSearch();
   const { pick } = useSearch({ strict: false }) as { pick?: string };
   const [picked, setPicked] = useState<string[]>(() =>
     pick ? pick.split(',').slice(0, setKey ? 10 : SET_SIZE) : [],
@@ -671,6 +766,7 @@ function BuilderScreenOf({ setKey, title }: { setKey?: string; title?: string })
       note={note}
       failed={failed}
       gone={gone}
+      search={search}
       onBack={() => goBackOrCatalog(router)}
       onToggle={(slug) => {
         setGone(undefined);

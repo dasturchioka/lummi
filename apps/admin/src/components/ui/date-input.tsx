@@ -46,7 +46,7 @@ function shift(month: string, by: number) {
   return iso(d).slice(0, 7);
 }
 
-function useLanguage() {
+export function useLanguage() {
   const [language, setLanguage] = React.useState<'ru' | 'uz'>('ru');
   React.useEffect(() => {
     if (document.documentElement.lang === 'uz') setLanguage('uz');

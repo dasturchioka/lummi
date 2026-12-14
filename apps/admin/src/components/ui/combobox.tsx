@@ -12,13 +12,19 @@ export type ComboboxOption = {
   keywords?: string;
   /** Drawn in the muted colour (still pickable), e.g. nothing available. */
   muted?: boolean;
+  /** Shown, but cannot be picked. */
+  disabled?: boolean;
 };
 
 /**
  * A searchable single-choice picker (ARIA 1.2 combobox with a listbox popup). Type to filter
  * (case, diacritics and apostrophes ignored, words in any order), arrows + Enter or a tap to
- * pick, Escape to close. Looks like `Input`/`Select`; the list opens inline under the field.
+ * pick, Escape to close. Looks like `Input`/`Select`; the list opens under the field, or above it
+ * when there is no room below.
  */
+/** The list's own height (320 px) and its gap: with less than this below, it looks above. */
+const LIST_ROOM = 340;
+
 export function Combobox({
   id,
   options,
@@ -28,6 +34,8 @@ export function Combobox({
   emptyText,
   className,
   disabled,
+  'aria-label': ariaLabel,
+  'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
 }: {
@@ -39,6 +47,8 @@ export function Combobox({
   emptyText: string;
   className?: string;
   disabled?: boolean;
+  'aria-label'?: string;
+  'aria-labelledby'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
 }) {
@@ -47,7 +57,9 @@ export function Combobox({
   const [query, setQuery] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(false);
   const [active, setActive] = React.useState(0);
+  const [above, setAbove] = React.useState(false);
   const listRef = React.useRef<HTMLUListElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   const selected = options.find((o) => o.value === value);
   const shown = React.useMemo(
@@ -59,6 +71,15 @@ export function Combobox({
   );
   const optId = (i: number) => `${uid}-opt-${i}`;
 
+  // Which side has the room, judged once as the list opens so it never jumps while typing.
+  React.useLayoutEffect(() => {
+    if (!open || !inputRef.current) return;
+    const at = inputRef.current.getBoundingClientRect();
+    const height = window.visualViewport?.height ?? window.innerHeight;
+    const below = height - at.bottom;
+    setAbove(below < LIST_ROOM && at.top > below);
+  }, [open]);
+
   React.useEffect(() => {
     if (!open) return;
     listRef.current?.children[active]?.scrollIntoView?.({ block: 'nearest' });
@@ -69,6 +90,7 @@ export function Combobox({
     setQuery(null);
   };
   const pick = (o: ComboboxOption) => {
+    if (o.disabled) return;
     onChange(o.value);
     close();
   };
@@ -76,6 +98,7 @@ export function Combobox({
   return (
     <div className="relative">
       <input
+        ref={inputRef}
         id={id}
         type="text"
         role="combobox"
@@ -83,6 +106,8 @@ export function Combobox({
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={open && shown[active] ? optId(active) : undefined}
+        aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid}
         autoComplete="off"
@@ -93,7 +118,12 @@ export function Combobox({
         value={query ?? selected?.label ?? ''}
         onFocus={(e) => {
           e.currentTarget.select();
-          setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+          setActive(
+            Math.max(
+              0,
+              options.findIndex((o) => o.value === value),
+            ),
+          );
           setOpen(true);
         }}
         onClick={() => setOpen(true)}
@@ -139,7 +169,10 @@ export function Combobox({
       />
       {open && (
         <div
-          className="absolute top-full right-0 left-0 z-[60] mt-1.5 overflow-hidden rounded-card border border-border-strong bg-card text-foreground"
+          className={cn(
+            'motion-list absolute right-0 left-0 z-[60] overflow-hidden rounded-card border border-border-strong bg-card text-foreground',
+            above ? 'bottom-full mb-1.5 origin-bottom' : 'top-full mt-1.5 origin-top',
+          )}
           // Keep focus in the input while the list is pressed.
           onMouseDown={(e) => e.preventDefault()}
         >
@@ -155,6 +188,7 @@ export function Combobox({
                 id={optId(i)}
                 role="option"
                 aria-selected={o.value === value}
+                aria-disabled={o.disabled || undefined}
                 onMouseMove={() => i !== active && setActive(i)}
                 onClick={() => pick(o)}
                 className={cn(
@@ -162,6 +196,7 @@ export function Combobox({
                   i === active && 'bg-field',
                   o.value === value && 'font-medium',
                   o.muted && 'text-muted-foreground',
+                  o.disabled && 'text-faint',
                 )}
               >
                 {o.label}

@@ -225,6 +225,39 @@ describe('DiscoverySetView', () => {
   });
 });
 
+describe('BuilderView search', () => {
+  const search = (over: object) => ({ text: '', onChange: vi.fn(), stale: false, ...over });
+  const names = () => screen.queryAllByRole('checkbox').map((c) => c.getAttribute('aria-label'));
+
+  it('shows the found fragrances only, best first, and keeps the box as chosen', () => {
+    render(
+      <BuilderView
+        builder={builder()}
+        picked={['f-1']}
+        search={search({ text: 'fra', found: ['f-4', 'f-2', 'not-offered'] })}
+      />,
+    );
+    expect(names()).toHaveLength(2);
+    expect(names()[0]).toContain('Fragrance 4');
+    expect(screen.getByTestId('chosen').textContent).toBe('Выбрано 1 из 5');
+  });
+
+  it('says when nothing is found, and types into the field', () => {
+    const onChange = vi.fn();
+    render(
+      <BuilderView
+        builder={builder()}
+        picked={[]}
+        search={search({ text: 'zzz', found: [], onChange })}
+      />,
+    );
+    expect(names()).toEqual([]);
+    expect(screen.getByText(miniappMessages.ru.search.emptyTitle)).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'aven' } });
+    expect(onChange).toHaveBeenCalledWith('aven');
+  });
+});
+
 describe('BuilderView failure', () => {
   it('offers a retry that adds again', () => {
     const onAdd = vi.fn();
