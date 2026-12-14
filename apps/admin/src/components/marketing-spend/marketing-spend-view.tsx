@@ -21,6 +21,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Notice } from '@/components/ui/notice';
 import { Select } from '@/components/ui/select';
+import { boxSetsOf, type BoxSet } from '@/lib/box-sets';
 import { browserApi } from '@/lib/api';
 import { useSyncedState } from '@/lib/use-synced-state';
 
@@ -83,6 +84,7 @@ export function MarketingSpendView(props: {
   links: Ref[];
   promos: Ref[];
   fragrances: { id: number; name: string }[];
+  sets?: BoxSet[];
 }) {
   const { language } = props;
   const m = marketingSpendMessages[language].marketingSpend;
@@ -427,16 +429,21 @@ function GiftSection({
   language,
   campaigns,
   fragrances,
+  sets: initialSets = [],
   onChanged,
 }: {
   language: Language;
   campaigns: Campaign[];
   fragrances: { id: number; name: string }[];
+  sets?: BoxSet[];
   onChanged: () => Promise<void>;
 }) {
   const m = marketingSpendMessages[language].marketingSpend;
   const g = m.gift;
-  const [fragrance, setFragrance] = useState(fragrances[0] ? String(fragrances[0].id) : '');
+  const [sets, setSets] = useSyncedState(initialSets);
+  // a fragrance's id, or `set:<key>`
+  const [item, setItem] = useState(fragrances[0] ? String(fragrances[0].id) : '');
+  const setKey = item.startsWith('set:') ? item.slice(4) : null;
   const [ml, setMl] = useState<'10' | '30' | '50'>('30');
   const [qty, setQty] = useState('1');
   const [campaign, setCampaign] = useState('');
@@ -448,7 +455,9 @@ function GiftSection({
         spentOn: today(),
         campaignId: campaign === '' ? null : Number(campaign),
         items: [
-          { fragranceId: Number(fragrance), ml: Number(ml) as 10 | 30 | 50, qty: Number(qty) },
+          setKey === null
+            ? { fragranceId: Number(item), ml: Number(ml) as 10 | 30 | 50, qty: Number(qty) }
+            : { setKey, qty: Number(qty) },
         ],
         comment: null,
       },
@@ -456,6 +465,11 @@ function GiftSection({
     if (res.status === 201) {
       setQty('1');
       await onChanged();
+      // the set's count on the shelf is in the list's label
+      if (setKey !== null) {
+        const list = await browserApi.sets.list();
+        if (list.status === 200) setSets(boxSetsOf(list.body, language));
+      }
       setState('done');
     } else setState(res.status === 409 && res.body.code === 'stock_short' ? 'short' : 'failed');
   };
@@ -466,7 +480,12 @@ function GiftSection({
       <Card className="grid gap-4 p-4 sm:p-5" data-testid="gift-form">
         <div className="grid gap-4 sm:grid-cols-4">
           <Field id="gf-fragrance" label={g.fragrance}>
-            <Select value={fragrance} onChange={(x) => setFragrance(x.target.value)}>
+            <Select value={item} onChange={(x) => setItem(x.target.value)}>
+              {sets.map((s) => (
+                <option key={s.key} value={`set:${s.key}`}>
+                  {fill(g.setOption, { name: s.name, n: String(s.available) })}
+                </option>
+              ))}
               {fragrances.map((f) => (
                 <option key={f.id} value={String(f.id)}>
                   {f.name}
@@ -474,13 +493,16 @@ function GiftSection({
               ))}
             </Select>
           </Field>
-          <Field id="gf-ml" label={g.ml}>
-            <Select value={ml} onChange={(x) => setMl(x.target.value as '10' | '30' | '50')}>
-              <option value="10">10</option>
-              <option value="30">30</option>
-              <option value="50">50</option>
-            </Select>
-          </Field>
+          {/* a set has its own vials: nothing to choose */}
+          {setKey === null && (
+            <Field id="gf-ml" label={g.ml}>
+              <Select value={ml} onChange={(x) => setMl(x.target.value as '10' | '30' | '50')}>
+                <option value="10">10</option>
+                <option value="30">30</option>
+                <option value="50">50</option>
+              </Select>
+            </Field>
+          )}
           <Field id="gf-qty" label={g.qty}>
             <Input
               inputMode="numeric"
@@ -500,17 +522,16 @@ function GiftSection({
           </Field>
         </div>
         {state === 'failed' && <Notice title={g.failed} icon="alert" />}
-        {state === 'short' && <Notice title={g.short} icon="alert" />}
+        {state === 'short' && (
+          <Notice title={setKey === null ? g.short : g.shortSet} icon="alert" />
+        )}
         {state === 'done' && (
           <p role="status" className="text-sm font-medium">
             {g.done}
           </p>
         )}
         <div>
-          <Button
-            onClick={give}
-            disabled={state === 'busy' || fragrance === '' || !(Number(qty) >= 1)}
-          >
+          <Button onClick={give} disabled={state === 'busy' || item === '' || !(Number(qty) >= 1)}>
             {g.give}
           </Button>
         </div>

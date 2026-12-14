@@ -8,8 +8,11 @@ import {
   campaignLinks,
   campaignOpens,
   customers,
+  discoverySet,
+  discoverySetItems,
   eq,
   fragrances,
+  inArray,
   marketingExpenses,
   orders,
   promoCodes,
@@ -656,6 +659,45 @@ describe('marketing campaigns', () => {
     // deleting a gift line is refused: the bottles already left
     const del = await owner.client.admin.marketing.deleteExpense({ params: { id: res.body.id } });
     expect(del.status).toBe(409);
+    expect(await t.db.select().from(marketingExpenses)).toHaveLength(1);
+  });
+
+  it("a gift of an assembled set takes its boxes and books the set's cost", async () => {
+    const five = await t.db.select().from(fragrances).orderBy(fragrances.id).limit(5);
+    await t.db
+      .update(fragrances)
+      .set({ oilPrice: 40_000 })
+      .where(
+        inArray(
+          fragrances.id,
+          five.map((f) => f.id),
+        ),
+      );
+    await t.db.delete(discoverySetItems).where(eq(discoverySetItems.setKey, 'discovery'));
+    await t.db
+      .insert(discoverySetItems)
+      .values(five.map((f, i) => ({ setKey: 'discovery', fragranceId: f.id, position: i + 1 })));
+    await t.db.update(discoverySet).set({ onHand: 3 }).where(eq(discoverySet.key, 'discovery'));
+    const give = (qty: number) =>
+      owner.client.admin.marketing.gift({
+        body: {
+          spentOn: '2026-11-05',
+          campaignId: null,
+          items: [{ setKey: 'discovery', qty }],
+          comment: null,
+        },
+      });
+
+    const short = await give(4);
+    expect(short.status === 409 && short.body.code).toBe('stock_short');
+
+    const res = await give(2);
+    expect(res.status).toBe(201);
+    if (res.status !== 201) return;
+    expect(res.body.amount).toBeGreaterThan(0);
+    expect(res.body.gift).toEqual([{ name: expect.any(String), ml: 10, qty: 2 }]);
+    const [left] = await t.db.select().from(discoverySet).where(eq(discoverySet.key, 'discovery'));
+    expect(left!.onHand).toBe(1);
     expect(await t.db.select().from(marketingExpenses)).toHaveLength(1);
   });
 

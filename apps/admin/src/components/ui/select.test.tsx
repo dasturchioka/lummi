@@ -148,13 +148,49 @@ describe('Select (fine pointer)', () => {
       </Select>,
     );
     ref!.value = 'c';
-    act(() => rerender(
-      <Select aria-label="Pick" ref={(el) => void (ref = el)}>
-        {opts}
-      </Select>,
-    ));
+    act(() =>
+      rerender(
+        <Select aria-label="Pick" ref={(el) => void (ref = el)}>
+          {opts}
+        </Select>,
+      ),
+    );
     expect(screen.getByRole('combobox', { name: 'Pick' }).textContent).toContain('Gamma');
   });
+});
+
+describe('Select (long list)', () => {
+  const many = Array.from({ length: 20 }, (_, i) => (
+    <option key={i} value={String(i)}>
+      {i === 7 ? 'Aventus' : `Scent ${i}`}
+    </option>
+  ));
+
+  for (const fine of [true, false]) {
+    it(`is searchable and keeps the form value (${fine ? 'desktop' : 'phone'})`, () => {
+      setPointer(fine);
+      const onChange = vi.fn((e: React.ChangeEvent<HTMLSelectElement>) => e.target.value);
+      render(
+        <form data-testid="f">
+          <Select aria-label="Pick" name="scent" defaultValue="0" onChange={onChange}>
+            {many}
+          </Select>
+        </form>,
+      );
+      const input = screen.getByRole('combobox', { name: 'Pick' }) as HTMLInputElement;
+      expect(input.tagName).toBe('INPUT');
+      expect(input.value).toBe('Scent 0');
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: 'aven' } });
+      expect(screen.getAllByRole('option', { hidden: false }).map((o) => o.textContent)).toContain(
+        'Aventus',
+      );
+      fireEvent.keyDown(input, { key: 'Enter' });
+      expect(onChange.mock.results[0]!.value).toBe('7');
+      expect(input.value).toBe('Aventus');
+      expect(new FormData(screen.getByTestId('f') as HTMLFormElement).get('scent')).toBe('7');
+    });
+  }
 });
 
 describe('Select (coarse pointer)', () => {

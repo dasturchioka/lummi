@@ -1,5 +1,4 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { SEARCH_QUERY_MAX } from '@lummi/contracts/constants';
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router';
 import { useRef, useState, type FormEvent } from 'react';
 import { api, unwrap } from '../lib/api';
@@ -7,8 +6,9 @@ import { goBackOrCatalog, useOpenFragrance } from '../lib/navigation';
 import { usePrefs } from '../lib/prefs';
 import { Button } from '../ui/Button';
 import { FragranceListCard } from '../ui/FragranceListCard';
-import { ArrowLeftIcon, CloseIcon, SearchIcon } from '../ui/icons';
+import { ArrowLeftIcon, SearchIcon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
+import { SearchInput } from '../ui/SearchInput';
 import { Skeleton } from '../ui/Skeleton';
 import { EmptyState, ErrorState } from '../ui/States';
 import { useDebounced } from './search/useDebounced';
@@ -179,46 +179,7 @@ export function Search() {
           >
             <ArrowLeftIcon size={20} />
           </button>
-          <label className="relative block min-w-0 flex-1">
-            <span className="sr-only">{t.search.label}</span>
-            <SearchIcon
-              size={18}
-              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
-            />
-            <input
-              ref={field}
-              type="search"
-              inputMode="search"
-              enterKeyHint="search"
-              autoFocus={!params.q}
-              autoComplete="off"
-              autoCorrect="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              maxLength={SEARCH_QUERY_MAX}
-              value={text}
-              onChange={(e) => edit(e.target.value)}
-              placeholder={t.search.placeholder}
-              className={`h-12 w-full appearance-none rounded-btn bg-field pl-10 text-base text-ellipsis text-ink placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none ${
-                text !== '' ? 'pr-12' : 'pr-3.5'
-              }`}
-            />
-            {text !== '' ? (
-              <button
-                type="button"
-                aria-label={t.search.clear}
-                // Keep the focus (and the keyboard) in the field: the button is gone after the tap.
-                onPointerDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  edit('');
-                  field.current?.focus();
-                }}
-                className="absolute top-0 right-0 grid size-12 place-items-center rounded-btn text-muted transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-ink active:scale-95"
-              >
-                <CloseIcon size={18} />
-              </button>
-            ) : null}
-          </label>
+          <SearchInput value={text} onChange={edit} inputRef={field} autoFocus={!params.q} />
         </form>
       }
     >

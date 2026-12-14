@@ -279,11 +279,15 @@
 .motion-select[data-state='open'] {
   animation: select-in 160ms var(--ease-out);
 }
+.motion-list {
+  animation: select-in 160ms var(--ease-out);
+}
 .motion-select[data-state='closed'] {
   animation: select-out 100ms var(--ease-out) forwards;
 }
 @media (prefers-reduced-motion: reduce) {
-  .motion-select[data-state='open'] {
+  .motion-select[data-state='open'],
+  .motion-list {
     animation: overlay-in 120ms var(--ease-out);
   }
   .motion-select[data-state='closed'] {

@@ -4,6 +4,8 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 import { Check, ChevronDown, ChevronUp } from 'lucide-react';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
+import { Combobox } from './combobox';
+import { useLanguage } from './date-input';
 
 /*
  * One dropdown for the whole admin. It takes `<option>` children and the props of a native
@@ -13,6 +15,8 @@ import { cn } from '@/lib/utils';
  *   select stays in the DOM, visually hidden, as the source of truth: it carries `name`, `ref`,
  *   `onChange` and the form value, and the popover writes to it and dispatches a `change` event.
  * - Coarse pointer (phones): that native select is shown (the best picker on touch).
+ * A long list (more than `SEARCH_FROM - 1` options: the fragrances) is a searchable `Combobox`
+ * instead, on desktop and phones alike, over the same hidden native select.
  * The pointer kind is read after mount with `useSyncExternalStore` (native on the server), so
  * there is no hydration mismatch.
  */
@@ -21,6 +25,9 @@ type Option = { value: string; label: string; disabled: boolean };
 
 // Radix forbids an item with value "" (it means "clear"), so the empty choice maps to a sentinel.
 const EMPTY = '__empty__';
+/** From this many options the list gets a search field. */
+const SEARCH_FROM = 11;
+const NO_MATCH = { ru: 'Ничего не найдено', uz: 'Hech narsa topilmadi' };
 const toItem = (v: string) => (v === '' ? EMPTY : v);
 const fromItem = (v: string) => (v === EMPTY ? '' : v);
 
@@ -28,13 +35,16 @@ function textOf(node: React.ReactNode): string {
   if (node == null || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
   if (Array.isArray(node)) return node.map(textOf).join('');
-  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return textOf(node.props.children);
+  if (React.isValidElement<{ children?: React.ReactNode }>(node))
+    return textOf(node.props.children);
   return '';
 }
 
 function collectOptions(children: React.ReactNode, out: Option[] = []): Option[] {
   React.Children.forEach(children, (child) => {
-    if (!React.isValidElement<React.ComponentProps<'option'> & { children?: React.ReactNode }>(child))
+    if (
+      !React.isValidElement<React.ComponentProps<'option'> & { children?: React.ReactNode }>(child)
+    )
       return;
     if (child.type === 'option') {
       const label = textOf(child.props.children);
@@ -89,7 +99,11 @@ export function Select({
   ...props
 }: React.ComponentProps<'select'>) {
   const fine = useFinePointer();
+  const language = useLanguage();
   const options = React.useMemo(() => collectOptions(children), [children]);
+  const searchable = options.length >= SEARCH_FROM;
+  /** The native select is only the form's value holder; something else is drawn over it. */
+  const hidden = fine || searchable;
   const nativeRef = React.useRef<HTMLSelectElement | null>(null);
   const controlled = value !== undefined;
   const [inner, setInner] = React.useState(() =>
@@ -127,7 +141,7 @@ export function Select({
       <select
         {...props}
         ref={setRefs}
-        id={fine ? undefined : id}
+        id={hidden ? undefined : id}
         {...(controlled ? { value } : { defaultValue })}
         onChange={(e) => {
           onChange?.(e);
@@ -138,18 +152,32 @@ export function Select({
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid}
-        tabIndex={fine ? -1 : props.tabIndex}
-        aria-hidden={fine ? true : undefined}
+        tabIndex={hidden ? -1 : props.tabIndex}
+        aria-hidden={hidden ? true : undefined}
         className={cn(
           surface,
           'appearance-none pr-10 pl-3.5',
-          fine && 'sr-only',
-          !fine && className,
+          hidden && 'sr-only',
+          !hidden && className,
         )}
       >
         {children}
       </select>
-      {fine ? (
+      {searchable ? (
+        <Combobox
+          id={id}
+          options={options}
+          value={current}
+          onChange={(v) => pick(toItem(v))}
+          emptyText={NO_MATCH[language]}
+          className={className}
+          disabled={disabled}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid === true || ariaInvalid === 'true'}
+        />
+      ) : fine ? (
         <SelectPrimitive.Root value={selectedItem} onValueChange={pick} disabled={disabled}>
           <SelectPrimitive.Trigger
             id={id}
