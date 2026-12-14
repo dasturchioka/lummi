@@ -19,6 +19,8 @@ import { DB, EDGES } from '../tokens';
 import type { Edges } from '../edges';
 
 export const STAFF_COOKIE = 'lummi_admin';
+/** The owner's own session while they are in a manager's panel («Войти как сотрудник»). */
+export const OWNER_COOKIE = 'lummi_admin_owner';
 
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const hash = hashToken;
@@ -33,6 +35,7 @@ export interface McpSessionOptions {
 export interface ResolvedSession {
   staff: StaffRow;
   channel: StaffSessionChannel;
+  openedBy: number | null;
 }
 
 /** Server-side admin sessions (ADR 0017): an opaque random token in the cookie, its hash in the DB. */
@@ -44,10 +47,16 @@ export class StaffSessionService {
     @Inject(SettingsService) private readonly settings: SettingsService,
   ) {}
 
+  /** The panel session's lifetime; the cookie of a session that comes back lives as long. */
+  ttlSeconds(): Promise<number> {
+    return this.settings.get('auth.staffSessionTtlSeconds');
+  }
+
   async issue(
     staffId: number,
     mcp?: McpSessionOptions,
     tx: DbOrTx = this.db,
+    openedBy?: number,
   ): Promise<{ token: string; expiresAt: Date; maxAgeSeconds: number }> {
     const maxAgeSeconds = mcp
       ? mcp.ttlSeconds
@@ -58,6 +67,7 @@ export class StaffSessionService {
       staffId,
       tokenHash: hash(token),
       expiresAt,
+      openedBy,
       ...(mcp ? { channel: mcp.channel, oauthClientId: mcp.oauthClientId } : {}),
     });
     return { token, expiresAt, maxAgeSeconds };
@@ -71,7 +81,7 @@ export class StaffSessionService {
   /** The member and the channel the session was opened on (panel cookie or MCP token). */
   async resolveSession(token: string): Promise<ResolvedSession | null> {
     const [row] = await this.db
-      .select({ staff, channel: staffSessions.channel })
+      .select({ staff, channel: staffSessions.channel, openedBy: staffSessions.openedBy })
       .from(staffSessions)
       .innerJoin(staff, eq(staff.id, staffSessions.staffId))
       .where(

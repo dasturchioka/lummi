@@ -41,6 +41,9 @@ const EXCLUDED = new Set([
   'logout',
   'changePassword',
   'telegramLink',
+  // entering a manager's panel and coming back moves browser cookies: the panel only
+  'staff.impersonate',
+  'stopImpersonation',
   // the connector's own page: Claude doesn't manage its own connection
   'mcp.get',
   'mcp.disconnect',

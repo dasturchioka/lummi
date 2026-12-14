@@ -19,6 +19,8 @@ export type StaffRequest = Request & {
   staffToken?: string;
   /** The panel cookie, or an MCP access token replayed by the MCP endpoint (ADR 0045). */
   staffChannel?: StaffSessionChannel;
+  /** The owner inside this member's panel, if it is one («Войти как сотрудник»). */
+  staffOpenedBy?: number | null;
 };
 
 const DURING_PASSWORD_CHANGE = 'lummi:allowedDuringPasswordChange';
@@ -62,6 +64,7 @@ export class StaffGuard implements CanActivate {
     req.staff = member;
     req.staffToken = token;
     req.staffChannel = session.channel;
+    req.staffOpenedBy = session.openedBy;
     return true;
   }
 }

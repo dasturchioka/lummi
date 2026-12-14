@@ -7,7 +7,8 @@ import type { Env } from '../env';
 import { clientAddress } from '../staff/client-address';
 import { readCookie } from '../staff/cookie';
 import { AllowedDuringPasswordChange, CurrentStaff, StaffGuard } from '../staff/staff.guard';
-import { STAFF_COOKIE, StaffSessionService } from '../staff/staff-session.service';
+import { OWNER_COOKIE, STAFF_COOKIE, StaffSessionService } from '../staff/staff-session.service';
+import { StaffService } from '../staff/staff.service';
 import { ENV } from '../tokens';
 import { AdminLoginService, type LoginResult } from './admin-login.service';
 import { lockedOut } from './password-responses';
@@ -19,6 +20,7 @@ export class AdminAuthController {
     @Inject(ENV) private readonly env: Env,
     @Inject(AdminLoginService) private readonly login: AdminLoginService,
     @Inject(StaffSessionService) private readonly sessions: StaffSessionService,
+    @Inject(StaffService) private readonly staff: StaffService,
   ) {}
 
   @TsRestHandler(adminContract.loginWidget)
@@ -52,8 +54,38 @@ export class AdminAuthController {
     return tsRestHandler(adminContract.logout, async () => {
       const token = readCookie(req.headers.cookie, STAFF_COOKIE);
       if (token) await this.sessions.revoke(token);
+      // signing out of a manager's panel opened by an owner ends the owner's session too
+      const ownerToken = readCookie(req.headers.cookie, OWNER_COOKIE);
+      if (ownerToken) await this.sessions.revoke(ownerToken);
       res.cookie(STAFF_COOKIE, '', { ...this.cookieOptions(), maxAge: 0 });
+      res.cookie(OWNER_COOKIE, '', { ...this.cookieOptions(), maxAge: 0 });
       return { status: 200 as const, body: { ok: true as const } };
+    });
+  }
+
+  /**
+   * The way back from «Войти как сотрудник». Not behind the staff guard: the manager may have been
+   * switched off meanwhile, and the owner must still get out. The owner's cookie is the proof.
+   */
+  @TsRestHandler(adminContract.stopImpersonation)
+  stopImpersonation(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    return tsRestHandler(adminContract.stopImpersonation, async () => {
+      const ownerToken = readCookie(req.headers.cookie, OWNER_COOKIE);
+      const token = readCookie(req.headers.cookie, STAFF_COOKIE);
+      const owner = ownerToken ? await this.sessions.resolve(ownerToken) : null;
+      const manager = token ? await this.sessions.resolve(token) : null;
+      if (token) await this.sessions.revoke(token);
+      res.cookie(OWNER_COOKIE, '', { ...this.cookieOptions(), maxAge: 0 });
+      if (!ownerToken || owner?.role !== 'owner') {
+        res.cookie(STAFF_COOKIE, '', { ...this.cookieOptions(), maxAge: 0 });
+        return { status: 401 as const, body: { code: 'unauthorized' as const } };
+      }
+      if (manager) await this.staff.endImpersonation(owner, manager);
+      res.cookie(STAFF_COOKIE, ownerToken, {
+        ...this.cookieOptions(),
+        maxAge: (await this.sessions.ttlSeconds()) * 1000,
+      });
+      return { status: 200 as const, body: toStaffDto(owner) };
     });
   }
 

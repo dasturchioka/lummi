@@ -390,6 +390,8 @@ const describers: Record<string, Describer> = {
     ];
   },
   'staff.activated': staffOnly,
+  'staff.impersonation_started': staffOnly,
+  'staff.impersonation_ended': staffOnly,
   'staff.deactivated': staffOnly,
   'staff.owner_seeded': staffOnly,
   'staff.owner_updated': staffOnly,
@@ -1335,6 +1337,11 @@ export function describeAudit(t: AdminMessages, language: Language, e: AuditEntr
   if (e.payload.channel === 'mcp') {
     used.add('channel');
     lines.unshift(t.audit.detail.viaClaude);
+  }
+  // done by an owner inside this member's panel: the name on the entry is not who pressed
+  if (e.payload.openedBy !== undefined) {
+    used.add('openedBy');
+    lines.unshift(t.audit.detail.byOwner);
   }
   for (const [key, value] of Object.entries(e.payload)) {
     if (used.has(key)) continue;
