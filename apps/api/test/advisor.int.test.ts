@@ -1,4 +1,5 @@
-import { eq, fragrances, pickerChats, pickerSessions, settings, volumes } from '@lummi/db';
+import { and, eq, fragrances, pickerChats, pickerSessions, settings, volumes } from '@lummi/db';
+import { formatMoney } from '@lummi/i18n';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { TestUser } from './harness/sign-init-data';
@@ -360,5 +361,113 @@ describe('privacy and order', () => {
     await say(c, 'xotinimga');
     const [row] = await t.db.select().from(pickerChats);
     expect(row?.state.slots).toEqual({ audience: 'femme' });
+  });
+});
+
+describe('questions about a fragrance', () => {
+  async function one() {
+    const [f] = await t.db.select().from(fragrances).where(eq(fragrances.name, 'Imagination'));
+    return f!;
+  }
+
+  it('sends the named card to the AI, tolerating a typo, and shows it under the answer', async () => {
+    const c = await signIn();
+    const f = await one();
+    const reply = `${f.name} ${f.originalBrand} asosida, turgʻunligi ${f.longevityUz}.`;
+    t.edges.pickerAi.turns = [turn({ intent: 'info', about: [f.name], reply })];
+    const said = await say(c, 'faqat imadination haqida notalari turgʻunligi');
+    expect(said.reply).toBe(reply);
+    expect(said.picks.map((p) => p.fragrance.slug)).toEqual([f.slug]);
+    expect(said.sessionId).toBeNull();
+    expect(t.edges.pickerAi.chats).toHaveLength(1);
+    const facts = t.edges.pickerAi.chats[0]!.facts;
+    expect(facts).toContain(`### ${f.name}`);
+    expect(facts).toContain(f.longevityUz);
+    expect(facts).toContain('base notes:');
+    expect(t.edges.pickerAi.chats[0]!.catalog).toContain(`${f.name} (${f.originalBrand})`);
+    expect(await t.db.select().from(pickerSessions)).toHaveLength(0);
+  });
+
+  it('keeps the card for a follow-up and writes the price itself', async () => {
+    const c = await signIn(ru);
+    const f = await one();
+    const [v] = await t.db
+      .select()
+      .from(volumes)
+      .where(and(eq(volumes.fragranceId, f.id), eq(volumes.ml, 30)));
+    t.edges.pickerAi.turns = [
+      turn({ intent: 'info', about: [f.name], reply: 'Да, это стойкий аромат.' }),
+      turn({ intent: 'info', money: ['price'], reply: 'Вот цены:' }),
+    ];
+    await say(c, 'расскажите про Imagination');
+    const second = await say(c, 'а сколько стоит?');
+    const price = formatMoney(v!.price, 'ru').replace(/\s+/g, ' ');
+    expect(second.reply).toContain('Вот цены:');
+    expect(second.reply).toContain(`${f.name}:`);
+    expect(second.reply?.replace(/[^\S\n]+/g, ' ')).toContain(price);
+    expect(second.picks).toEqual([]);
+    const facts = t.edges.pickerAi.chats[1]!.facts;
+    expect(facts).toContain(`### ${f.name}`);
+    expect(facts).not.toContain(formatMoney(v!.price, 'ru'));
+  });
+
+  it('answers a delivery question without the fragrance talked about before', async () => {
+    const c = await signIn(ru);
+    const f = await one();
+    t.edges.pickerAi.turns = [
+      turn({ intent: 'info', about: [f.name], reply: 'Да, это стойкий аромат.' }),
+      turn({ intent: 'info', money: ['delivery'], reply: 'Всего 30 тысяч!' }),
+    ];
+    await say(c, 'расскажите про Imagination');
+    const said = await say(c, 'сколько стоит доставка?');
+    expect(said.reply).toContain('Доставка BTS');
+    expect(said.reply).toContain(formatMoney(250_000, 'ru'));
+    expect(said.reply).not.toContain(f.descriptionRu);
+  });
+
+  it('counts one message and two calls when it asks again, and drops what it wrote blind', async () => {
+    const c = await signIn(ru);
+    const f = await one();
+    const ai = t.edges.pickerAi;
+    ai.turns = [turn({ intent: 'info', about: [f.name], reply: 'Там кожа и дым.' })];
+    const chat = ai.chat.bind(ai);
+    let calls = 0;
+    ai.chat = async (input) => {
+      if (++calls > 1) throw new Error('provider down');
+      return chat(input);
+    };
+    try {
+      const said = await say(c, 'что за тот с чаем от вюиттона');
+      expect(said.messagesLeftToday).toBe(29);
+      expect(said.reply).toContain(f.descriptionRu);
+      const [row] = await t.db.select().from(pickerChats);
+      expect(row!.state.log).toHaveLength(1);
+    } finally {
+      ai.chat = chat;
+    }
+  });
+
+  it('asks again with the card when only the AI could read the name', async () => {
+    const c = await signIn(ru);
+    const f = await one();
+    const answer = turn({ intent: 'info', about: [f.name], reply: 'Чай и имбирь, очень свежо.' });
+    t.edges.pickerAi.turns = [answer, answer];
+    const said = await say(c, 'что за тот с чаем от вюиттона');
+    expect(t.edges.pickerAi.chats).toHaveLength(2);
+    expect(t.edges.pickerAi.chats[1]!.facts).toContain(`### ${f.name}`);
+    expect(said.reply).toBe('Чай и имбирь, очень свежо.');
+    expect(said.picks).toHaveLength(1);
+  });
+
+  it('answers with the card’s own words when the AI invents a number', async () => {
+    const c = await signIn(ru);
+    const f = await one();
+    t.edges.pickerAi.turns = [
+      turn({ intent: 'info', about: [f.name], money: ['price'], reply: 'Всего 77 000 сум!' }),
+    ];
+    const said = await say(c, 'Imagination сколько стоит');
+    expect(said.reply).not.toContain('77');
+    expect(said.reply).toContain(f.longevityRu);
+    expect(said.reply).toContain(f.descriptionRu);
   });
 });

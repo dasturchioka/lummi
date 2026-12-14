@@ -9,7 +9,18 @@ import type { Edges, PickerChatInput } from '../edges';
 import { redactFreeText } from '../edges';
 import type { Env } from '../env';
 import { describeError } from '../logging/describe-error';
+import {
+  byName,
+  factsBlock,
+  loadKnown,
+  mentioned,
+  moneyLines,
+  type Known,
+  type ShopNumbers,
+} from '../picker/knowledge';
 import { PickerService, type PickerFailure } from '../picker/picker.service';
+import { CatalogService } from '../catalog/catalog.service';
+import { SetsService } from '../sets/sets.service';
 import { chatLanguage, sanitizeChat, type ChatTurn } from '../picker/why';
 import { readSettings } from '../settings/settings.service';
 import { DB, EDGES, ENV } from '../tokens';
@@ -20,12 +31,26 @@ const HISTORY = 16;
 const TEXT_MAX = 300;
 /** After this many messages the pick is shown as soon as it can be, and buttons are offered. */
 const PATIENCE = 3;
+/** Fragrance cards sent with a turn, and shown under an answer. */
+const CARDS = 4;
 
 /** How a sent photo reads in the talk: the photo itself is never kept. */
 export const PHOTO_MARK = '📷';
 export type ChatPhoto = NonNullable<PickerChatInput['image']>;
 
 const EMPTY: PickerChatState = { history: [], slots: {}, sessionId: null, log: [] };
+
+/** The answer the server writes from a card when the AI's own did not pass. */
+function cardText(f: Known, lang: Language): string {
+  return fill(dictionaries[lang].bot.picker.card, {
+    name: f.name,
+    brand: f.brand,
+    description: f.description[lang],
+    notes: f.keyNotes[lang].join(', '),
+    longevity: f.longevity[lang],
+    when: f.whenToWear[lang],
+  });
+}
 
 type PickRun = () => Promise<{ ok: true; body: PickerResultDto } | PickerFailure>;
 
@@ -44,6 +69,8 @@ export interface ChatSink {
   offerSurvey(text: string, lang: Language): Promise<void>;
   /** Runs a pick and shows it; returns the shown pick's id, or null when nothing was shown. */
   pick(lang: Language, run: PickRun): Promise<number | null>;
+  /** The cards of the fragrances an answer is about: price and «open», no pick behind them. */
+  cards(lang: Language, picks: PickerResultDto['picks']): Promise<void>;
 }
 
 /** What one in-app turn produced. */
@@ -54,6 +81,8 @@ export interface AdvisorOutcome {
   fewMatches: boolean;
   clarificationsLeft: number;
   offerSurvey: boolean;
+  /** `picks` are cards of an answer, not a pick: they carry no session to refine. */
+  info: boolean;
 }
 
 /** The Mini App's sink: nothing is sent, the turn's outcome is gathered for the HTTP answer. */
@@ -65,7 +94,14 @@ export class CollectingSink implements ChatSink {
     fewMatches: false,
     clarificationsLeft: 0,
     offerSurvey: false,
+    info: false,
   };
+
+  cards(_lang: Language, picks: PickerResultDto['picks']): Promise<void> {
+    this.outcome.picks = picks;
+    this.outcome.info = true;
+    return Promise.resolve();
+  }
 
   thinking(): Promise<void> {
     return Promise.resolve();
@@ -123,6 +159,8 @@ export class PickerChat {
     @Inject(EDGES) private readonly edges: Edges,
     @Inject(PickerService) private readonly picker: PickerService,
     @Inject(PickerBot) private readonly bot: PickerBot,
+    @Inject(CatalogService) private readonly catalog: CatalogService,
+    @Inject(SetsService) private readonly sets: SetsService,
   ) {}
 
   async available(tx: DbOrTx): Promise<boolean> {
@@ -162,6 +200,7 @@ export class PickerChat {
       say: (t) => this.bot.send(chatId, t, []),
       offerSurvey: (t, lang) => this.offerButtons(chatId, lang, t),
       pick: (lang, run) => this.bot.pick(chatId, lang, run),
+      cards: (lang, picks) => this.bot.cards(chatId, lang, picks),
     };
     return this.serial(customerId, () => this.turn(sink, customerId, text, photo)).then(
       () => undefined,
@@ -180,11 +219,12 @@ export class PickerChat {
     customerId: number,
     text: string,
     photo?: ChatPhoto,
-  ): Promise<AdvisorOutcome & { sessionId: number | null }> {
+  ): Promise<Omit<AdvisorOutcome, 'info'>> {
     const sink = new CollectingSink();
     await this.serial(customerId, () => this.turn(sink, customerId, text, photo));
     const state = await this.load(this.db, customerId);
-    return { ...sink.outcome, sessionId: sink.outcome.sessionId ?? state.sessionId };
+    const { info, ...outcome } = sink.outcome;
+    return { ...outcome, sessionId: info ? null : (outcome.sessionId ?? state.sessionId) };
   }
 
   /** The state of the talk, as the app shows it after a reload. */
@@ -225,6 +265,8 @@ export class PickerChat {
       'picker.costPerCallSom',
       'picker.ai.timeoutMs',
       'shop.managerUsername',
+      'delivery.defaultTariff',
+      'pricing.freeDeliveryThreshold',
     ]);
     const state = await this.load(this.db, customerId);
     const dayStart = tashkentDayStart(formatLocalDate(tashkentDay(now))).getTime();
@@ -248,9 +290,52 @@ export class PickerChat {
 
     // reading a photo takes the model longer than reading a line
     const timeoutMs = s['picker.ai.timeoutMs'] * (photo ? 3 : 1);
-    const turn = await this.askAi(lang, state, timeoutMs, photo);
+    const known = await loadKnown(this.db, (ids) => this.catalog.listItems(ids));
+    const shop: ShopNumbers = {
+      sets: await this.sets.list(),
+      deliveryFee: s['delivery.defaultTariff'],
+      freeFrom: s['pricing.freeDeliveryThreshold'],
+    };
+    const named = mentioned(known, said);
+    const shown = await this.onScreen(known, state, customerId);
+    const focus = this.focus(known, state, named, shown);
+    const ask = (cards: Known[]) =>
+      this.askAi(lang, state, known, cards, shown, shop, timeoutMs, photo);
+    let turn = await ask(focus);
+    // the AI read a name the server did not: ask once more, with that card
+    const asked = (turn?.about ?? []).flatMap((n) => byName(known, n) ?? []);
+    const missing = asked.filter((f) => !focus.includes(f));
+    if (turn && turn.intent === 'info' && missing.length) {
+      // one message of the customer's day, but two calls of the month's money
+      const last = state.log.length - 1;
+      state.log[last] = {
+        at: state.log[last]!.at,
+        cost: state.log[last]!.cost + s['picker.costPerCallSom'],
+      };
+      await this.save(this.db, customerId, state);
+      const cards = [...asked, ...focus.filter((f) => !asked.includes(f))].slice(0, CARDS);
+      // what was written without the card is not an answer: the card's own words are, then
+      turn = (await ask(cards)) ?? { ...turn, reply: null };
+    }
     if (!turn) {
       await sink.offerSurvey(sink.surveyText(lang), lang);
+      return;
+    }
+    if (turn.intent === 'info') {
+      const meant = asked.length ? asked : named;
+      // «сколько стоит?» after a fragrance is about it; a delivery or set question is not
+      const priced = meant.length ? meant : turn.money.includes('price') ? focus.slice(0, 1) : [];
+      const lines = moneyLines(turn.money, priced, shop, lang);
+      // a sentence that did not pass the checks still gets an answer: the card's or the shop's words
+      const own = turn.reply ?? (meant[0] ? cardText(meant[0], lang) : null);
+      const text = [own, ...lines].filter(Boolean).join('\n') || t.other;
+      await this.reply(sink, customerId, state, text);
+      // the card goes under an answer about a fragrance named just now, not under every follow-up
+      if (meant.length && (named.length || missing.length))
+        await sink.cards(
+          lang,
+          meant.slice(0, 3).map((f) => ({ fragrance: f.item, why: null })),
+        );
       return;
     }
     if (turn.intent !== 'pick') {
@@ -383,13 +468,49 @@ export class PickerChat {
     await this.save(this.db, customerId, state);
   }
 
+  /** The fragrances of the pick on screen, in the order shown. */
+  private async onScreen(
+    known: readonly Known[],
+    state: PickerChatState,
+    customerId: number,
+  ): Promise<Known[]> {
+    if (state.sessionId === null) return [];
+    const profile = (await this.picker.me(customerId)).profile;
+    if (profile?.id !== state.sessionId) return [];
+    return profile.picks.flatMap((p) => known.find((f) => f.slug === p.fragrance.slug) ?? []);
+  }
+
+  /**
+   * The cards this turn is about: the ones named now; else the ones on screen, so «а второй?» has
+   * something to read, and the last one named in the talk.
+   */
+  private focus(
+    known: readonly Known[],
+    state: PickerChatState,
+    named: Known[],
+    shown: Known[],
+  ): Known[] {
+    if (named.length) return named.slice(0, CARDS);
+    const earlier = [...state.history]
+      .reverse()
+      .map((h) => mentioned(known, h.text))
+      .find((found) => found.length > 0);
+    return [...new Set([...shown.slice(0, 3), ...(earlier ?? [])])].slice(0, CARDS);
+  }
+
   private async askAi(
     lang: Language,
     state: PickerChatState,
+    known: readonly Known[],
+    cards: readonly Known[],
+    shown: readonly Known[],
+    shop: ShopNumbers,
     timeoutMs: number,
     photo?: ChatPhoto,
   ): Promise<ChatTurn | null> {
     let timer: NodeJS.Timeout | undefined;
+    const facts = factsBlock(cards, shown, shop, lang);
+    const catalog = known.map((f) => `${f.name} (${f.brand})`).join(', ');
     try {
       const raw = await Promise.race([
         this.edges.pickerAi.chat(
@@ -398,6 +519,8 @@ export class PickerChat {
             history: state.history,
             known: state.slots,
             shown: state.sessionId !== null,
+            catalog,
+            facts,
             ...(photo ? { image: photo } : {}),
           },
           timeoutMs,
@@ -406,7 +529,14 @@ export class PickerChat {
           timer = setTimeout(() => reject(new Error('picker AI timed out')), timeoutMs);
         }),
       ]);
-      return sanitizeChat(raw, lang);
+      // names and brands of the whole catalog are not «digits» or «Latin words» of the reply
+      return sanitizeChat(
+        raw,
+        lang,
+        facts,
+        known.flatMap((f) => [f.name, f.brand]),
+        known.map((f) => f.brand),
+      );
     } catch (e) {
       this.log.warn(`picker chat AI failed: ${(e as Error).message}`);
       return null;

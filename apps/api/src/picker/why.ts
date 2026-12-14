@@ -76,12 +76,40 @@ export function chatLanguage(text: string, saved: 'ru' | 'uz'): 'ru' | 'uz' {
 }
 
 export const CHAT_MAX_CHARS = 300;
+/** An answer from the cards (notes, longevity, prices) is longer than a line of talk. */
+export const CHAT_INFO_MAX_CHARS = 700;
 const SEEN_MAX_CHARS = 80;
+const ABOUT_MAX = 3;
+
+const numbers = (text: string): string[] => text.match(/\d+/g) ?? [];
+
+/** «30 ming», «30 тысяч», «85 000»: money, which the chat never writes (the server adds it). */
+const AMOUNT = /\d[\s\u00a0\u202f]*(ming|тыс|\d{3})/i;
+/** An original's brand in an answer needs the brand's line: «по мотивам» / «asosida». */
+const INSPIRED = /по мотивам|мотивам|asosida|ilhom|вдохнов/i;
+
+/**
+ * The text as the checks see it: the fragrances' own names taken out («No.4», «Molecule 02»,
+ * Latin names in a Russian line). Null when it carries money or a number the facts do not hold.
+ */
+function grounded(text: string, facts: string, names: readonly string[]): string | null {
+  let bare = text;
+  for (const name of [...names].sort((a, b) => b.length - a.length))
+    bare = bare.split(name).join(' ');
+  if (AMOUNT.test(bare)) return null;
+  const known = new Set(numbers(facts));
+  return numbers(bare).every((n) => known.has(n)) ? bare : null;
+}
 
 export interface ChatTurn {
   /** The AI's own words; null when they did not pass, then the server asks its own question. */
   reply: string | null;
-  intent: 'pick' | 'manager' | 'other';
+  /** `info`: a question about a fragrance, a price, a set or delivery, answered in `reply`. */
+  intent: 'pick' | 'info' | 'manager' | 'other';
+  /** The catalog fragrances the customer asks about, by name, as the AI read them. */
+  about: string[];
+  /** Which money lines the server must add under the reply; the AI never writes them itself. */
+  money: ('price' | 'sets' | 'delivery')[];
   ready: boolean;
   freshSearch: boolean;
   slots: Partial<PickerAnswers>;
@@ -93,18 +121,23 @@ const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined 
   list.includes(v as T) ? (v as T) : undefined;
 
 /** One chat turn as the AI answered it, checked field by field; null when it is no object. */
-export function sanitizeChat(raw: unknown, lang: 'ru' | 'uz'): ChatTurn | null {
+export function sanitizeChat(
+  raw: unknown,
+  lang: 'ru' | 'uz',
+  facts = '',
+  names: readonly string[] = [],
+  brands: readonly string[] = [],
+): ChatTurn | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const r = raw as Record<string, unknown>;
   const text = typeof r['reply'] === 'string' ? r['reply'].replace(/\s+/g, ' ').trim() : '';
+  const intent = oneOf(['pick', 'info', 'manager', 'other'] as const, r['intent']) ?? 'pick';
+  const max = intent === 'info' || intent === 'other' ? CHAT_INFO_MAX_CHARS : CHAT_MAX_CHARS;
+  const bare = text !== '' && text.length <= max ? grounded(text, facts, names) : null;
+  const unattributed =
+    intent === 'info' && !INSPIRED.test(text) && brands.some((b) => text.includes(b));
   const reply =
-    text !== '' &&
-    text.length <= CHAT_MAX_CHARS &&
-    !/\d/.test(text) &&
-    !hasBannedWord(text) &&
-    inLanguage(text, lang)
-      ? text
-      : null;
+    bare !== null && !unattributed && !hasBannedWord(bare) && inLanguage(bare, lang) ? text : null;
   const audience = oneOf(PICKER_AUDIENCES, r['audience']);
   const season = oneOf(PICKER_SEASONS, r['season']);
   const intensity = oneOf(PICKER_INTENSITIES, r['intensity']);
@@ -116,7 +149,13 @@ export function sanitizeChat(raw: unknown, lang: 'ru' | 'uz'): ChatTurn | null {
   return {
     reply,
     seen: label && label.length <= SEEN_MAX_CHARS && !/https?:|@/i.test(label) ? label : null,
-    intent: oneOf(['pick', 'manager', 'other'] as const, r['intent']) ?? 'pick',
+    intent,
+    about: Array.isArray(r['about'])
+      ? r['about'].filter((n): n is string => typeof n === 'string').slice(0, ABOUT_MAX)
+      : [],
+    money: (['price', 'sets', 'delivery'] as const).filter(
+      (k) => Array.isArray(r['money']) && (r['money'] as unknown[]).includes(k),
+    ),
     ready: r['ready'] === true,
     freshSearch: r['fresh_search'] === true,
     slots: {

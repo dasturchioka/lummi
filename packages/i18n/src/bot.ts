@@ -16,6 +16,13 @@ export const botMessages = defineMessages(
         inspired: 'по мотивам {brand}',
         after: 'Понравилось что-нибудь? Напишите, что изменить, или нажмите кнопку.',
         afterButtons: 'Понравилось что-нибудь? Если хотите другое, нажмите кнопку.',
+        sizeLine: '{ml} мл — {price}',
+        priceLine: '{name}: {sizes}',
+        setLine: 'Набор «{name}» — {price}',
+        deliveryLine:
+          'Доставка BTS — {fee} (в некоторых регионах отличается), от {from} бесплатно.',
+        soldOutNow: 'сейчас нет в наличии',
+        card: '{name} — по мотивам {brand}. {description} Ноты: {notes}. Стойкость {longevity}. Когда носить: {when}',
         chatGreeting:
           'Здравствуйте! Добро пожаловать в LUMMI 🤍\nРасскажите, какой аромат вы ищете: себе или в подарок?',
         manager: 'С этим поможет менеджер: {manager}',
@@ -319,6 +326,13 @@ export const botMessages = defineMessages(
         inspired: '{brand} asosida',
         after: 'Birortasi yoqdimi? Nimani oʻzgartirishni yozing yoki tugmani bosing.',
         afterButtons: 'Birortasi yoqdimi? Boshqasini koʻrish uchun tugmani bosing.',
+        sizeLine: '{ml} ml — {price}',
+        priceLine: '{name}: {sizes}',
+        setLine: '«{name}» toʻplami — {price}',
+        deliveryLine:
+          'BTS yetkazib berish — {fee} (baʼzi viloyatlarda boshqacha), {from} dan boshlab bepul.',
+        soldOutNow: 'hozircha qolmagan',
+        card: '{name} — {brand} asosida. {description} Notalari: {notes}. Turgʻunligi {longevity}. Qachon taqiladi: {when}',
         chatGreeting:
           'Assalomu alaykum! LUMMI ga xush kelibsiz 🤍\nQanday atir qidiryapsiz: oʻzingizgami yoki sovgʻagami?',
         manager: 'Bu boʻyicha menejerimiz yordam beradi: {manager}',

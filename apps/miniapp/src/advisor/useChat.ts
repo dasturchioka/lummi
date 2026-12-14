@@ -141,7 +141,7 @@ export function useChat(onDisabled: () => void, notes: ChatNotes) {
 
   /** «Свежее / Дешевле / Ещё» on the latest cards: a refinement of the same pick. */
   const refine = async (kind: RefineKind) => {
-    const last = [...items].reverse().find((i) => i.kind === 'picks');
+    const last = [...items].reverse().find((i) => i.kind === 'picks' && i.sessionId !== null);
     if (busy.current || last?.kind !== 'picks' || last.sessionId === null) return;
     busy.current = true;
     setWaiting(true);
