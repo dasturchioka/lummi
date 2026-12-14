@@ -1,4 +1,18 @@
-import { auditLog, customers, eq, pickerChats, pickerSessions, referralAttempts } from '@lummi/db';
+import {
+  auditLog,
+  certificateCodes,
+  certificates,
+  customers,
+  eq,
+  holidayCampaigns,
+  pickerChats,
+  pickerSessions,
+  pointsEntries,
+  pointsLots,
+  promoCodes,
+  referralAttempts,
+  settings,
+} from '@lummi/db';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { apiContract } from '@lummi/contracts';
 import { signContact } from '@lummi/contracts/sign-contact';
@@ -198,6 +212,125 @@ describe('share contact', () => {
     expect((await t.db.select().from(pickerSessions))[0]!.customerId).toBe(oldRow!.id);
     expect((await t.db.select().from(referralAttempts))[0]!.inviteeId).toBe(oldRow!.id);
     expect(await t.db.select().from(pickerChats)).toHaveLength(0);
+  });
+
+  describe('relinks a new account that already has Club gifts (the Club is on)', () => {
+    const later = () => new Date(t.edges.clock.now().getTime() + 30 * 24 * 3600 * 1000);
+    const idOf = async (telegramId: number) =>
+      (await t.db.select().from(customers).where(eq(customers.telegramId, telegramId)))[0]!.id;
+
+    /** The old account with a phone, and the new one still without it. Both got a welcome gift. */
+    async function twoAccounts() {
+      await t.db
+        .insert(settings)
+        .values({ key: 'club.enabled', value: true, updatedAt: t.edges.clock.now() });
+      const old = await t.signIn(ali);
+      await old.client.me.shareContact({ body: { proof: contact() } });
+      const fresh = await t.signIn(vali);
+      return { fresh, oldId: await idOf(ali.id), freshId: await idOf(vali.id) };
+    }
+
+    const certificateCode = async () =>
+      (
+        await t.db
+          .insert(certificateCodes)
+          .values({ code: 'LUMMI50', amount: 50_000, validDays: 30, activationLimit: 10 })
+          .returning()
+      )[0]!.id;
+    const giveCertificate = (customerId: number, codeId: number) =>
+      t.db.insert(certificates).values({
+        customerId,
+        codeId,
+        source: 'uzum_code',
+        amount: 50_000,
+        issuedAt: t.edges.clock.now(),
+        expiresAt: later(),
+      });
+    const holiday = async () =>
+      (
+        await t.db
+          .insert(holidayCampaigns)
+          .values({
+            name: 'Bayram',
+            startsOn: '2027-03-08',
+            endsOn: '2027-03-10',
+            audience: 'all',
+            benefit: 'fixed',
+            value: 10_000,
+            textRu: 'r',
+            textUz: 'u',
+          })
+          .returning()
+      )[0]!.id;
+    const giveHolidayCode = (customerId: number, holidayCampaignId: number, code: string) =>
+      t.db.insert(promoCodes).values({
+        code,
+        kind: 'fixed',
+        amount: 10_000,
+        active: false,
+        customerId,
+        holidayCampaignId,
+      });
+
+    const relink = (fresh: Awaited<ReturnType<typeof twoAccounts>>['fresh']) =>
+      fresh.client.me.shareContact({ body: { proof: contact({ userId: vali.id }) } });
+
+    it('keeps one welcome gift and moves everything else to the older record', async () => {
+      const { fresh, oldId, freshId } = await twoAccounts();
+      const [gift] = await t.db
+        .insert(pointsLots)
+        .values({
+          customerId: freshId,
+          kind: 'manual',
+          amount: 7_000,
+          remaining: 7_000,
+          availableAt: t.edges.clock.now(),
+          expiresAt: later(),
+        })
+        .returning();
+      await t.db.insert(pointsEntries).values({
+        customerId: freshId,
+        kind: 'adjust',
+        delta: 7_000,
+        lotId: gift!.id,
+        reason: 'gift',
+        actorType: 'staff',
+        actorId: 1,
+      });
+      await giveCertificate(freshId, await certificateCode());
+      await giveHolidayCode(freshId, await holiday(), 'BAYRAM-NEW');
+
+      expect((await relink(fresh)).status).toBe(200);
+
+      const lots = await t.db.select().from(pointsLots);
+      expect(lots.map((l) => [l.customerId, l.kind]).sort()).toEqual([
+        [oldId, 'manual'],
+        [oldId, 'welcome'],
+      ]);
+      const entries = await t.db.select().from(pointsEntries);
+      expect(entries.map((e) => [e.customerId, e.delta]).sort()).toEqual([
+        [oldId, 5_000],
+        [oldId, 7_000],
+      ]);
+      expect((await t.db.select().from(certificates))[0]!.customerId).toBe(oldId);
+      expect((await t.db.select().from(promoCodes))[0]!.customerId).toBe(oldId);
+    });
+
+    it("drops the new record's duplicate certificate and holiday code", async () => {
+      const { fresh, oldId, freshId } = await twoAccounts();
+      const codeId = await certificateCode();
+      const campaignId = await holiday();
+      await giveCertificate(oldId, codeId);
+      await giveCertificate(freshId, codeId);
+      await giveHolidayCode(oldId, campaignId, 'BAYRAM-OLD');
+      await giveHolidayCode(freshId, campaignId, 'BAYRAM-NEW');
+
+      expect((await relink(fresh)).status).toBe(200);
+
+      expect((await t.db.select().from(certificates)).map((c) => c.customerId)).toEqual([oldId]);
+      expect((await t.db.select().from(promoCodes)).map((c) => c.code)).toEqual(['BAYRAM-OLD']);
+      expect(await t.db.select().from(customers)).toHaveLength(1);
+    });
   });
 
   it('keeps the phone unique: two customers never share one', async () => {

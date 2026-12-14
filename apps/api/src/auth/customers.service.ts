@@ -265,6 +265,7 @@ export const broadcastReachableSql = sql`(${customers.botBlocked} = false and ${
  * Orders and data consent never move: only a record without a phone is merged away, and an order
  * needs the account phone (#23), so such a record has neither. Nor a date of birth or a birthday
  * coupon (#30): entering the date needs the account phone, and the job issues only to such records.
+ * It can hold Club gifts and a holiday code, though (`moveGifts`).
  */
 export async function moveCustomerData(
   tx: DbOrTx,
@@ -274,6 +275,7 @@ export async function moveCustomerData(
 ): Promise<void> {
   await moveCartData(tx, fromId, toId, now);
   await moveTraces(tx, fromId, toId);
+  await moveGifts(tx, fromId, toId);
   // Favourites (#45): the older record keeps its own; the rest join it, a repeat counts once.
   await tx.execute(sql`
     insert into favourites (customer_id, kind, fragrance_id, created_at)
@@ -322,6 +324,37 @@ async function moveTraces(tx: DbOrTx, fromId: number, toId: number): Promise<voi
   await tx.execute(
     sql`update referral_attempts set invitee_id = ${toId} where invitee_id = ${fromId}`,
   );
+}
+
+/**
+ * What a record without a phone can be given: Club points, a certificate, a holiday code. All of it
+ * moves, except what the older record must not hold twice. The welcome gift is for a new customer,
+ * and this one is not new. A certificate is one per customer and never for one with orders.
+ */
+async function moveGifts(tx: DbOrTx, fromId: number, toId: number): Promise<void> {
+  await tx.execute(sql`
+    delete from points_entries where lot_id in
+      (select id from points_lots where customer_id = ${fromId} and kind = 'welcome')
+  `);
+  await tx.execute(sql`delete from points_lots where customer_id = ${fromId} and kind = 'welcome'`);
+  await tx.execute(sql`update points_lots set customer_id = ${toId} where customer_id = ${fromId}`);
+  await tx.execute(
+    sql`update points_entries set customer_id = ${toId} where customer_id = ${fromId}`,
+  );
+  await tx.execute(sql`
+    delete from certificates where customer_id = ${fromId} and (
+      exists (select 1 from certificates where customer_id = ${toId})
+      or exists (select 1 from orders where customer_id = ${toId})
+    )
+  `);
+  await tx.execute(
+    sql`update certificates set customer_id = ${toId} where customer_id = ${fromId}`,
+  );
+  await tx.execute(sql`
+    delete from promo_codes where customer_id = ${fromId} and holiday_campaign_id in
+      (select holiday_campaign_id from promo_codes where customer_id = ${toId})
+  `);
+  await tx.execute(sql`update promo_codes set customer_id = ${toId} where customer_id = ${fromId}`);
 }
 
 /** A lost race on the phone's unique index, or a deadlock between two relinks: run the transaction again. */
