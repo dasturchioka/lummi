@@ -93,6 +93,7 @@ function useToast() {
     <div
       role="status"
       aria-live="polite"
+      data-chrome=""
       className="pointer-events-none fixed inset-x-0 z-30 flex justify-center px-4"
       style={{ bottom: 'calc(max(12px, var(--safe-b, 0px)) + 82px)' }}
     >

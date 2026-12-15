@@ -44,6 +44,7 @@ export function Screen({
 }) {
   return (
     <main
+      data-bleed={bleed || undefined}
       className="screen-enter mx-auto flex min-h-[var(--tg-viewport-stable-height,100dvh)] w-full max-w-[520px] flex-col"
       style={{
         paddingBottom:
@@ -115,6 +116,7 @@ function Dock({ children, bleed }: { children: ReactNode; bleed: boolean }) {
   return (
     <div
       ref={ref}
+      data-chrome=""
       className="sticky bottom-0 z-20 mt-auto border-t border-line bg-ground pt-2.5"
       style={{
         paddingLeft: GUTTER_L,
@@ -143,8 +145,9 @@ function StickyHeader({ children, bleed }: { children: ReactNode; bleed: boolean
   }, []);
   return (
     <>
-      <div ref={sentinel} aria-hidden="true" className="h-px -mb-px" />
+      <div ref={sentinel} data-chrome="" aria-hidden="true" className="h-px -mb-px" />
       <div
+        data-chrome=""
         className={`sticky top-0 z-20 border-b bg-ground transition-colors duration-200 ${
           under ? 'border-line' : 'border-transparent'
         }`}
@@ -207,9 +210,10 @@ function StickyFooter({
   }, []);
   return (
     <>
-      <div ref={mark} aria-hidden="true" />
+      <div ref={mark} data-chrome="" aria-hidden="true" />
       <div
         ref={footer}
+        data-chrome=""
         data-under={under || undefined}
         className="relative bottom-0 z-20 bg-ground pt-3 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-line before:opacity-0 before:transition-opacity before:duration-200 data-[under]:before:opacity-100 [@media(min-height:680px)]:sticky"
         style={{

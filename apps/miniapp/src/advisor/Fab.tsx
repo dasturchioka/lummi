@@ -44,6 +44,7 @@ export default function AdvisorFab() {
         aria-haspopup="dialog"
         aria-label={advisorMessages[language].advisor.fab}
         data-testid="advisor-fab"
+        data-chrome=""
         className="fixed z-30 grid size-14 place-items-center rounded-pill bg-bar text-sage shadow-[0_8px_24px_rgba(42,42,42,0.22),inset_0_0_0_1px_rgba(154,165,146,0.4)] transition-[scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.94] motion-safe:animate-[fade-in_0.24s_ease-out]"
         style={{
           right: 'max(16px, calc((100vw - 520px) / 2 + 16px), var(--safe-r, 0px))',

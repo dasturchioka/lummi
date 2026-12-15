@@ -122,7 +122,7 @@ async function main() {
               { timeout: 20_000 },
             );
           await page.evaluate(() => document.fonts.ready);
-          await page.waitForTimeout(screen.act ? 450 : 150); // sheets finish rising
+          await page.waitForTimeout(450); // sheets finish rising, and the screen's blocks finish settling in
           if (screen.fullPage) {
             // Grow the viewport to the page so fixed parts (the tab bar) sit at its real bottom
             // instead of floating over the middle of a stitched capture.

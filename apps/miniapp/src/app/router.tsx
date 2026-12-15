@@ -10,7 +10,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { SEARCH_QUERY_MAX } from '@lummi/contracts/constants';
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { showBackButton } from '../lib/back-button';
 import { useKeyboardOpen } from '../lib/keyboard';
 import { goBackOrCatalog } from '../lib/navigation';
@@ -58,7 +58,10 @@ function Shell() {
 
   return (
     <>
-      <Outlet />
+      {/* Keyed by the screen on show: a screen reached from another one of its own kind (a fragrance from a fragrance's rail) opens afresh and plays its entrance. */}
+      <Fragment key={pathname}>
+        <Outlet />
+      </Fragment>
       <ShopNoteHost tabBar={showTabBar && !keyboardOpen} screen={pathname} />
       {showTabBar ? <TabBar badges={{ cart: cartCount }} hidden={keyboardOpen} /> : null}
     </>

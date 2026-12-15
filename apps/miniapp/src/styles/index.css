@@ -432,17 +432,59 @@
 }
 
 /*
- * A screen opens softly: a short fade with a small rise. No fill mode, so nothing is left
- * transformed afterwards and the sticky and fixed parts behave as before. It starts part-visible:
+ * A screen opens block by block: each content block of the page (a direct child of `Screen`'s
+ * <main>) fades in and settles up 10 px, the next one 40 ms after it, six blocks at most. The same
+ * rule plays for a block that arrives later, so a list or a card replacing its skeleton comes in
+ * the same way instead of popping. The animation sits on the blocks, never on <main>: a transform
+ * on <main> would turn it into the containing block of the fixed parts inside (the advisor
+ * button) while it runs. The sticky header, footer and dock, and anything fixed, carry
+ * `data-chrome` and stay still. On a `bleed` screen the first block (Home's top block) only
+ * fades, so no gap opens above it while the sheet slides up over it.
+ * `backwards` fill and no end state: nothing is left transformed afterwards. It starts part-visible:
  * a hidden webview holds an animation at its first frame, and the screen must not be blank there.
+ * In the components layer so a block's own `animate-*` class wins; reduced motion is the
+ * global rule above (no movement at all).
  */
 @keyframes screen-in {
   from {
-    opacity: 0.4;
+    opacity: 0.3;
+    transform: translateY(10px);
   }
 }
-.screen-enter {
-  animation: screen-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
+@keyframes screen-fade {
+  from {
+    opacity: 0.3;
+  }
+}
+@layer components {
+  .screen-enter > :where(:not([data-chrome])) {
+    animation: screen-in 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .screen-enter[data-bleed] > :where(:first-child:not([data-chrome])) {
+    animation-name: screen-fade;
+  }
+  .screen-enter > :where(:not([data-chrome]):nth-child(2)) {
+    animation-delay: 40ms;
+  }
+  .screen-enter > :where(:not([data-chrome]):nth-child(3)) {
+    animation-delay: 80ms;
+  }
+  .screen-enter > :where(:not([data-chrome]):nth-child(4)) {
+    animation-delay: 120ms;
+  }
+  .screen-enter > :where(:not([data-chrome]):nth-child(5)) {
+    animation-delay: 160ms;
+  }
+  .screen-enter > :where(:not([data-chrome]):nth-child(n + 6)) {
+    animation-delay: 200ms;
+  }
+}
+/* The floating tab bar comes up with the first screen, and again when a tab screen returns to it. */
+@keyframes tabbar-in {
+  from {
+    opacity: 0.3;
+    transform: translateY(12px);
+  }
 }
 /* A photo comes in once it has arrived, over its slot's ground. */
 .photo-fade {
