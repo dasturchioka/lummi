@@ -1,0 +1,2 @@
+ALTER TABLE "discovery_set" DROP CONSTRAINT "discovery_set_vial_ml_check";--> statement-breakpoint
+ALTER TABLE "discovery_set" ADD CONSTRAINT "discovery_set_vial_ml_check" CHECK ("discovery_set"."vial_ml" in (5, 10, 30));

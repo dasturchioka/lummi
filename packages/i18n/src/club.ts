@@ -1,0 +1,113 @@
+import { defineMessages } from './define';
+
+/**
+ * Profile «LUMMI Club» (TZ Etap 2 §2.4, ADR 0050). Its own namespace (`@lummi/i18n/club`), imported
+ * only by the lazy Profile, so the Mini App's first screen does not carry it. Keys must match in
+ * both languages or typecheck fails. Tier names come from the owner's settings, never from here.
+ */
+export const clubMessages = defineMessages(
+  {
+    club: {
+      title: 'LUMMI Club',
+      tier: 'Ваш уровень: {name}',
+      noTier: 'Уровень — с первого заказа',
+      cashback: '{percent}% баллами',
+      toNext: 'Ещё {amount} — и вы {name}: {percent}% баллами',
+      downgrade: 'Если покупок не станет больше, {date} уровень снизится',
+      balance: 'Баллы',
+      balanceHint: 'Оплата до {percent}% товаров',
+      welcomeHint: '{amount} приветственных — от {min}',
+      pending: 'Скоро придут: {amount}',
+      pendingOn: 'Скоро придут: {amount} · {date}',
+      endingSoon: 'Сгорят {amount}: баллы действуют до {date}',
+      certificate: 'Сертификат на {amount}',
+      certificateTerms: 'Флакон 30 или 50 мл · до {date}',
+      history: 'История баллов',
+      order: 'заказ № {number}',
+      reason: {
+        purchase: 'Покупка',
+        welcome: 'Приветственные баллы',
+        review: 'Отзыв',
+        order: 'Оплата заказа',
+        order_released: 'Возврат за отменённый заказ',
+        expired: 'Срок действия закончился',
+        manual: 'Начислено вручную',
+        referral: 'Подарок за приглашение друга',
+      },
+      kind: {
+        earn: 'Начисление',
+        spend: 'Списание',
+        release: 'Возврат',
+        expire: 'Сгорели',
+        clawback: 'Удержание',
+        adjust: 'Корректировка',
+      },
+    },
+    referral: {
+      title: 'Другу {amount} в подарок',
+      lead: 'И вам — {points} баллами',
+      button: 'Поделиться ссылкой',
+      copied: 'Ссылка скопирована',
+      opened: 'Открыли',
+      ordered: 'Заказали',
+      rewarded: 'Баллы получены',
+      note: 'Первый заказ друга от {min} · баллы через {days} дн. после доставки',
+      friendGift: 'Подарок от друга: {amount} на первый заказ от {min}, до {date} включительно.',
+      shareText: 'Узнай свой аромат LUMMI. {amount} в подарок на первый заказ',
+      card: { title: 'Подарок от друга', amount: '{amount}', sub: 'на первый заказ в LUMMI.' },
+    },
+  },
+  {
+    club: {
+      title: 'LUMMI Club',
+      tier: 'Darajangiz: {name}',
+      noTier: 'Daraja — 1-buyurtmadan',
+      cashback: '{percent}% ball',
+      toNext: 'Yana {amount} — va siz {name}: {percent}% ball',
+      downgrade: 'Xaridlar oshmasa, {date} kuni daraja pasayadi',
+      balance: 'Ballar',
+      balanceHint: 'Narxning {percent}% gacha toʻlash mumkin',
+      welcomeHint: '{amount} sovgʻa ball — {min}dan',
+      pending: 'Tez orada keladi: {amount}',
+      pendingOn: 'Tez orada keladi: {amount} · {date}',
+      endingSoon: '{amount} ball kuyadi: {date} gacha amal qiladi',
+      certificate: '{amount} sertifikat',
+      certificateTerms: '30 yoki 50 ml flakonga · {date}gacha',
+      history: 'Ballar tarixi',
+      order: '№ {number} buyurtma',
+      reason: {
+        purchase: 'Xarid',
+        welcome: 'Xush kelibsiz ballari',
+        review: 'Sharh',
+        order: 'Buyurtma uchun toʻlov',
+        order_released: 'Bekor qilingan buyurtma uchun qaytarish',
+        expired: 'Amal qilish muddati tugadi',
+        manual: 'Qoʻlda qoʻshildi',
+        referral: 'Doʻstni taklif qilgani uchun sovgʻa',
+      },
+      kind: {
+        earn: 'Qoʻshildi',
+        spend: 'Yechildi',
+        release: 'Qaytarildi',
+        expire: 'Kuydi',
+        clawback: 'Ushlab qolindi',
+        adjust: 'Tuzatish',
+      },
+    },
+    referral: {
+      title: 'Doʻstingizga {amount} sovgʻa',
+      lead: 'Sizga ham {points} ball',
+      button: 'Havolani ulashish',
+      copied: 'Havola nusxalandi',
+      opened: 'Ochdi',
+      ordered: 'Buyurtma berdi',
+      rewarded: 'Ball olindi',
+      note: 'Doʻstingiz buyurtmasi {min}dan · ball yetkazilgandan {days} kun keyin',
+      friendGift:
+        'Doʻstdan sovgʻa: {min} dan birinchi buyurtmaga {amount}, {date} kuni oxirigacha.',
+      shareText: 'LUMMI atiringni top. Birinchi buyurtmaga {amount} sovgʻa',
+      card: { title: 'Doʻstdan sovgʻa', amount: '{amount}', sub: 'LUMMI’da birinchi buyurtmaga.' },
+    },
+  },
+);
+export type ClubMessages = (typeof clubMessages)['ru'];
