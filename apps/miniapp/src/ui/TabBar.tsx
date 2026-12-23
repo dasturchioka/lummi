@@ -49,6 +49,7 @@ export function TabBar({
   return (
     <nav
       aria-label="LUMMI"
+      data-tabbar={floating || undefined}
       inert={hidden || undefined}
       className={`z-30 mx-auto flex h-[var(--tabbar-h)] max-w-[480px] items-center rounded-pill bg-bar px-1 shadow-[inset_0_0_0_1px_var(--c-line)] transition-[translate,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] select-none ${
         floating ? 'animate-[tabbar-in_260ms_cubic-bezier(0.16,1,0.3,1)_80ms_backwards]' : ''

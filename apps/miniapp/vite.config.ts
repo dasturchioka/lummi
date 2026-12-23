@@ -9,8 +9,8 @@ const apiTarget = `http://127.0.0.1:${process.env.API_PORT ?? 4000}`;
 const proxy = { '/api': { target: apiTarget, rewrite: (p: string) => p.replace(/^\/api/, '') } };
 
 /**
- * index.html paints the page ground before the stylesheet loads (no white flash on a dark
- * phone). The colours come from tokens.css, the one place they live, so they cannot drift.
+ * index.html paints the page ground and the opening before the stylesheet loads (no white flash
+ * on a dark phone). The colours come from tokens.css, the one place they live, so they cannot drift.
  */
 function tokensInHtml(): Plugin {
   return {
@@ -21,7 +21,10 @@ function tokensInHtml(): Plugin {
         const css = readFileSync(new URL('./src/styles/tokens.css', import.meta.url), 'utf8');
         return html
           .replaceAll('%GROUND_LIGHT%', tokenValue(css, 'light', '--c-ground'))
-          .replaceAll('%GROUND_DARK%', tokenValue(css, 'dark', '--c-ground'));
+          .replaceAll('%GROUND_DARK%', tokenValue(css, 'dark', '--c-ground'))
+          .replaceAll('%INK_LIGHT%', tokenValue(css, 'light', '--c-ink'))
+          .replaceAll('%INK_DARK%', tokenValue(css, 'dark', '--c-ink'))
+          .replaceAll('%SAGE%', tokenValue(css, 'light', '--c-sage'));
       },
     },
   };

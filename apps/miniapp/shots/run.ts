@@ -106,6 +106,7 @@ async function main() {
             state: 'attached',
             timeout: 20_000,
           });
+          await page.waitForSelector('#splash', { state: 'detached', timeout: 20_000 });
           // A lazy route renders nothing until its chunk arrives; every screen is a `Screen` (<main>).
           await page.waitForSelector('main', { state: 'attached', timeout: 20_000 });
           // The component gallery shows skeletons on purpose; everywhere else they mean "loading".
@@ -122,13 +123,13 @@ async function main() {
               { timeout: 20_000 },
             );
           await page.evaluate(() => document.fonts.ready);
-          await page.waitForTimeout(450); // sheets finish rising, and the screen's blocks finish settling in
+          await page.waitForTimeout(1400); // sheets finish rising, and the screen's pieces finish coming in
           if (screen.fullPage) {
             // Grow the viewport to the page so fixed parts (the tab bar) sit at its real bottom
             // instead of floating over the middle of a stitched capture.
             const height = await page.evaluate(() => document.documentElement.scrollHeight);
             await page.setViewportSize({ width, height: Math.max(844, height) });
-            await page.waitForTimeout(100);
+            await page.waitForTimeout(1400); // the pieces the taller viewport has just reached
           }
           const file = resolve(outDir, `${screen.id}-${theme}-${lang}.png`);
           await page.screenshot({ path: file, fullPage: screen.fullPage ?? false });

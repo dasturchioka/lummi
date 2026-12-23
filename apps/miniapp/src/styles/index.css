@@ -478,6 +478,15 @@
   .screen-enter > :where(:not([data-chrome]):nth-child(n + 6)) {
     animation-delay: 200ms;
   }
+  /* reveal.ts brings the blocks in instead, each as it is reached. */
+  html[data-reveal] .screen-enter > * {
+    animation: none;
+  }
+  /* Under the opening the first screen waits, and comes in as it lifts. */
+  html[data-splash] .screen-enter > *,
+  html[data-splash] [data-tabbar] {
+    animation-play-state: paused;
+  }
 }
 /* The floating tab bar comes up with the first screen, and again when a tab screen returns to it. */
 @keyframes tabbar-in {

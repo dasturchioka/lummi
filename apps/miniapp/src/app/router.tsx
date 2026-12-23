@@ -32,9 +32,12 @@ function Shell() {
   const router = useRouter();
   // Subscribed: `router.state` read directly does not re-render the shell on navigation, so a task
   // screen opened from another screen (an order → its payment) kept the tab bar over its dock. The
-  // resolved location is the screen on show: a lazy route keeps the previous screen until its
-  // chunk arrives, and the tab bar changes with the screen, not a beat before it.
-  const pathname = useRouterState({ select: (s) => (s.resolvedLocation ?? s.location).pathname });
+  // last match is the screen on show: a lazy route keeps the previous screen until its chunk
+  // arrives, and the tab bar changes with the screen, not a beat before it. (`resolvedLocation`
+  // comes a render later: keyed by it, every screen mounted twice, under a running transition.)
+  const pathname = useRouterState({
+    select: (s) => s.matches.at(-1)?.pathname ?? s.location.pathname,
+  });
   const isRoot = TAB_ROOTS.includes(pathname);
   // The fragrance card (it carries its own dock, also on its fixtures), the search, the checkout and the payment screen are task screens: no tab bar.
   const showTabBar =

@@ -28,6 +28,8 @@ import { PhotoActions, UzumButton } from '../../ui/ProductActions';
 import { Screen } from '../../ui/Screen';
 import { StepUpRow, VolumeStatus, VolumeTiles } from '../../ui/VolumeTiles';
 import { Photo } from '../../ui/Photo';
+import { carriedPhoto } from '../../lib/page-motion';
+import { Carried } from './Carried';
 import { useDisclaimer } from '../../content/disclaimer';
 
 const TIME_ICON = {
@@ -82,17 +84,21 @@ function Gallery({
     }
   }, [ready, hash, card.volumes]);
 
-  // The first photo paints as it arrives; a replacement waits until it is decoded, then fades in.
-  const hidden = failed || (leaving !== null && !ready);
+  // The first photo paints as it arrives; over another one (the volume it replaces, or the photo
+  // carried from the tapped card) it waits until it is decoded, then fades in.
+  const over = leaving !== null || carriedPhoto(card.slug) !== undefined;
+  const hidden = failed || (over && !ready);
   return (
     <div
       className="relative aspect-[3/4] overflow-hidden rounded-card bg-photo"
+      data-flakon-hero={card.slug}
       // Screenshots wait for the photo, as they wait for skeletons.
       data-skeleton={shown && !ready && !failed ? '' : undefined}
     >
       <div className="absolute inset-0 grid place-items-center text-faint" aria-hidden="true">
         <BottleIcon size={56} />
       </div>
+      {failed ? null : <Carried slug={card.slug} />}
       {leaving ? (
         <Photo
           key={`leaving-${leaving}`}

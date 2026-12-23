@@ -8,6 +8,7 @@ import { applyInitialTheme } from './lib/prefs';
 import { routeForStartParam, routeParts } from './lib/startapp';
 import { bootTelegram, launchStartParam, telegramReady } from './lib/telegram';
 import './styles/index.css';
+import './styles/page-motion.css';
 
 applyInitialTheme();
 
@@ -37,6 +38,8 @@ async function main() {
     </StrictMode>,
   );
   telegramReady();
+  dispatchEvent(new Event('lummi:up')); // the opening (index.html) may lift
+  void import('./lib/motion').then((m) => m.startMotion(router)).catch(() => undefined);
 }
 
 void main();

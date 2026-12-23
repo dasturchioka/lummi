@@ -8,6 +8,8 @@ import { CART_KEY, useAddToCart } from '../cart/queries';
 import { hapticSuccess } from '../lib/telegram';
 import { api } from '../lib/api';
 import { goBackOrCatalog } from '../lib/navigation';
+import { PAGE_MS } from '../lib/page-motion';
+import { pageMoving } from '../lib/page-moving';
 import { usePrefs } from '../lib/prefs';
 import { shareFragrance } from '../lib/share';
 import { Button } from '../ui/Button';
@@ -15,17 +17,24 @@ import { BottleIcon } from '../ui/icons';
 import { Screen } from '../ui/Screen';
 import { Skeleton } from '../ui/Skeleton';
 import { EmptyState, ErrorState } from '../ui/States';
+import { Carried } from './fragrance/Carried';
 import { FragranceView } from './fragrance/FragranceView';
 import { Similar } from './fragrance/Similar';
 import { ReviewsBlock } from './reviews/ReviewsBlock';
 
 /** The card's own shape while it loads (photo, lockup, text, icon row, tiles, dock), so nothing jumps. */
-function Loading() {
+function Loading({ slug }: { slug: string }) {
   return (
     <Screen tabBar={false} dock={<Skeleton className="h-12 w-full" />}>
       <div className="flex flex-col pt-3 pb-7" aria-busy="true">
         {/* The photo slot in its own placeholder colour, so the photo arrives without a flash. */}
-        <div aria-hidden="true" className="aspect-[3/4] w-full rounded-card bg-photo" />
+        <div
+          aria-hidden="true"
+          data-flakon-hero={slug}
+          className="relative aspect-[3/4] w-full overflow-hidden rounded-card bg-photo"
+        >
+          <Carried slug={slug} />
+        </div>
         <Skeleton className="mt-5 h-3 w-36" />
         <Skeleton className="mt-4 h-3 w-44" />
         <Skeleton className="mt-2 h-6 w-52" />
@@ -78,6 +87,15 @@ export function Fragrance() {
     },
   });
 
+  // A card that answers mid-transition waits for its end: the bottle is travelling to the slot on
+  // screen, and replacing that slot would cut the transition short.
+  const [held, setHeld] = useState(() => query.data === undefined && pageMoving());
+  useEffect(() => {
+    if (!held) return;
+    const id = setTimeout(() => setHeld(false), PAGE_MS);
+    return () => clearTimeout(id);
+  }, [held]);
+
   const card = query.data;
   if (query.isError)
     return (
@@ -85,7 +103,7 @@ export function Fragrance() {
         <ErrorState fill retrying={query.isFetching} onRetry={() => void query.refetch()} />
       </Screen>
     );
-  if (card === undefined) return <Loading />;
+  if (card === undefined || held) return <Loading slug={slug} />;
   if (card === null)
     return (
       <Screen tabBar={false}>

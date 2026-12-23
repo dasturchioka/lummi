@@ -48,17 +48,23 @@ function Unhyphenated({ text }: { text: string }) {
 }
 
 function Thumb({
+  slug,
   hash,
   sizes,
   className,
 }: {
+  slug: string;
   hash: string | null;
   sizes: string;
   className: string;
 }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div aria-hidden="true" className={`relative shrink-0 overflow-hidden bg-photo ${className}`}>
+    <div
+      aria-hidden="true"
+      data-flakon-card={slug}
+      className={`relative shrink-0 overflow-hidden bg-photo ${className}`}
+    >
       {hash && !failed ? (
         <Photo
           fade
@@ -184,6 +190,7 @@ export function FragranceListCard({
       >
         <div className="relative">
           <Thumb
+            slug={item.slug}
             hash={item.photo}
             sizes="(min-width: 520px) 240px, 45vw"
             className={`aspect-[3/4] w-full rounded-photo ${faded}`}
@@ -206,6 +213,7 @@ export function FragranceListCard({
     >
       {compact ? (
         <Thumb
+          slug={item.slug}
           hash={item.photo}
           sizes="48px"
           className={`aspect-[3/4] w-12 rounded-thumb ${faded}`}
@@ -213,6 +221,7 @@ export function FragranceListCard({
       ) : (
         <div className="relative shrink-0">
           <Thumb
+            slug={item.slug}
             hash={item.photo}
             sizes="96px"
             className={`aspect-[3/4] w-24 rounded-photo ${faded}`}
