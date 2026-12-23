@@ -1,0 +1,12 @@
+# «Маркетинг за месяц», the ranking in Excel and new customers in the daily summary
+
+TZ Etap 2 v1.3, §2.13 п. 5 and 6, and §2.12 Г. Three small slices on top of the ranking (ADR 0060). All owner only; none changes how a figure is computed: each reads `marketingRanking` (`apps/api/src/finance/ranking.ts`).
+
+- **Home row.** `GET /admin/finance/marketing-month` (new, no query) returns the current Tashkent month so far: **spent** and **new customers** are the ranking's totals, general marketing and customers with no source included; **price of a customer** is the ranking's `overallCac` (all spent ÷ all new customers); **best** and **worst** are the first and last campaign that has a payback (some spend), the worst left out when only one has. It sits under the «Деньги» block and links to «Маркетинговые расходы». Best and worst are campaigns, not channels: the ranking has no channel roll-up, and the example in the TZ lists campaigns.
+- **Excel.** `GET /admin/finance/marketing-ranking/export?from&to&lang` (owner only, a file, so outside the ts-rest contract like the report exports). Sheet «Что работает лучше»: one row per campaign in the page's order; money cells numeric so'm, conversion a percentage, payback a number, the verdict colour as text (Зелёный / Жёлтый / Красный / Нет расходов). Sheet «Итого»: total spent, of which general marketing, new customers, average price of a customer. A range that is no report range is 422.
+- **«Ещё считается».** Each ranking row has a new `counting` flag: fewer than 90 days have passed since the campaign began (its start date, else the day it was made), as of today in Tashkent. The page shows the note, the file puts it in the «Пометка» column. The 90 days are the payback window itself (ADR 0060), not a separate rule.
+- **Daily summary.** Both the daily and the Monday weekly message get a line «Новых клиентов: N (Кампания n, …, без источника k)», from the ranking of the message's own range; the campaigns are the most customers first, and what no campaign claims is «без источника». It follows the ranking's meaning of «new» (first standing order in the range), which can differ by an order or two from the «новых» in the orders line, that one counting orders by payment day. The text stays Russian, as every staff-facing post (ADR 0058); the admin screens and the file are RU and UZ.
+
+## Backward compatibility
+
+Additive only: a new endpoint, a new file endpoint, a new `counting` field on the ranking rows, a new optional argument of `summaryText`. No migration.

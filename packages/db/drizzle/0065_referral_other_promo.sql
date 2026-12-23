@@ -1,0 +1,1 @@
+ALTER TYPE "public"."referral_attempt_reason" ADD VALUE 'other_promo';

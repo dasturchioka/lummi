@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru" data-theme="light" data-splash>
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no, interactive-widget=resizes-content"
+    />
+    <title>LUMMI.</title>
+    <link rel="icon" type="image/svg+xml" href="/brand/LUMMI_avatar_stone.svg" />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/fonts/Manrope-normal-cyrillic-3.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/fonts/Manrope-normal-latin-5.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/fonts/TenorSans-normal-cyrillic-6.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/fonts/TenorSans-normal-latin-8.woff2"
+    />
+    <!-- The Home slogan is set in the Cormorant italic, so it is a first-screen face too. -->
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/fonts/CormorantGaramond-italic-cyrillic-0.woff2"
+    />
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/fonts/CormorantGaramond-italic-latin-2.woff2"
+    />
+    <style>
+      /* First paint before the stylesheet: no white flash on a dark phone. */
+      html {
+        background: %GROUND_LIGHT%;
+      }
+      html[data-theme='dark'] {
+        background: %GROUND_DARK%;
+      }
+      /*
+       * The opening (the script at the end of <body> takes it away): a drop falls and becomes the dot of the
+       * wordmark, the letters rise beside it, nearest first, and while the shop loads a Sage
+       * trail runs from the dot under the name. The mark itself is never recoloured or blurred.
+       */
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        pointer-events: none;
+        background: %GROUND_LIGHT%;
+        color: %INK_LIGHT%;
+      }
+      html[data-theme='dark'] #splash {
+        background: %GROUND_DARK%;
+        color: %INK_DARK%;
+      }
+      html[data-theme='dark'] #splash[data-leaving] {
+        background: transparent;
+      }
+      #splash svg {
+        display: block;
+        width: 184px;
+        overflow: visible;
+      }
+      #splash [data-letter] {
+        animation: splash-letter 0.9s cubic-bezier(0.16, 1, 0.3, 1) calc(0.5s + var(--i) * 0.11s)
+          backwards;
+      }
+      #splash [data-dot] {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        animation: splash-drop 0.95s backwards;
+      }
+      #splash-trail {
+        width: 184px;
+        height: 1px;
+        margin-top: 14px;
+        overflow: hidden;
+      }
+      #splash-trail::before {
+        content: '';
+        display: block;
+        height: 100%;
+        background: %SAGE%;
+        transform: scaleX(0);
+        animation: splash-trail 1.8s cubic-bezier(0.65, 0, 0.35, 1) 1.7s infinite;
+      }
+      #splash[data-leaving] {
+        background: transparent;
+        /* the page shows once the name is above the search field */
+        transition: background-color 0.5s ease-out 0.35s;
+      }
+      #splash[data-leaving] #splash-trail {
+        opacity: 0;
+        transition: opacity 0.2s ease-out;
+      }
+      #splash[data-up] {
+        opacity: 0;
+        transition:
+          opacity 0.4s ease-out,
+          background-color 0.4s ease-out;
+      }
+      @keyframes splash-drop {
+        0% {
+          transform: translateY(-3400px) scale(1.8, 3);
+          animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+        }
+        58% {
+          transform: translateY(0) scale(1.8, 2.6);
+          animation-timing-function: ease-out;
+        }
+        72% {
+          transform: scale(2.6, 0.7);
+          animation-timing-function: ease-out;
+        }
+      }
+      @keyframes splash-letter {
+        from {
+          transform: translateY(780px);
+        }
+      }
+      @keyframes splash-trail {
+        0% {
+          transform: scaleX(0);
+          transform-origin: 100% 0;
+        }
+        50% {
+          transform: scaleX(1);
+          transform-origin: 100% 0;
+        }
+        50.01% {
+          transform: scaleX(1);
+          transform-origin: 0 0;
+        }
+        100% {
+          transform: scaleX(0);
+          transform-origin: 0 0;
+        }
+      }
+      @keyframes splash-pulse {
+        50% {
+          opacity: 0.25;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash [data-letter],
+        #splash [data-dot] {
+          animation: none;
+        }
+        #splash-trail::before {
+          transform: none;
+          animation: splash-pulse 1.6s ease-in-out infinite !important;
+        }
+      }
+    </style>
+    <script>
+      // Before the bundle: the saved theme, and Telegram's own placeholder lifted off the opening.
+      (function () {
+        var root = document.documentElement;
+        try {
+          if (JSON.parse(localStorage.getItem('lummi.prefs') || '{}').theme === 'dark')
+            root.dataset.theme = 'dark';
+        } catch (e) {}
+        function post(type, data) {
+          try {
+            if (window.TelegramWebviewProxy)
+              window.TelegramWebviewProxy.postEvent(type, JSON.stringify(data));
+            else if (window.external && 'notify' in window.external)
+              window.external.notify(JSON.stringify({ eventType: type, eventData: data }));
+            else if (window.parent !== window)
+              window.parent.postMessage(JSON.stringify({ eventType: type, eventData: data }), '*');
+          } catch (e) {}
+        }
+        var ground = root.dataset.theme === 'dark' ? '%GROUND_DARK%' : '%GROUND_LIGHT%';
+        post('web_app_set_background_color', { color: ground });
+        post('web_app_set_header_color', { color: ground });
+        requestAnimationFrame(function () {
+          post('web_app_ready', {});
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="splash" aria-hidden="true">
+      <div>
+        <svg viewBox="120 -712 5353 724" fill="currentColor">
+          <clipPath id="splash-line"><rect x="0" y="-720" width="5300" height="740" /></clipPath>
+          <g clip-path="url(#splash-line)">
+            <path data-letter style="--i: 0" d="M4734.0 -700V0H4825.0V-700Z" />
+            <path
+              data-letter
+              style="--i: 1"
+              d="M3436.0 -700H3368.0V0H3412.0V-571H3416.0L3725.0 12H3743.0L4059.0 -567H4063.0V0H4154.0V-700H4085.0L3761.0 -99H3757.0Z"
+            />
+            <path
+              data-letter
+              style="--i: 2"
+              d="M2110.0 -700H2042.0V0H2086.0V-571H2090.0L2399.0 12H2417.0L2733.0 -567H2737.0V0H2828.0V-700H2759.0L2435.0 -99H2431.0Z"
+            />
+            <path
+              data-letter
+              style="--i: 3"
+              d="M982.0 -700V-270Q982.0 -229 990.0 -179.5Q998.0 -130 1028.0 -87.5Q1058.0 -45 1117.0 -16.5Q1176.0 12 1278.0 12Q1342.0 12 1391.5 -8.0Q1441.0 -28 1474.5 -63.0Q1508.0 -98 1525.0 -144.5Q1542.0 -191 1542.0 -244V-700H1498.0V-277Q1498.0 -255 1497.0 -232.5Q1496.0 -210 1491.0 -187.5Q1486.0 -165 1475.5 -143.0Q1465.0 -121 1445.0 -99Q1409.0 -60 1364.0 -46.0Q1319.0 -32 1270.0 -32Q1228.0 -32 1195.5 -45.0Q1163.0 -58 1134.0 -84Q1111.0 -104 1099.0 -124.0Q1087.0 -144 1081.0 -163.5Q1075.0 -183 1074.0 -203.0Q1073.0 -223 1073.0 -243V-700Z"
+            />
+            <path data-letter style="--i: 4" d="M120 0V-700H211V-55H572V0Z" />
+          </g>
+          <path
+            data-dot
+            d="M5365.0 -43Q5365.0 -65 5381.0 -81.0Q5397.0 -97 5419.0 -97Q5441.0 -97 5457.0 -81.0Q5473.0 -65 5473.0 -43Q5473.0 -21 5457.0 -5.0Q5441.0 11 5419.0 11Q5397.0 11 5381.0 -5.0Q5365.0 -21 5365.0 -43Z"
+          />
+        </svg>
+        <div id="splash-trail"></div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script>
+      // The opening leaves once the first screen is up and the name is complete. A hidden webview
+      // holds animations still, so the name is never waited for longer than 2.2 s.
+      addEventListener(
+        'lummi:up',
+        function () {
+          var splash = document.getElementById('splash');
+          var name = [];
+          splash.querySelectorAll('[data-letter]').forEach(function (el) {
+            el.getAnimations().forEach(function (a) {
+              name.push(a.finished);
+            });
+          });
+          var second = new Promise(function (done) {
+            setTimeout(done, 2200);
+          });
+          function leave() {
+            var mark = splash.querySelector('svg');
+            var home = document.querySelector('[data-slot="fabric"] svg[role="img"]');
+            var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+            // the first screen was held under the opening; it plays as this lifts
+            delete document.documentElement.dataset.splash;
+            dispatchEvent(new Event('lummi:lift'));
+            splash.dataset.leaving = '';
+            if (!home || still || scrollY > 0 || !mark.animate) {
+              splash.dataset.up = '';
+              setTimeout(function () {
+                splash.remove();
+              }, 400);
+              return;
+            }
+            // Home: the name travels to its own place in the top block and becomes it
+            var from = mark.getBoundingClientRect();
+            var to = home.getBoundingClientRect();
+            var unit = to.width / 5694.8; // Logo.tsx: its viewBox starts at -50.9 -870.9
+            var x = to.left + (120 + 50.9) * unit - from.left;
+            var y = to.top + (870.9 - 712) * unit - from.top;
+            var scale = (5353 * unit) / from.width;
+            home.style.visibility = 'hidden';
+            // the slogan waits for the name to pass
+            if (home.nextElementSibling)
+              home.nextElementSibling.animate(
+                { opacity: [0, 1] },
+                { duration: 900, delay: 750, easing: 'ease-out', fill: 'backwards' },
+              );
+            mark.style.transformOrigin = '0 0';
+            mark.animate(
+              { transform: ['none', 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')'] },
+              { duration: 900, easing: 'cubic-bezier(0.77, 0, 0.175, 1)', fill: 'forwards' },
+            );
+            setTimeout(function () {
+              home.style.visibility = '';
+              splash.remove();
+            }, 900);
+          }
+          Promise.race([Promise.all(name), second]).then(leave, leave);
+        },
+        { once: true },
+      );
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

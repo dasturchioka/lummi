@@ -1,0 +1,64 @@
+/*
+ * The advisor chat's motion. Loaded with the chat chunk only (the ✦ button on Home has its own
+ * few lines inline), so the first screen's stylesheet stays as it was. The global reduced-motion
+ * rule shortens every duration to 0.01 ms; the dots, which would flicker at that speed, stop.
+ */
+@keyframes advisor-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+@keyframes advisor-dot {
+  0%,
+  70%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  35% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes advisor-menu {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+.advisor-in {
+  animation: advisor-in 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.advisor-in[data-from='user'] {
+  transform-origin: 100% 100%;
+}
+.advisor-in[data-from='bot'] {
+  transform-origin: 0 100%;
+}
+.advisor-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--c-sage-ink);
+  animation: advisor-dot 1.2s ease-in-out infinite;
+}
+.advisor-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.advisor-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+.advisor-menu {
+  transform-origin: 100% 0;
+  animation: advisor-menu 160ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .advisor-dot {
+    animation: none;
+    opacity: 0.65;
+  }
+}

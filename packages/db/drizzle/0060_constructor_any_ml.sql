@@ -1,0 +1,2 @@
+ALTER TABLE "discovery_set" DROP CONSTRAINT "discovery_set_builder_size_check";--> statement-breakpoint
+ALTER TABLE "discovery_set" ADD CONSTRAINT "discovery_set_builder_size_check" CHECK ("discovery_set"."builder_size" is null or "discovery_set"."builder_size" between 2 and 10);
