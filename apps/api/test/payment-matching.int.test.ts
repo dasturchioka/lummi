@@ -199,6 +199,7 @@ describe('a waiting receipt and the credit that pays it', () => {
         cardLast4: SHOP_LAST4,
         holderName: TEST_SHOP_CARD.holder,
         candidates: [{ creditId, amount: placed.order.amountDue, at: credit!.occurredAt }],
+        soleCandidate: true,
       },
     ]);
     expect(receipt.verdict).toBe('ai_confirmed');
@@ -252,6 +253,7 @@ describe('a waiting receipt and the credit that pays it', () => {
       someoneElses,
       own,
     ]);
+    expect(t.edges.receiptJudge.calls[0]!.soleCandidate).toBe(false);
     expect((await orderNow(placed.order.id)).creditId).toBe(own);
     expect(await t.db.select().from(orders).where(eq(orders.creditId, someoneElses))).toEqual([]);
   });
@@ -285,6 +287,97 @@ describe('a waiting receipt and the credit that pays it', () => {
     ]);
     expect((await orderNow(paid.order.id)).creditId).toBe(taken);
     expect((await orderNow(next.order.id)).creditId).toBe(own);
+  });
+});
+
+describe('a sole candidate', () => {
+  it('is one credit for an amount no other order waits for', async () => {
+    const placed = await placeOrder();
+    t.edges.receiptJudge.respond = () => noneOfThese;
+    await upload(placed);
+    await recordCredit(t, { som: placed.order.amountDue });
+    await vi.waitFor(() => expect(t.edges.receiptJudge.calls).toHaveLength(1), {
+      timeout: 15_000,
+    });
+    expect(t.edges.receiptJudge.calls[0]!.soleCandidate).toBe(true);
+  });
+
+  /** Whether the judge is told «sole» once `neighbour` has been given to another order. */
+  async function soleBeside(neighbour: Partial<typeof orders.$inferInsert>) {
+    const placed = await placeOrder();
+    const other = await placeOrder(vali, '998907654321');
+    expect(other.order.amountDue).toBe(placed.order.amountDue);
+    await t.db.update(orders).set(neighbour).where(eq(orders.id, other.order.id));
+    t.edges.receiptJudge.respond = () => noneOfThese;
+    await upload(placed);
+    await recordCredit(t, { som: placed.order.amountDue });
+    await vi.waitFor(() => expect(t.edges.receiptJudge.calls).toHaveLength(1), {
+      timeout: 15_000,
+    });
+    return t.edges.receiptJudge.calls[0]!.soleCandidate;
+  }
+  /** Hours before the credit of `soleBeside` (the test clock does not move before it). */
+  const hoursAgo = (h: number) => new Date(t.edges.clock.now().getTime() - h * 3_600_000);
+
+  it.each(['awaiting_payment', 'receipt_review'] as const)(
+    'is not while another order of the amount is %s',
+    async (status) => {
+      expect(await soleBeside({ status })).toBe(false);
+    },
+  );
+
+  it('is not beside an order of the amount cancelled unpaid lately', async () => {
+    expect(await soleBeside({ status: 'cancelled', updatedAt: hoursAgo(47) })).toBe(false);
+  });
+
+  it('is beside one cancelled long ago', async () => {
+    expect(await soleBeside({ status: 'cancelled', updatedAt: hoursAgo(49) })).toBe(true);
+  });
+
+  it('is beside an order waiting for another amount', async () => {
+    expect(await soleBeside({ amountDue: 1 })).toBe(true);
+  });
+
+  it('is not once the order has had another receipt, rejected or replaced', async () => {
+    const placed = await placeOrder();
+    t.edges.receiptJudge.respond = () => noneOfThese;
+    const turnedDown = await upload(placed);
+    await settled();
+    // as a rejection leaves it: the order waits for another receipt
+    await t.db.update(receipts).set({ verdict: 'rejected' }).where(eq(receipts.id, turnedDown));
+    await t.db
+      .update(orders)
+      .set({ status: 'awaiting_payment' })
+      .where(eq(orders.id, placed.order.id));
+    await upload(placed);
+    await settled();
+    await recordCredit(t, { som: placed.order.amountDue });
+    await vi.waitFor(() => expect(t.edges.receiptJudge.calls.length).toBeGreaterThan(0), {
+      timeout: 15_000,
+    });
+    await settled();
+    expect(t.edges.receiptJudge.calls.map((c) => c.soleCandidate)).not.toContain(true);
+  });
+
+  it('is not on a later check of a receipt, when an earlier answer was doubtful', async () => {
+    const placed = await placeOrder();
+    t.edges.receiptJudge.respond = () => noneOfThese;
+    await upload(placed);
+    const first = await recordCredit(t, { som: placed.order.amountDue });
+    await vi.waitFor(() => expect(t.edges.receiptJudge.calls).toHaveLength(1), {
+      timeout: 15_000,
+    });
+    await settled();
+    // that money is out of the running, so the next credit is the only candidate
+    await t.db.delete(credits).where(eq(credits.id, first));
+    t.edges.clock.advance(60_000);
+    const next = await recordCredit(t, { som: placed.order.amountDue });
+    await vi.waitFor(() => expect(t.edges.receiptJudge.calls).toHaveLength(2), {
+      timeout: 15_000,
+    });
+    const second = t.edges.receiptJudge.calls[1]!;
+    expect(second.candidates.map((c) => c.creditId)).toEqual([next]);
+    expect(second.soleCandidate).toBe(false);
   });
 });
 

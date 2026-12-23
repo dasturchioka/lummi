@@ -21,6 +21,7 @@ const input: ReceiptJudgeInput = {
   amountDue: 120000,
   cardLast4: '4242',
   holderName: 'LUMMI HOLDER',
+  soleCandidate: false,
   candidates: [
     { creditId: 501, amount: 120000, at: new Date('2026-11-09T09:30:00Z') }, // 14:30 Tashkent
     { creditId: 502, amount: 119500, at: new Date('2026-11-09T09:41:00Z') },
@@ -29,6 +30,7 @@ const input: ReceiptJudgeInput = {
 const cfg: JudgeConfig = {
   probability: 0.8,
   confidence: 0.6,
+  soleConfidence: 0.45,
   typesafeTimeoutMs: 1000,
   openaiTimeoutMs: 1000,
 };
@@ -86,6 +88,63 @@ describe('FallbackReceiptJudge', () => {
     const { ts: a, oa: b } = judges(ts, oa);
     return new FallbackReceiptJudge(a, b, async () => cfg);
   };
+
+  type Seen = { time: number; recipient?: number; credit?: number | null };
+  /** An answer that clears the predicates and picks credit 501, unless said otherwise. */
+  const answering = (provider: 'typesafe' | 'openai', seen: Seen | 'error') => ({
+    name: provider,
+    judge: async () => {
+      if (seen === 'error') throw new Error('down');
+      return {
+        provider,
+        isReceipt: 0.99,
+        amountMatches: 0.99,
+        recipientMatches: seen.recipient ?? 0.96,
+        chosenCreditId: seen.credit === undefined ? 501 : seen.credit,
+        choiceConfidence: seen.time,
+      };
+    },
+  });
+  const sole = (ts: Seen | 'error', oa: Seen | 'error' | null, over: Partial<JudgeConfig> = {}) =>
+    new FallbackReceiptJudge(
+      answering('typesafe', ts),
+      oa === null ? null : answering('openai', oa),
+      async () => ({ ...cfg, ...over }),
+    ).judge({ ...input, soleCandidate: true });
+
+  it.each<[string, Seen | 'error', Seen | 'error' | null, string]>([
+    ['TypeSafe alone', { time: 0.48 }, null, 'typesafe'],
+    ['TypeSafe, OpenAI down', { time: 0.48 }, 'error', 'typesafe'],
+    ['OpenAI agrees but is less sure', { time: 0.48 }, { time: 0.1 }, 'typesafe'],
+    ['only OpenAI reaches it', { time: 0.1 }, { time: 0.5 }, 'openai'],
+    ['OpenAI alone', 'error', { time: 0.45 }, 'openai'],
+  ])('a sole candidate passes on the lower time threshold: %s', async (_n, ts, oa, provider) => {
+    const j = await sole(ts, oa);
+    expect(j).toMatchObject({ confirmed: true, chosenCreditId: 501, provider });
+    expect(j.reason).toMatch(/^sole candidate: /);
+  });
+
+  it.each<[string, Seen, Seen | null]>([
+    ['time below the lower threshold', { time: 0.44 }, null],
+    ['a predicate below its threshold', { time: 0.48, recipient: 0.7 }, null],
+    ['no payment chosen', { time: 0.9, credit: null }, null],
+    ['OpenAI sees no such payment', { time: 0.48 }, { time: 0.99, credit: null }],
+    ['TypeSafe saw no such payment', { time: 0.99, credit: null }, { time: 0.5 }],
+    ['TypeSafe saw another card', { time: 0.9, recipient: 0.05 }, { time: 0.5 }],
+    ['OpenAI picks another credit', { time: 0.48 }, { time: 0.5, credit: 502 }],
+  ])('a sole candidate stays unconfirmed: %s', async (_n, ts, oa) => {
+    expect((await sole(ts, oa)).confirmed).toBe(false);
+  });
+
+  it('the lower threshold is only for a sole candidate, and never raises the usual one', async () => {
+    const other = new FallbackReceiptJudge(
+      answering('typesafe', { time: 0.48 }),
+      null,
+      async () => cfg,
+    );
+    expect((await other.judge(input)).confirmed).toBe(false);
+    expect((await sole({ time: 0.65 }, null, { soleConfidence: 0.9 })).confirmed).toBe(true);
+  });
 
   it('uses TypeSafe alone when it is confident', async () => {
     const oa = json(fixture('openai-ok'));

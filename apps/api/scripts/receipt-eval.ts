@@ -52,6 +52,7 @@ for (const p of providers) {
           image: bytes,
           mimeType: file.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg',
           ...label,
+          soleCandidate: false,
           candidates: label.candidates.map((c) => ({
             creditId: c.creditId,
             amount: c.amount,
