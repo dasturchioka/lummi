@@ -2052,6 +2052,42 @@ export const settingDefinitions = {
     },
   },
   /**
+   * The lower time-choice threshold when the order has one candidate credit and no other order
+   * could own that money. At or above the usual threshold it changes nothing.
+   */
+  'ai.receipt.soleCandidateConfidenceThreshold': {
+    schema: z.number().min(0.3).max(1),
+    default: 0.45,
+    area: 'ai',
+    unit: 'ratio',
+    label: {
+      ru: 'Порог выбора времени при одном поступлении',
+      uz: 'Bitta tushumda vaqtni tanlash chegarasi',
+    },
+    hint: {
+      ru: 'От 0,3 до 1. Пониженный порог: подходит одно поступление и другой заказ не мог его оплатить.',
+      uz: '0,3 dan 1 gacha. Pasaytirilgan chegara: faqat bitta tushum mos kelsa va u boshqa buyurtmaniki boʻla olmasa.',
+    },
+  },
+  /**
+   * A cancelled unpaid order with the same Amount due, cancelled this long before the credit
+   * arrived or later, still counts as its possible owner: no lower threshold then.
+   */
+  'ai.receipt.soleCandidateCancelledHours': {
+    schema: z.number().int().min(1).max(720),
+    default: 48,
+    area: 'ai',
+    unit: 'hours',
+    label: {
+      ru: 'Учитывать отменённые заказы с той же суммой',
+      uz: 'Shu summali bekor buyurtmalarni hisobga olish',
+    },
+    hint: {
+      ru: 'Часов до поступления денег. Такой неоплаченный заказ отключает пониженный порог.',
+      uz: 'Pul tushishidan oldingi soatlar. Bunday toʻlanmagan buyurtma past chegarani oʻchiradi.',
+    },
+  },
+  /**
    * A receipt is a repeat of another order's when its image's 64-bit perceptual hash (#28) differs
    * in at most this many bits (#36); null compares whole files (SHA-256) only. Off by default: the
    * hash is too coarse to tell two receipts of one bank app apart (spec Changes 2026-11-11, #36).

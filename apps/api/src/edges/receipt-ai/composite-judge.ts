@@ -10,6 +10,8 @@ import { JudgeFailure, requireImage, type ProviderJudge } from './questions';
 export interface JudgeConfig {
   probability: number;
   confidence: number;
+  /** The time-choice threshold for a sole candidate, used after both providers' strict check. */
+  soleConfidence: number;
   typesafeTimeoutMs: number;
   openaiTimeoutMs: number;
 }
@@ -25,8 +27,21 @@ const NOT_CONFIRMED = {
 } as const;
 
 /**
+ * For a sole candidate that no answer passed outright: the answer that passes on the lower time
+ * threshold, and only if every answer received passes the predicates and chose that same credit.
+ * A provider that saw another payment, or none, keeps the receipt for a person.
+ */
+function soleAnswer(answers: ReceiptJudgement[], cfg: JudgeConfig): ReceiptJudgement | undefined {
+  const chosen = answers[0]?.chosenCreditId;
+  const predicates = { probability: cfg.probability, confidence: 0 };
+  if (!answers.every((a) => a.chosenCreditId === chosen && passesThresholds(a, predicates))) return;
+  return answers.find((a) => a.choiceConfidence >= cfg.soleConfidence);
+}
+
+/**
  * TypeSafe first; OpenAI when TypeSafe errors, times out, refuses, or answers below threshold (ADR 0013).
- * `confirmed` is true only when one provider's answer passed the thresholds. Otherwise it is false and
+ * `confirmed` is true only when one provider's answer passed the thresholds, or, for a sole candidate
+ * that neither passed outright, by `soleAnswer`. Otherwise it is false and
  * `reason` says why; the receipt then waits for a person. A missing adapter (no API key) fails as
  * `not-configured`.
  */
@@ -47,7 +62,7 @@ export class FallbackReceiptJudge implements ReceiptJudge {
     const cfg = await this.config();
     const t = { probability: cfg.probability, confidence: cfg.confidence };
     const problems: string[] = [];
-    let weak: ReceiptJudgement | null = null;
+    const weak: ReceiptJudgement[] = [];
     for (const [name, p, timeout] of [
       ['typesafe', this.primary, cfg.typesafeTimeoutMs],
       ['openai', this.fallback, cfg.openaiTimeoutMs],
@@ -60,7 +75,7 @@ export class FallbackReceiptJudge implements ReceiptJudge {
         const a = await p.judge(input, timeout);
         if (passesThresholds(a, t)) return { ...a, confirmed: true };
         problems.push(`${name}: below threshold`);
-        weak = { ...a, confirmed: false };
+        weak.push({ ...a, confirmed: false });
       } catch (e) {
         problems.push(
           e instanceof JudgeFailure
@@ -69,10 +84,16 @@ export class FallbackReceiptJudge implements ReceiptJudge {
         );
       }
     }
-    // Neither convinced. Keep the last real answer for the audit trail (it is not confirmed).
     const reason = problems.join('; ');
+    const sole = input.soleCandidate ? soleAnswer(weak, cfg) : undefined;
+    if (sole) {
+      this.log.log(`receipt confirmed for a sole candidate: ${reason}`);
+      return { ...sole, confirmed: true, reason: `sole candidate: ${reason}` };
+    }
+    // Neither convinced. Keep the last real answer for the audit trail (it is not confirmed).
     this.log.warn(`receipt not confirmed by AI: ${reason}`);
-    return weak ? { ...weak, reason } : this.notConfirmed(reason);
+    const last = weak.at(-1);
+    return last ? { ...last, reason } : this.notConfirmed(reason);
   }
 
   private notConfirmed(reason: string): ReceiptJudgement {

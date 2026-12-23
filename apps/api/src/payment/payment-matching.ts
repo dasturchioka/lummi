@@ -3,7 +3,11 @@ import {
   asc,
   credits,
   eq,
+  gte,
+  inArray,
   isNull,
+  ne,
+  or,
   orders,
   receiptChecks,
   receipts,
@@ -30,6 +34,7 @@ import { retryTransientOnce } from '../util/transient';
 import { forEachSettled } from '../util/for-each-settled';
 import { withTimeout } from '../util/with-timeout';
 import { WorkerRuntime } from '../worker/runtime';
+import { readSettings } from '../settings/settings.service';
 import { PaymentConfirmation } from './payment-confirmation';
 import { PaymentNotFound } from './payment-not-found';
 import {
@@ -304,7 +309,14 @@ export class PaymentMatching implements OnApplicationShutdown {
 
     let judgement: ReceiptJudgement;
     try {
-      judgement = await this.ask(row.receipt, row.order, card, candidates);
+      // sole only on the first check of the order's only receipt: a later check, or a second upload,
+      // means an earlier one was doubtful or turned down
+      const soleCandidate =
+        shown.size === 0 &&
+        (await this.db.$count(receipts, eq(receipts.orderId, row.order.id))) === 1 &&
+        candidates.length === 1 &&
+        !(await this.anotherMayOwn(row.order, candidates[0]!));
+      judgement = await this.ask(row.receipt, row.order, card, candidates, soleCandidate);
     } catch (e) {
       if (!(e instanceof JudgeUnavailable) || !lastAttempt) throw e;
       this.log.error(`receipt ${receiptId}: the judge failed on the last attempt; manual review`);
@@ -326,6 +338,32 @@ export class PaymentMatching implements OnApplicationShutdown {
 
   private settleInTx(receipt: ReceiptRow, check: ReceiptCheckRow): Promise<CheckOutcome> {
     return retryTransientOnce(() => this.outbox.withTx((tx) => this.settle(tx, receipt, check)));
+  }
+
+  /**
+   * Whether the credit could be another order's money: one with the same Amount due still unpaid,
+   * or cancelled unpaid not long before the credit arrived (or after), its transfer perhaps late.
+   */
+  private async anotherMayOwn(order: OrderRow, credit: Candidate): Promise<boolean> {
+    const key = 'ai.receipt.soleCandidateCancelledHours';
+    const { [key]: hours } = await readSettings(this.db, [key]);
+    const cancelledSince = new Date(credit.occurredAt.getTime() - hours * 3_600_000);
+    const [other] = await this.db
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        and(
+          ne(orders.id, order.id),
+          eq(orders.amountDue, order.amountDue),
+          isNull(orders.creditId),
+          or(
+            inArray(orders.status, ['awaiting_payment', 'receipt_review']),
+            and(eq(orders.status, 'cancelled'), gte(orders.updatedAt, cancelledSince)),
+          ),
+        ),
+      )
+      .limit(1);
+    return other !== undefined;
   }
 
   /** Candidate credits of an order, oldest first. */
@@ -382,6 +420,7 @@ export class PaymentMatching implements OnApplicationShutdown {
     order: OrderRow,
     card: ShopCardRow,
     candidates: Candidate[],
+    soleCandidate: boolean,
   ): Promise<ReceiptJudgement> {
     const image = await this.edges.files.get(receipt.normalizedKey);
     if (!image)
@@ -399,6 +438,7 @@ export class PaymentMatching implements OnApplicationShutdown {
           amount: order.amountDue,
           at: c.occurredAt,
         })),
+        soleCandidate,
       });
     } catch (e) {
       throw new JudgeUnavailable({ ...NOT_ANSWERED, reason: `judge failed: ${describeError(e)}` });

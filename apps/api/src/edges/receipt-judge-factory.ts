@@ -19,12 +19,14 @@ export function createReceiptJudge(env: Env, db: Db): ReceiptJudge {
     const s = await readSettings(db, [
       'ai.receipt.probabilityThreshold',
       'ai.receipt.confidenceThreshold',
+      'ai.receipt.soleCandidateConfidenceThreshold',
       'ai.receipt.typesafeTimeoutMs',
       'ai.receipt.openaiTimeoutMs',
     ]);
     return {
       probability: s['ai.receipt.probabilityThreshold'],
       confidence: s['ai.receipt.confidenceThreshold'],
+      soleConfidence: s['ai.receipt.soleCandidateConfidenceThreshold'],
       typesafeTimeoutMs: s['ai.receipt.typesafeTimeoutMs'],
       openaiTimeoutMs: s['ai.receipt.openaiTimeoutMs'],
     };

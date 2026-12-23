@@ -7,6 +7,11 @@ export interface ReceiptJudgeInput {
   holderName: string;
   /** Each unclaimed credit: its own amount (so'm) and arrival time. */
   candidates: { creditId: number; amount: number; at: Date }[];
+  /**
+   * The first check of this receipt has one candidate and no other order the money could belong
+   * to, so the time choice may pass at the lower threshold. Never sent to a provider.
+   */
+  soleCandidate: boolean;
 }
 
 /** What one provider says; the probabilities are in 0..1. */
